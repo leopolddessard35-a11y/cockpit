@@ -1,0 +1,24 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.trx
+coverage*.xml
+
+# Node / interface
+node_modules/
+dist/
+*.log
+
+# Données locales : ne jamais versionner une base ou une sauvegarde
+*.db
+*.db-wal
+*.db-shm
+*.cockpit-backup
+
+# Système
+.DS_Store
+Thumbs.db

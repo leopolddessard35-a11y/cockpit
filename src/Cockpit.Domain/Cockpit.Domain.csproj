@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Domaine métier de Cockpit : règles pures, sans dépendance à l'interface,
+    à la base de données ni à Windows. Testable sur toute plateforme.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Cockpit.Domain</RootNamespace>
+  </PropertyGroup>
+</Project>

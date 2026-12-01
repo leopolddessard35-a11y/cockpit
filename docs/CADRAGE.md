@@ -104,37 +104,42 @@ Chaque phase se termine par un critère d'usage réel (§12). Tests automatisés
 - **Tests** : santé (chaque seuil, seuils par projet, causes multiples), déduplication, regroupement des fils, règles de classement, annulation d'import, performance (tableau de bord < 1 s avec 5 000 éléments).
 - *Sortie* : l'utilisateur ne reconstitue plus sa vue d'ensemble à la main ; import d'un mail < 2 s.
 
-### Phase 2 : to-dos, recette et livraisons
+### Phase 2 : recette, livraisons, dossier du lundi et intégration Claude (ordre du CDC)
 - Tâches, tests, livraisons et exigences ; **cycle de vie des tests** (KO crée une tâche de correction, puis Revalidation) ; **verrouillage de livraison** (forçage avec motif consigné) ; jauge de préparation.
 - Vues Recette (filtres, preuves) et Livraisons (calendrier, taux) ; création d'un test KO depuis une capture ; brouillon de message client à la date de livraison.
 - Préréglages Cycle en V (phases, niveaux de recette, critères de sortie) et Agile (sprints en jours ouvrés, report des éléments non terminés).
-- **Tests** : toutes les transitions d'état des tests et livraisons, transitions interdites, santé « livraison bloquée », capacité d'un sprint.
-- *Sortie* : une vraie recette suivie de bout en bout dans Cockpit.
+- Dossier du lundi (vendredi 16 h, lundi 7 h 30, ou premier jour ouvré suivant), mode réunion (chronomètre, notes, décisions, Ctrl+Entrée), compte rendu en texte brut, PDF et Word ; registre des décisions, risques et questions.
+- Intégration Claude : bloc `[COCKPIT]` (détection dans le presse-papiers ou collage), archive d'export (.zip), onglet Claude, étiquette « source : Claude », fraîcheur, bloc « Travail fait avec Claude cette semaine » dans le dossier du lundi.
+- **Tests** : toutes les transitions d'état des tests et livraisons, transitions interdites, santé « livraison bloquée », capacité d'un sprint, analyse du bloc COCKPIT, déduplication des conversations, génération du dossier.
+- *Sortie* : une vraie recette suivie de bout en bout ; réunion du lundi préparée en moins de 15 minutes.
 
-### Phase 3 : relances et rituel du lundi
+### Phase 3 : relances proactives
 - Mails envoyés importés, attentes de réponse (case pré-cochée si une demande est détectée), clôture par réponse du client (hors réponses internes et automatiques), fraîcheur « à vérifier ».
-- **Score de relance** visible, file de 5 cartes au maximum, 3 niveaux d'insistance, brouillons en français, report de 1, 3 ou 7 jours, « Marquer comme reçu », ouverture dans Outlook.
+- **Score de relance** visible, file de 5 cartes au maximum, 3 niveaux d'insistance, brouillons en français, report de 1, 3 ou 7 jours ouvrés, « Marquer comme reçu », ouverture dans Outlook.
 - Notifications Windows (récapitulatif de 9 h, rappel d'import de 8 h 45, alerte critique) reportées au premier jour ouvré.
-- Dossier du lundi (vendredi 16 h, lundi 7 h 30, ou premier jour ouvré suivant), mode réunion (chronomètre, notes, décisions, Ctrl+Entrée), compte rendu en texte brut, PDF et Word.
-- Bilan « avant départ » et vue « Depuis mon départ » ; Kanban et préréglages personnalisés (CDC, phase 3) ; import .pst par lot en tâche de fond.
-- **Tests** : déclenchement, score, niveaux, limite de 5 cartes, report, clôture, pas de relance un jour non ouvré, génération du dossier.
-- *Sortie* : réunion du lundi préparée en moins de 15 minutes, aucune relance oubliée.
+- Bilan « avant départ » et vue « Depuis mon départ » ; Kanban et préréglages personnalisés ; import .pst par lot en tâche de fond.
+- **Tests** : déclenchement, score, niveaux, limite de 5 cartes, report, clôture, pas de relance un jour non ouvré.
+- *Sortie* : aucune relance client oubliée.
 
-### Phase 4 : synchronisation et intégration Claude
-- Intégration Claude : bloc `[COCKPIT]` (détection dans le presse-papiers ou collage), archive d'export (.zip), onglet Claude, étiquette « source : Claude », fraîcheur, bloc dans le dossier du lundi.
-- Synchronisation entre appareils : segments chiffrés du journal d'opérations via un dossier approuvé par la DSI, règle « dernière modification gagne » par champ, fusion des notes, journal des conflits.
+### Phase 4 : synchronisation entre appareils et distribution
+- Segments chiffrés du journal d'opérations via un dossier approuvé par la DSI, règle « dernière modification gagne » par champ, fusion des notes, journal des conflits.
 - Paquet MSIX et mise à jour automatique.
-- *Variante CDC* : l'intégration Claude et le dossier du lundi passeraient en phase 2.
-- *Sortie* : deux postes cohérents ; synthèses Claude intégrées au dossier du lundi.
+- *Sortie* : deux postes cohérents.
 
 ---
 
-## 4. Décisions à valider avant de coder
+## 4. Décisions validées (01/12/2026)
 
-1. **Ordre des phases (A2)** : suivre votre consigne (Claude en phase 4) ou le CDC (Claude et dossier du lundi en phase 2) ?
-2. **Pile technique** : .NET 10 LTS, WPF + WebView2, React + TypeScript + Vite + Tailwind ; domaine en C# (A3, A4, A5).
-3. **Ajouts des maquettes (M4, M5)** : garder l'anneau, l'histogramme, les tuiles de projet et le bouton de thème ?
-4. **Règles métier proposées** : A6 à A13 (santé, score, limite de relances, cycle de vie des livraisons).
-5. **Budgets en jours** (choix de la maquette) ou en euros, ou les deux ? Question ouverte du CDC.
-6. **.pst** reporté en phase 3 ; **SQLCipher** à prototyper (licence commerciale possible).
-7. **Environnement de travail** : poursuivre ici, avec une validation Windows sur votre PC, ou passer sur une session qui s'exécute sur votre PC ?
+| # | Décision |
+|---|---|
+| 1 | Ordre des phases **du cahier des charges** : Claude et dossier du lundi en phase 2, relances en phase 3 |
+| 2 | Pile technique laissée à l'architecte : **.NET 10 LTS, WPF + WebView2, React + TypeScript + Vite + Tailwind, domaine en C#** |
+| 3 | **Garder** les ajouts des maquettes : anneau de santé, histogramme de charge, tuiles de projet, bouton de thème (le thème suit Windows par défaut) |
+| 4 | Règles métier A6 à A13 **validées** telles que proposées |
+| 5 | Budgets **en jours** |
+| 6 | Import .pst reporté en phase 3 ; SQLCipher prototypé en phase 0 |
+| 7 | Environnement de travail : en discussion |
+
+### Précision apportée pendant l'implémentation
+
+- **A24. Deux façons de compter les jours ouvrés.** Le §16 exclut les congés des délais, mais précise aussi que « les attentes clients continuent de vieillir pendant le congé ». Le calendrier offre donc deux décomptes. Le décompte **Utilisateur** exclut week-ends, fériés et congés : capacité, échéances « sous 5 jours ouvrés », jour où une relance ou une notification est proposée. Le décompte **Ouvré** exclut seulement week-ends et fériés : ancienneté d'une attente client.
