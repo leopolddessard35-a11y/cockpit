@@ -17,6 +17,7 @@ export function TableauDeBord(props: {
   allerAujourdhui: () => void;
   allerRelances: () => void;
   exporterCsv: (csv: string) => void;
+  creerProjet: () => void;
 }) {
   const d = props.donnees;
   const [tri, setTri] = useState<"ecart" | "nom">("ecart");
@@ -57,7 +58,10 @@ export function TableauDeBord(props: {
       <section className="sec" aria-labelledby="h-proj">
         <div className="sec-head">
           <h2 className="t2" id="h-proj">{d.projets.length} projets, du plus urgent au plus serein</h2>
-          <span className="t4">Survolez la santé pour voir son explication</span>
+          <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
+            <span className="t4">Survolez la santé pour voir son explication</span>
+            <button className="btn" onClick={props.creerProjet}>Créer un projet</button>
+          </div>
         </div>
         <div className="grid4">
           {d.projets.map((p) => (

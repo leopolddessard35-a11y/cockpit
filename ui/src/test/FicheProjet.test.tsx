@@ -1,0 +1,134 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { App } from "../App";
+import { FournisseurNotifications } from "../composants/Notifications";
+import { creerPontDemo } from "../demo/pontDemo";
+
+async function ouvrirFiche(nom = "Planning ressources") {
+  const u = userEvent.setup();
+  render(
+    <FournisseurNotifications>
+      <App pont={creerPontDemo()} />
+    </FournisseurNotifications>,
+  );
+  const nav = await screen.findByRole("navigation", { name: "Projets" });
+  await u.click(within(nav).getByRole("button", { name: new RegExp(`^${nom}`) }));
+  await u.click(screen.getByRole("button", { name: "Ouvrir la fiche" }));
+  await screen.findByRole("tablist", { name: "Sections de la fiche" });
+  return u;
+}
+
+describe("Fiche projet", () => {
+  it("affiche l'en-tête et les onglets, navigables aux flèches", async () => {
+    const u = await ouvrirFiche();
+
+    expect(screen.getByRole("heading", { level: 1, name: "Planning ressources" })).toBeInTheDocument();
+    expect(screen.getByText("Libre · actif")).toBeInTheDocument();
+    screen.getByRole("tab", { name: "Vue d'ensemble" }).focus();
+    await u.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Planning" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Planning" })).toHaveFocus();
+  });
+
+  it("propose de ramener un jalon posé un jour férié au jour ouvré précédent", async () => {
+    const u = await ouvrirFiche();
+    await u.click(screen.getByRole("tab", { name: "Planning" }));
+    await u.click(screen.getAllByRole("button", { name: "Ajouter un jalon" })[0]!);
+
+    const panneau = screen.getByRole("complementary", { name: "Ajouter un jalon" });
+    await u.type(within(panneau).getByLabelText("Libellé"), "Mise en production lot 12");
+    const date = within(panneau).getByLabelText("Date");
+    await u.clear(date);
+    await u.type(date, "2026-12-25");
+    await u.click(within(panneau).getByRole("button", { name: "Enregistrer" }));
+
+    expect(await within(panneau).findByText("Le vendredi 25/12 n'est pas un jour ouvré (jour férié : Noël). Ramener l'échéance au jeudi 24/12 ?")).toBeInTheDocument();
+    await u.click(within(panneau).getByRole("button", { name: "Ramener au 24/12" }));
+
+    expect(await screen.findByText("Jalon « Mise en production lot 12 » enregistré au jeudi 24/12.")).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Ajouter un jalon" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Mise en production lot 12")).toBeInTheDocument();
+  });
+
+  it("affiche l'erreur sous le champ concerné et l'efface à la correction", async () => {
+    const u = await ouvrirFiche();
+    await u.click(screen.getByRole("tab", { name: "Budget" }));
+    await u.click(screen.getByRole("button", { name: "Ajouter un lot" }));
+    const panneau = screen.getByRole("complementary", { name: "Ajouter un lot ou une ligne budgétaire" });
+
+    await u.click(within(panneau).getByRole("button", { name: "Enregistrer" }));
+
+    const libelle = within(panneau).getByLabelText("Libellé");
+    expect(await within(panneau).findByText(/Le libellé est vide/)).toBeInTheDocument();
+    expect(libelle).toHaveAttribute("aria-invalid", "true");
+    await u.type(libelle, "L");
+    expect(libelle).toHaveAttribute("aria-invalid", "false");
+  });
+
+  it("ajoute un lot d'évolutions et met à jour le budget du projet", async () => {
+    const u = await ouvrirFiche();
+    await u.click(screen.getByRole("tab", { name: "Budget" }));
+    await u.click(screen.getByRole("button", { name: "Ajouter un lot" }));
+    const panneau = screen.getByRole("complementary", { name: "Ajouter un lot ou une ligne budgétaire" });
+
+    await u.type(within(panneau).getByLabelText("Libellé"), "Lot d'évolutions 12");
+    for (const [champ, valeur] of [["Prévu (chiffrage)", "15"], ["Consommé", "9"], ["Reste à faire", "4,5"]] as const) {
+      const entree = within(panneau).getByLabelText(champ);
+      await u.clear(entree);
+      await u.type(entree, valeur);
+    }
+    await u.click(within(panneau).getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText("« Lot d'évolutions 12 » enregistré : 9 j consommés sur 15 j.")).toBeInTheDocument();
+    const ligne = (await screen.findByRole("cell", { name: "Lot d'évolutions 12" })).closest("tr")!;
+    expect(ligne).toHaveTextContent("4.5");
+    expect(screen.getByText("42 j consommés sur 70 j")).toBeInTheDocument();
+  });
+
+  it("crée une tâche en saisie rapide puis la coche", async () => {
+    const u = await ouvrirFiche();
+    await u.click(screen.getByRole("tab", { name: "To-dos" }));
+
+    await u.type(screen.getByLabelText("Nouvelle tâche"), "Relire le cadrage v2{Enter}");
+
+    expect(await screen.findByText("Tâche « Relire le cadrage v2 » créée.")).toBeInTheDocument();
+    const caseTache = await screen.findByRole("checkbox", { name: /Relire le cadrage v2/ });
+    await u.click(caseTache);
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: /Relire le cadrage v2/ })).toBeChecked());
+  });
+
+  it("supprime un jalon avec une notification annulable", async () => {
+    const u = await ouvrirFiche();
+    await u.click(screen.getByRole("tab", { name: "Planning" }));
+    await u.click(screen.getByRole("button", { name: "Modifier Atelier de cadrage v2" }));
+
+    await u.click(within(screen.getByRole("complementary", { name: "Modifier le jalon" })).getByRole("button", { name: "Supprimer" }));
+
+    expect(await screen.findByText("« Atelier de cadrage v2 » supprimé.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Modifier Atelier de cadrage v2" })).not.toBeInTheDocument());
+    await u.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(await screen.findByRole("button", { name: "Modifier Atelier de cadrage v2" })).toBeInTheDocument();
+  });
+
+  it("crée un projet depuis le tableau de bord et ouvre sa fiche", async () => {
+    const u = userEvent.setup();
+    render(
+      <FournisseurNotifications>
+        <App pont={creerPontDemo()} />
+      </FournisseurNotifications>,
+    );
+    await screen.findByText("6 à faire");
+    await u.click(screen.getByRole("button", { name: "Tableau de bord" }));
+    await u.click(screen.getByRole("button", { name: "Créer un projet" }));
+
+    const panneau = await screen.findByRole("complementary", { name: "Créer un projet" });
+    expect(within(panneau).getByRole("option", { name: "Kanban (disponible en phase 2)" })).toBeDisabled();
+    await u.type(within(panneau).getByLabelText("Nom du projet"), "TMA Gestion documentaire");
+    await u.selectOptions(within(panneau).getByLabelText("Client"), "Cabinet Lavigne");
+    await u.click(within(panneau).getByRole("button", { name: "Créer le projet" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "TMA Gestion documentaire" })).toBeInTheDocument();
+    expect(screen.getByText("Poser un premier jalon")).toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: "Projets" })).getByRole("button", { name: /^TMA Gestion documentaire/ })).toBeInTheDocument();
+  });
+});

@@ -1,0 +1,323 @@
+import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
+import { ErreurSaisie, type EntiteSupprimable, type FicheProjet as Fiche, type Pont, type Referentiel, type ResultatSaisie } from "../pont/contrat";
+import { jourMois, signe } from "../format";
+import { Icone } from "../composants/Icones";
+import { JaugeBudget } from "../composants/Jauge";
+import { BadgeSante } from "../composants/Sante";
+import { useNotifier } from "../composants/Notifications";
+import { FormulaireAvenant, FormulaireJalon, FormulaireLot, FormulaireProjet, FormulaireTache } from "../composants/Formulaires";
+
+type Onglet = "ensemble" | "planning" | "todos" | "budget" | "echanges" | "claude";
+type Formulaire =
+  | { type: "projet" }
+  | { type: "jalon"; id: string | null }
+  | { type: "lot"; id: string | null }
+  | { type: "avenant"; id: string | null }
+  | { type: "tache"; id: string | null };
+
+const ONGLETS: [Onglet, string][] = [
+  ["ensemble", "Vue d'ensemble"], ["planning", "Planning"], ["todos", "To-dos"], ["budget", "Budget"], ["echanges", "Échanges"], ["claude", "Claude"],
+];
+const PRIORITES = { haute: "Haute", normale: "Normale", basse: "Basse" } as const;
+
+/**
+ * Fiche projet (maquette « Fiche projet ») : c'est ici que le chef de projet construit le planning
+ * de ses projets (jalons, lots d'évolutions, tâches), en run comme en build.
+ */
+export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensemble" }: { pont: Pont; projetId: string; aujourdhui: string; ongletInitial?: Onglet }) {
+  const notifier = useNotifier();
+  const [fiche, setFiche] = useState<Fiche | null>(null);
+  const [referentiel, setReferentiel] = useState<Referentiel | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [onglet, setOnglet] = useState<Onglet>(ongletInitial);
+  const [formulaire, setFormulaire] = useState<Formulaire | null>(null);
+  const [rapide, setRapide] = useState("");
+
+  const charger = useCallback(() => {
+    pont.fiche(projetId).then((f) => {
+      setFiche(f);
+      setErreur(null);
+    }).catch((e: unknown) => setErreur(e instanceof Error ? e.message : "La fiche n'a pas pu être chargée. Réessayer."));
+    pont.referentiel().then(setReferentiel).catch(() => {});
+  }, [pont, projetId]);
+
+  useEffect(() => {
+    charger();
+    return pont.abonner(() => charger());
+  }, [pont, charger]);
+
+  const termine = (r: ResultatSaisie) => {
+    setFormulaire(null);
+    notifier(r.message);
+  };
+
+  const supprimer = async (entite: EntiteSupprimable, id: string) => {
+    try {
+      const r = await pont.executer({ type: "supprimer", entite, id });
+      setFormulaire(null);
+      notifier(r.message, () => void pont.executer({ type: "restaurer", entite, id }));
+    } catch (e) {
+      notifier(e instanceof Error ? e.message : "La suppression n'a pas abouti. Réessayer.");
+    }
+  };
+
+  const basculerTache = async (id: string) => {
+    const t = fiche?.taches.find((x) => x.id === id);
+    if (!t) return;
+    await pont.executer({ type: "tache.enregistrer", saisie: { id, projetId, titre: t.titre, echeance: t.echeance, priorite: t.priorite, faite: !t.faite, confirmerJourNonOuvre: true } });
+  };
+
+  const creerRapidement = async () => {
+    if (!rapide.trim()) return;
+    try {
+      const r = await pont.executer({ type: "tache.enregistrer", saisie: { id: null, projetId, titre: rapide, echeance: null, priorite: "normale", faite: false, confirmerJourNonOuvre: true } });
+      setRapide("");
+      notifier(r.message);
+    } catch (e) {
+      notifier(e instanceof ErreurSaisie ? e.message : "La tâche n'a pas pu être créée. Réessayer.");
+    }
+  };
+
+  const toucheOnglets = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const i = ONGLETS.findIndex(([o]) => o === onglet);
+    const suivant = ONGLETS[(i + (e.key === "ArrowRight" ? 1 : ONGLETS.length - 1)) % ONGLETS.length]![0];
+    setOnglet(suivant);
+    e.currentTarget.querySelector<HTMLElement>(`#onglet-${suivant}`)?.focus();
+  };
+
+  if (erreur) {
+    return (
+      <div className="banner" role="alert">
+        <div className="txt"><Icone nom="alert" /><p>{erreur}</p></div>
+        <button className="btn btn-primary" onClick={charger}>Réessayer</button>
+      </div>
+    );
+  }
+  if (!fiche) return null;
+
+  const r = fiche.resume;
+  const b = r.budget;
+  const clients = referentiel?.clients ?? [];
+  const jalonEdite = formulaire?.type === "jalon" && formulaire.id ? fiche.jalons.find((j) => j.id === formulaire.id) ?? null : null;
+  const lotEdite = formulaire?.type === "lot" && formulaire.id ? fiche.lots.find((l) => l.id === formulaire.id) ?? null : null;
+  const avenantEdite = formulaire?.type === "avenant" && formulaire.id ? fiche.avenants.find((a) => a.id === formulaire.id) ?? null : null;
+  const tacheEditee = formulaire?.type === "tache" && formulaire.id ? fiche.taches.find((t) => t.id === formulaire.id) ?? null : null;
+  const ouvertes = fiche.taches.filter((t) => !t.faite);
+
+  return (
+    <>
+      <section className="card hdr" aria-label="En-tête du projet">
+        <div className="hdr-grid">
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
+            <span className="t4">Santé</span>
+            <BadgeSante sante={r.sante} />
+            <span className="t4">{r.sante.raison}</span>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <span className="t4">Budget · {b.pourcentage} %</span>
+            <JaugeBudget pourcentage={b.pourcentage} />
+            <span className="t4">{b.consomme} j consommés sur {b.prevu} j</span>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span className="t4">Prochaine échéance</span>
+            {r.prochaineEcheance ? (
+              <><span className="strong">{jourMois(r.prochaineEcheance.date)}</span><span className="t4">{r.prochaineEcheance.libelle}</span></>
+            ) : (
+              <button className="link" onClick={() => { setOnglet("planning"); setFormulaire({ type: "jalon", id: null }); }}>Poser un premier jalon</button>
+            )}
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
+            <span className="t4">{fiche.methode} · {fiche.statut === "actif" ? "actif" : fiche.statut === "termine" ? "terminé" : "archivé"}</span>
+            {fiche.lienClaude && (
+              <a className="btn" href={fiche.lienClaude} target="_blank" rel="noopener noreferrer"><Icone nom="ext" />Ouvrir dans Claude</a>
+            )}
+            <button className="btn" onClick={() => setFormulaire({ type: "projet" })}>Modifier le projet</button>
+          </div>
+        </div>
+      </section>
+
+      <div className="tabs" role="tablist" aria-label="Sections de la fiche" onKeyDown={toucheOnglets}>
+        {ONGLETS.map(([id, libelle]) => (
+          <button key={id} id={`onglet-${id}`} className={`tab${onglet === id ? " is-on" : ""}`} role="tab" aria-selected={onglet === id}
+            aria-controls={`panneau-${id}`} tabIndex={onglet === id ? 0 : -1} onClick={() => setOnglet(id)}>
+            {libelle}
+          </button>
+        ))}
+      </div>
+
+      <div id={`panneau-${onglet}`} role="tabpanel" aria-labelledby={`onglet-${onglet}`} style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+        {onglet === "ensemble" && (
+          <div className="kv">
+            <div className="card"><p className="t4">Depuis lundi dernier</p><p>{r.depuisLundi}</p></div>
+            <div className="card"><p className="t4">Blocages et risques</p><p>{r.blocage}</p></div>
+            <div className="card"><p className="t4">Attente client</p><p>{r.attente}</p></div>
+            <div className="card"><p className="t4">À décider</p><p>{r.aDecider}</p></div>
+            <div className="card"><p className="t4">Planning</p><p>{fiche.jalons.filter((j) => !j.atteint).length} jalon(s) à venir · {ouvertes.length} tâche(s) ouverte(s)</p></div>
+            <div className="card"><p className="t4">Mots-clés d'import</p><p>{fiche.motsCles.length ? fiche.motsCles.join(", ") : "Aucun : les mails sont reconnus par le domaine du client."}</p></div>
+          </div>
+        )}
+
+        {onglet === "planning" && (
+          <section className="sec" aria-labelledby="h-planning">
+            <div className="sec-head">
+              <h2 className="t2" id="h-planning">Jalons et livraisons</h2>
+              <button className="btn btn-primary" onClick={() => setFormulaire({ type: "jalon", id: null })}>Ajouter un jalon</button>
+            </div>
+            {fiche.jalons.length === 0 ? (
+              <div className="card empty">
+                <p className="t2">Aucun jalon pour ce projet</p>
+                <p className="t4">Posez les étapes clés : comités, mises en production, recettes. Elles apparaîtront sur la frise et dans la santé du projet.</p>
+                <button className="btn btn-primary" onClick={() => setFormulaire({ type: "jalon", id: null })}>Ajouter un jalon</button>
+              </div>
+            ) : (
+              <div className="card" style={{ padding: "4px 16px" }}>
+                <ul className="list">
+                  {fiche.jalons.map((j) => (
+                    <li key={j.id} className="row" style={{ gridTemplateColumns: "56px minmax(0,1fr) auto auto" }}>
+                      <span className="strong mono">{jourMois(j.date)}</span>
+                      <span className={j.atteint ? "done-t" : ""}>{j.libelle}</span>
+                      <span className="tag">{j.type === "livraison" ? "Livraison" : "Jalon"}{j.atteint ? " · atteint" : ""}</span>
+                      <button className="btn btn-quiet" onClick={() => setFormulaire({ type: "jalon", id: j.id })} aria-label={`Modifier ${j.libelle}`}>Modifier</button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
+
+        {onglet === "todos" && (
+          <section className="sec" aria-labelledby="h-todos">
+            <div className="sec-head">
+              <h2 className="t2" id="h-todos">To-dos</h2>
+              <span className="t4">{ouvertes.length} à faire</span>
+            </div>
+            <div className="saisie-rapide">
+              <label htmlFor="saisie-rapide" className="t4" style={{ position: "absolute", left: -9999 }}>Nouvelle tâche</label>
+              <input id="saisie-rapide" className="inp" placeholder="Nouvelle tâche : un titre suffit, Entrée pour créer" value={rapide}
+                onChange={(e) => setRapide(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void creerRapidement(); } }} />
+              <button className="btn" onClick={() => setFormulaire({ type: "tache", id: null })}>Détailler</button>
+            </div>
+            {fiche.taches.length > 0 && (
+              <div className="card" style={{ padding: "4px 16px" }}>
+                <ul className="list">
+                  {fiche.taches.map((t) => (
+                    <li key={t.id} className="row" style={{ gridTemplateColumns: "minmax(0,1fr) auto auto auto" }}>
+                      <label className="chk">
+                        <input type="checkbox" id={`tache-${t.id}`} checked={t.faite} onChange={() => void basculerTache(t.id)} />
+                        <span className={t.faite ? "done-t" : ""}>{t.reference ? <span className="mono">{t.reference} · </span> : null}{t.titre}</span>
+                      </label>
+                      <span className="tag">{PRIORITES[t.priorite]}</span>
+                      <span className="t4 mono">{t.echeance ? jourMois(t.echeance) : "sans date"}</span>
+                      <button className="btn btn-quiet" onClick={() => setFormulaire({ type: "tache", id: t.id })} aria-label={`Modifier ${t.titre}`}>Modifier</button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
+
+        {onglet === "budget" && (
+          <>
+            <div className="strip">
+              <div className="stat" style={{ cursor: "default" }}><span className="t4">Prévu</span><b className="mono">{b.prevu} j</b><span className="t4">initial {fiche.budgetInitial} j · avenants : {b.avenants}</span></div>
+              <div className="stat" style={{ cursor: "default" }}><span className="t4">Consommé</span><b className="mono">{b.consomme} j</b><span className="t4">{b.pourcentage} % du prévu</span></div>
+              <div className="stat" style={{ cursor: "default" }}><span className="t4">Reste à faire</span><b className="mono">{b.resteAFaire} j</b><span className="t4">estimé</span></div>
+              <div className="stat" style={{ cursor: "default" }}><span className="t4">Projection de fin</span><b className="mono">{b.projection} j</b><span className="t4">écart {signe(b.ecart)} j ({signe(b.ecartPourcent)} %)</span></div>
+            </div>
+            <section className="sec" aria-labelledby="h-lots">
+              <div className="sec-head">
+                <h2 className="t2" id="h-lots">Lots et lignes budgétaires</h2>
+                <button className="btn btn-primary" onClick={() => setFormulaire({ type: "lot", id: null })}>Ajouter un lot</button>
+              </div>
+              {fiche.lots.length === 0 ? (
+                <p className="t4">Aucune ligne. En run, ajoutez un lot d'évolutions par chiffrage ; vous pouvez aussi importer un CSV de budget dans la boîte d'entrée.</p>
+              ) : (
+                <div className="card tbl-wrap" style={{ padding: 0 }}>
+                  <table>
+                    <thead><tr><th scope="col">Lot ou ligne</th><th scope="col">Prévu</th><th scope="col">Consommé</th><th scope="col">Reste à faire</th><th scope="col">Mis à jour</th><th scope="col"><span style={{ position: "absolute", left: -9999 }}>Actions</span></th></tr></thead>
+                    <tbody>
+                      {fiche.lots.map((l) => (
+                        <tr key={l.id} className={l.consomme + l.resteAFaire > l.prevu ? "over" : ""}>
+                          <td>{l.libelle}</td><td className="mono">{l.prevu}</td><td className="mono">{l.consomme}</td><td className="mono">{l.resteAFaire}</td><td className="mono t4">{jourMois(l.majLe)}</td>
+                          <td><button className="btn btn-quiet" onClick={() => setFormulaire({ type: "lot", id: l.id })} aria-label={`Modifier ${l.libelle}`}>Modifier</button></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+            <section className="sec" aria-labelledby="h-avenants">
+              <div className="sec-head">
+                <h2 className="t2" id="h-avenants">Avenants</h2>
+                <button className="btn" onClick={() => setFormulaire({ type: "avenant", id: null })}>Ajouter un avenant</button>
+              </div>
+              {fiche.avenants.length === 0 ? <p className="t4">Aucun avenant.</p> : (
+                <div className="card" style={{ padding: "4px 16px" }}>
+                  <ul className="list">
+                    {fiche.avenants.map((a) => (
+                      <li key={a.id} className="row">
+                        <span>{a.libelle}</span>
+                        <span className="tag">{a.jours} j · {a.signe ? "signé" : "non signé"}</span>
+                        <button className="btn btn-quiet" onClick={() => setFormulaire({ type: "avenant", id: a.id })} aria-label={`Modifier ${a.libelle}`}>Modifier</button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          </>
+        )}
+
+        {onglet === "echanges" && (
+          fiche.echanges.length === 0 ? (
+            <div className="card empty"><p className="t2">Aucun échange classé</p><p className="t4">Les mails, captures et textes validés dans la boîte d'entrée apparaîtront ici.</p></div>
+          ) : (
+            <div className="card" style={{ padding: "4px 16px" }}>
+              <ul className="list">
+                {fiche.echanges.map((e) => (
+                  <li key={e.date + e.objet} className="row" style={{ gridTemplateColumns: "72px minmax(0,1fr) auto" }}>
+                    <span className="pill">{e.sens}</span>
+                    <span><span className="strong">{e.objet}</span><br /><span className="t4">{e.contact}</span></span>
+                    <span className="t4 mono">{e.date ? jourMois(e.date) : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
+        )}
+
+        {onglet === "claude" && (
+          <div className="card empty">
+            <p className="t2">Synthèses Claude : prévu en phase 2</p>
+            <p className="t4">Le bloc COCKPIT collé en fin de session et l'archive d'export Claude alimenteront cet onglet.</p>
+          </div>
+        )}
+      </div>
+
+      {formulaire?.type === "projet" && referentiel && (
+        <FormulaireProjet pont={pont} projet={fiche} clients={clients} methodes={referentiel.methodes} fermer={() => setFormulaire(null)} termine={termine}
+          supprimer={() => void supprimer("projet", fiche.id)} />
+      )}
+      {formulaire?.type === "jalon" && (
+        <FormulaireJalon pont={pont} projetId={projetId} jalon={jalonEdite} aujourdhui={aujourdhui} fermer={() => setFormulaire(null)} termine={termine}
+          supprimer={jalonEdite ? () => void supprimer("jalon", jalonEdite.id) : undefined} />
+      )}
+      {formulaire?.type === "lot" && (
+        <FormulaireLot pont={pont} projetId={projetId} lot={lotEdite} fermer={() => setFormulaire(null)} termine={termine}
+          supprimer={lotEdite ? () => void supprimer("lot", lotEdite.id) : undefined} />
+      )}
+      {formulaire?.type === "avenant" && (
+        <FormulaireAvenant pont={pont} projetId={projetId} avenant={avenantEdite} fermer={() => setFormulaire(null)} termine={termine}
+          supprimer={avenantEdite ? () => void supprimer("avenant", avenantEdite.id) : undefined} />
+      )}
+      {formulaire?.type === "tache" && (
+        <FormulaireTache pont={pont} projetId={projetId} tache={tacheEditee} fermer={() => setFormulaire(null)} termine={termine}
+          supprimer={tacheEditee ? () => void supprimer("tache", tacheEditee.id) : undefined} />
+      )}
+    </>
+  );
+}

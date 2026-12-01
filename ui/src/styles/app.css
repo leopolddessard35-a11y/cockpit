@@ -259,6 +259,20 @@ tr.over td{font-weight:600}
 /* Icône de la zone de dépôt (24 px, comme la maquette) */
 .ico.ico-l { width: 24px; height: 24px; }
 
+/* Formulaires (panneau latéral) */
+.formulaire { display: flex; flex-direction: column; gap: 16px; }
+.formulaire .lbl > label { color: var(--text-2); }
+.formulaire .inp[aria-invalid="true"], .formulaire .sel[aria-invalid="true"] { border-color: var(--text); border-width: 2px; }
+.champ-erreur { color: var(--text); font-weight: var(--fw-strong); font-size: var(--fs-note); }
+.champ-erreur::before { content: "! "; }
+.avertissement { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: var(--r1); background: var(--surface-2); }
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ligne-cliquable { cursor: pointer; }
+.ligne-cliquable:hover td { background: var(--surface-2); }
+.saisie-rapide { display: flex; gap: 8px; }
+.saisie-rapide .inp { flex: 1; }
+
 /* Écran prévu dans une phase ultérieure */
 .a-venir { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 

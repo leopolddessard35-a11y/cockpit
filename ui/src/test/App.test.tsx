@@ -50,7 +50,7 @@ describe("Cockpit, aperçu avec les données de démonstration", () => {
     expect(within(actions).getAllByRole("checkbox")).toHaveLength(1);
   });
 
-  it("ouvre la palette avec Ctrl+K, filtre sans tenir compte des accents et ouvre le projet", async () => {
+  it("ouvre la palette avec Ctrl+K, filtre sans tenir compte des accents et ouvre la fiche du projet", async () => {
     const u = monter();
     await screen.findByText("6 à faire");
     await u.keyboard("{Control>}k{/Control}");
@@ -60,7 +60,8 @@ describe("Cockpit, aperçu avec les données de démonstration", () => {
     expect(screen.getAllByRole("option")).toHaveLength(1);
     await u.keyboard("{Enter}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("complementary", { name: "Aperçu du projet Référentiel produits" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Référentiel produits" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Planning" })).toBeInTheDocument();
   });
 
   it("ferme le panneau avec Échap", async () => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Instantane, Pont, VueBoite } from "./pont/contrat";
+import type { Instantane, Pont, Referentiel, VueBoite } from "./pont/contrat";
 import { jourLong, jourMois } from "./format";
 import { useTheme } from "./theme";
 import { BarreLaterale, type Ecran } from "./composants/BarreLaterale";
@@ -10,6 +10,8 @@ import { PanneauProjet } from "./composants/PanneauProjet";
 import { Aujourdhui } from "./ecrans/Aujourdhui";
 import { AVenir } from "./ecrans/AVenir";
 import { BoiteEntree } from "./ecrans/BoiteEntree";
+import { FicheProjet } from "./ecrans/FicheProjet";
+import { FormulaireProjet } from "./composants/Formulaires";
 import { lireFichiers } from "./fichiers";
 import { SectionRelances, type ActionsRelance } from "./ecrans/SectionRelances";
 import { TableauDeBord } from "./ecrans/TableauDeBord";
@@ -74,6 +76,11 @@ export function App({ pont }: { pont: Pont }) {
   const boite = useBoite(pont);
   const [traites, setTraites] = useState(0);
   const [erreursImport, setErreursImport] = useState<string[]>([]);
+  const [creation, setCreation] = useState<Referentiel | null>(null);
+  const [cleFiche, setCleFiche] = useState(0);
+  const creerProjet = useCallback(() => {
+    pont.referentiel().then(setCreation).catch(() => notifier("Le formulaire n'a pas pu s'ouvrir. Réessayer."));
+  }, [pont, notifier]);
 
   const aller = useCallback((e: Ecran) => {
     setEcran(e);
@@ -82,6 +89,7 @@ export function App({ pont }: { pont: Pont }) {
   }, []);
   const ouvrirFiche = useCallback((id: string) => {
     setFicheId(id);
+    setCleFiche((n) => n + 1);
     aller("fiche");
   }, [aller]);
 
@@ -191,10 +199,10 @@ export function App({ pont }: { pont: Pont }) {
     { libelle: "Aller à la Réunion du lundi", indice: "Navigation", executer: () => aller("reunion") },
     { libelle: "Aller aux Relances", indice: "Navigation", executer: () => aller("relances") },
     { libelle: "Importer", indice: "Action", executer: () => aller("boite") },
-    { libelle: "Créer une tâche", indice: "Ctrl Alt N", executer: () => notifier("La saisie rapide arrive en phase 1 : un titre suffira, le reste se complétera plus tard.") },
+    { libelle: "Créer un projet", indice: "Action", executer: creerProjet },
     { libelle: "Basculer clair et sombre", indice: "Affichage", executer: theme.basculer },
-    ...(donnees?.projets ?? []).map((p) => ({ libelle: `Ouvrir ${p.nom}`, indice: p.client, executer: () => setPanneau(p.id) })),
-  ], [aller, notifier, theme.basculer, donnees]);
+    ...(donnees?.projets ?? []).map((p) => ({ libelle: `Ouvrir ${p.nom}`, indice: p.client, executer: () => ouvrirFiche(p.id) })),
+  ], [aller, theme.basculer, donnees, creerProjet]);
 
   const aujourdhui = donnees?.aujourdhui;
   // Date de mise à jour des budgets la plus récente : les chiffres sont toujours datés (CDC §4).
@@ -297,6 +305,7 @@ export function App({ pont }: { pont: Pont }) {
               ouvrirPanneau={setPanneau}
               allerAujourdhui={() => aller("aujourdhui")}
               allerRelances={() => aller("relances")}
+              creerProjet={creerProjet}
               exporterCsv={(csv) => {
                 navigator.clipboard?.writeText(csv).catch(() => {});
                 notifier(pont.source === "demonstration"
@@ -340,11 +349,8 @@ export function App({ pont }: { pont: Pont }) {
               "compte rendu en texte brut, PDF ou Word ; bloc « Travail fait avec Claude cette semaine ».",
             ]} />
           )}
-          {ecran === "fiche" && fiche && (
-            <AVenir titre={`Fiche de ${fiche.nom}`} phase="phase 1" retour={() => aller("aujourdhui")} contenu={[
-              "vue d'ensemble, échanges, budget détaillé par ligne ;",
-              "to-dos et recette (phase 2), onglet Claude (phase 2).",
-            ]} />
+          {ecran === "fiche" && ficheId && donnees && (
+            <FicheProjet key={`${ficheId}-${cleFiche}`} pont={pont} projetId={ficheId} aujourdhui={donnees.aujourdhui} />
           )}
         </div>
       </main>
@@ -353,6 +359,20 @@ export function App({ pont }: { pont: Pont }) {
         <PanneauProjet projet={projetPanneau} fermer={() => setPanneau(null)} ouvrirFiche={() => ouvrirFiche(projetPanneau.id)} />
       )}
       {palette && <Palette commandes={commandes} fermer={() => setPalette(false)} />}
+      {creation && (
+        <FormulaireProjet
+          pont={pont}
+          projet={null}
+          clients={creation.clients}
+          methodes={creation.methodes}
+          fermer={() => setCreation(null)}
+          termine={(r) => {
+            setCreation(null);
+            notifier(r.message);
+            if (r.id) ouvrirFiche(r.id);
+          }}
+        />
+      )}
     </div>
   );
 }
