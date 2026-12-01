@@ -3,7 +3,7 @@ import { LIBELLE_SANTE } from "../format";
 import { Icone, type NomIcone } from "./Icones";
 import { PointSante } from "./Sante";
 
-export type Ecran = "aujourdhui" | "tableau" | "boite" | "reunion" | "relances" | "fiche";
+export type Ecran = "aujourdhui" | "tableau" | "boite" | "reunion" | "relances" | "fiche" | "reglages";
 
 interface ElementNav {
   id: Ecran;
@@ -67,6 +67,9 @@ export function BarreLaterale(props: {
         ))}
       </nav>
       <nav style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 16 }} aria-label="Traitement">{bas.map(bouton)}</nav>
+      <nav style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 16 }} aria-label="Paramètres">
+        {bouton({ id: "reglages", libelle: "Réglages", icone: "gear" })}
+      </nav>
       <div className="side-foot t4">{props.piedDePage}</div>
     </aside>
   );

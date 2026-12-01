@@ -22,6 +22,7 @@ export function SpriteIcones() {
       <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z" /></symbol>
       <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="M4 17l5-4.5 4 3.5 3-2.5 4.5 3.5" /></symbol>
       <symbol id="i-table" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M3.5 10h17M3.5 15h17M10 4.5v15" /></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M6 18l1.6-1.6M16.4 7.6L18 6" /></symbol>
       <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4.5 11.5 9 16" /><path d="M5 11.5h9.5a4.5 4.5 0 0 1 0 9H12" /></symbol>
     </svg>
   );
@@ -29,7 +30,7 @@ export function SpriteIcones() {
 
 export type NomIcone =
   | "today" | "dash" | "inbox" | "meeting" | "bell" | "search" | "sun" | "moon" | "close" | "copy"
-  | "clock" | "check" | "upload" | "ext" | "back" | "alert" | "undo" | "mail" | "send" | "image" | "table";
+  | "clock" | "check" | "upload" | "ext" | "back" | "alert" | "undo" | "mail" | "send" | "image" | "table" | "gear";
 
 export function Icone({ nom, petite = false, className = "" }: { nom: NomIcone; petite?: boolean; className?: string }) {
   return (

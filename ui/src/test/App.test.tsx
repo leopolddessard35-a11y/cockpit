@@ -78,7 +78,7 @@ describe("Cockpit, aperçu avec les données de démonstration", () => {
     await screen.findByText("6 à faire");
     await u.keyboard("{Control>}k{/Control}");
     await u.type(screen.getByRole("textbox", { name: "Rechercher une commande" }), "zzz");
-    expect(screen.getByText("Aucune commande ne correspond. Essayez un nom de projet.")).toBeInTheDocument();
+    expect(await screen.findByText("Aucune commande ni aucun mail ne correspond. Essayez un nom de projet ou un mot du mail.")).toBeInTheDocument();
   });
 
   it("bascule le thème et pose l'attribut data-theme", async () => {

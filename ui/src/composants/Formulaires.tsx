@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type {
-  AvenantFiche, ClientFiche, FicheProjet, JalonFiche, Lot, Methode, Pont, Priorite, ResultatSaisie, StatutProjet, TacheFiche,
+  AbsenceFiche, AvenantFiche, ClientFiche, FicheProjet, JalonFiche, Lot, Methode, Pont, Priorite, Reglages, ResultatSaisie, StatutProjet, TacheFiche,
 } from "../pont/contrat";
 import { CaseACocher, ChampChoix, ChampTexte, PanneauFormulaire, lireNombre } from "./Formulaire";
 
@@ -187,6 +187,93 @@ export function FormulaireTache(props: Commun & { projetId: string | null; tache
           options={[{ valeur: "haute", libelle: "Haute" }, { valeur: "normale", libelle: "Normale" }, { valeur: "basse", libelle: "Basse" }]} />
       </div>
       {t && <CaseACocher id="tache-faite" libelle="Tâche faite" coche={faite} changer={setFaite} />}
+    </PanneauFormulaire>
+  );
+}
+
+export function FormulaireClient(props: Commun & { client: ClientFiche | null }) {
+  const c = props.client;
+  const [nom, setNom] = useState(c?.nom ?? "");
+  const [domaines, setDomaines] = useState((c?.domaines ?? []).join(", "));
+  const [poids, setPoids] = useState(String(c?.poids ?? 3));
+  const [delai, setDelai] = useState(String(c?.delaiRelance ?? 3));
+  return (
+    <PanneauFormulaire
+      titre={c ? `Modifier « ${c.nom} »` : "Ajouter un client"}
+      sousTitre="Les domaines servent à reconnaître les mails du client à l'import."
+      fermer={props.fermer}
+      supprimer={props.supprimer}
+      apresEnregistrement={props.termine}
+      enregistrer={() => props.pont.executer({
+        type: "client.enregistrer",
+        saisie: { id: c?.id ?? null, nom, domaines: domaines.split(/[,;\s]+/).filter(Boolean), poids: nombreOuZero(poids), delaiRelance: nombreOuZero(delai) },
+      })}
+    >
+      <ChampTexte id="client-nom" champ="nom" libelle="Nom du client" valeur={nom} changer={setNom} />
+      <ChampTexte id="client-domaines" champ="domaines" libelle="Domaines de messagerie" valeur={domaines} changer={setDomaines}
+        aide="La partie après @, séparés par des virgules : cordier-logistique.fr, cordier.com" />
+      <div className="duo">
+        <ChampChoix id="client-poids" champ="poids" libelle="Poids du client" valeur={poids} changer={setPoids}
+          aide="Compte pour 15 % dans le score de relance."
+          options={[1, 2, 3, 4, 5].map((n) => ({ valeur: String(n), libelle: `${n}${n === 1 ? " (faible)" : n === 5 ? " (stratégique)" : ""}` }))} />
+        <ChampTexte id="client-delai" champ="delaiRelance" libelle="Délai de relance (jours ouvrés)" valeur={delai} changer={setDelai} />
+      </div>
+    </PanneauFormulaire>
+  );
+}
+
+export function FormulaireAbsence(props: Commun & { absence: AbsenceFiche | null; aujourdhui: string }) {
+  const a = props.absence;
+  const [debut, setDebut] = useState(a?.debut ?? props.aujourdhui);
+  const [fin, setFin] = useState(a?.fin ?? props.aujourdhui);
+  const [type, setType] = useState<"conge" | "rtt" | "autre">(a?.type ?? "conge");
+  const [apresMidi, setApresMidi] = useState(a?.debutApresMidi ?? false);
+  const [midi, setMidi] = useState(a?.finMidi ?? false);
+  return (
+    <PanneauFormulaire
+      titre={a ? "Modifier l'absence" : "Saisir un congé"}
+      sousTitre="Les délais et échéances se comptent hors congés ; les attentes client continuent de vieillir."
+      fermer={props.fermer}
+      supprimer={props.supprimer}
+      apresEnregistrement={props.termine}
+      enregistrer={() => props.pont.executer({
+        type: "absence.enregistrer",
+        saisie: { id: a?.id ?? null, debut, fin, type, debutApresMidi: apresMidi, finMidi: midi },
+      })}
+    >
+      <ChampChoix id="absence-type" champ="type" libelle="Type" valeur={type} changer={(v) => setType(v as "conge" | "rtt" | "autre")}
+        options={[{ valeur: "conge", libelle: "Congé" }, { valeur: "rtt", libelle: "RTT" }, { valeur: "autre", libelle: "Autre absence" }]} />
+      <div className="duo">
+        <ChampTexte id="absence-debut" champ="debut" libelle="Premier jour" type="date" valeur={debut} changer={setDebut} />
+        <ChampTexte id="absence-fin" champ="fin" libelle="Dernier jour" type="date" valeur={fin} changer={setFin} />
+      </div>
+      <CaseACocher id="absence-apres-midi" libelle="Le premier jour, absent l'après-midi seulement" coche={apresMidi} changer={setApresMidi} />
+      <CaseACocher id="absence-midi" libelle="Le dernier jour, absent le matin seulement" coche={midi} changer={setMidi} />
+    </PanneauFormulaire>
+  );
+}
+
+export function FormulaireProfil(props: Commun & { reglages: Reglages }) {
+  const r = props.reglages;
+  const [nom, setNom] = useState(r.nom);
+  const [adresses, setAdresses] = useState(r.adresses.join(", "));
+  const [pentecote, setPentecote] = useState(r.lundiPentecoteTravaille);
+  const [alsace, setAlsace] = useState(r.feriesAlsaceMoselle);
+  return (
+    <PanneauFormulaire
+      titre="Modifier le profil et le calendrier"
+      fermer={props.fermer}
+      apresEnregistrement={props.termine}
+      enregistrer={() => props.pont.executer({
+        type: "reglages.enregistrer",
+        saisie: { nom, adresses: adresses.split(/[,;\s]+/).filter(Boolean), lundiPentecoteTravaille: pentecote, feriesAlsaceMoselle: alsace },
+      })}
+    >
+      <ChampTexte id="profil-nom" champ="nom" libelle="Votre nom (signature des brouillons)" valeur={nom} changer={setNom} />
+      <ChampTexte id="profil-adresses" champ="adresses" libelle="Vos adresses d'expédition" valeur={adresses} changer={setAdresses}
+        aide="Elles distinguent vos mails envoyés des mails reçus, et vos collègues des clients." />
+      <CaseACocher id="profil-pentecote" libelle="Lundi de Pentecôte travaillé" aide="journée de solidarité" coche={pentecote} changer={setPentecote} />
+      <CaseACocher id="profil-alsace" libelle="Jours fériés d'Alsace-Moselle" aide="vendredi saint et 26 décembre" coche={alsace} changer={setAlsace} />
     </PanneauFormulaire>
   );
 }

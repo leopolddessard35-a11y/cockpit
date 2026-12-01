@@ -11,6 +11,7 @@ import { Aujourdhui } from "./ecrans/Aujourdhui";
 import { AVenir } from "./ecrans/AVenir";
 import { BoiteEntree } from "./ecrans/BoiteEntree";
 import { FicheProjet } from "./ecrans/FicheProjet";
+import { Reglages } from "./ecrans/Reglages";
 import { FormulaireProjet } from "./composants/Formulaires";
 import { lireFichiers } from "./fichiers";
 import { SectionRelances, type ActionsRelance } from "./ecrans/SectionRelances";
@@ -78,6 +79,9 @@ export function App({ pont }: { pont: Pont }) {
   const [erreursImport, setErreursImport] = useState<string[]>([]);
   const [creation, setCreation] = useState<Referentiel | null>(null);
   const [cleFiche, setCleFiche] = useState(0);
+  const [ongletFiche, setOngletFiche] = useState<"ensemble" | "echanges">("ensemble");
+  const [ongletReglages, setOngletReglages] = useState<"profil" | "calendrier" | "clients">("profil");
+  const [cleReglages, setCleReglages] = useState(0);
   const creerProjet = useCallback(() => {
     pont.referentiel().then(setCreation).catch(() => notifier("Le formulaire n'a pas pu s'ouvrir. Réessayer."));
   }, [pont, notifier]);
@@ -87,7 +91,13 @@ export function App({ pont }: { pont: Pont }) {
     setPanneau(null);
     contenu.current?.scrollTo?.({ top: 0 });
   }, []);
-  const ouvrirFiche = useCallback((id: string) => {
+  const ouvrirReglages = useCallback((onglet: "profil" | "calendrier" | "clients") => {
+    setOngletReglages(onglet);
+    setCleReglages((n) => n + 1);
+    aller("reglages");
+  }, [aller]);
+  const ouvrirFiche = useCallback((id: string, onglet: "ensemble" | "echanges" = "ensemble") => {
+    setOngletFiche(onglet);
     setFicheId(id);
     setCleFiche((n) => n + 1);
     aller("fiche");
@@ -200,9 +210,19 @@ export function App({ pont }: { pont: Pont }) {
     { libelle: "Aller aux Relances", indice: "Navigation", executer: () => aller("relances") },
     { libelle: "Importer", indice: "Action", executer: () => aller("boite") },
     { libelle: "Créer un projet", indice: "Action", executer: creerProjet },
+    { libelle: "Aller aux Réglages", indice: "Navigation", executer: () => ouvrirReglages("profil") },
+    { libelle: "Saisir un congé", indice: "Réglages", executer: () => ouvrirReglages("calendrier") },
+    { libelle: "Gérer les clients", indice: "Réglages", executer: () => ouvrirReglages("clients") },
     { libelle: "Basculer clair et sombre", indice: "Affichage", executer: theme.basculer },
     ...(donnees?.projets ?? []).map((p) => ({ libelle: `Ouvrir ${p.nom}`, indice: p.client, executer: () => ouvrirFiche(p.id) })),
-  ], [aller, theme.basculer, donnees, creerProjet]);
+  ], [aller, theme.basculer, donnees, creerProjet, ouvrirReglages, ouvrirFiche]);
+
+  const rechercher = useCallback(async (texte: string): Promise<Commande[]> =>
+    (await pont.rechercher(texte)).map((r) => ({
+      libelle: r.titre,
+      indice: `${r.projet}${r.date ? ` · ${jourMois(r.date)}` : ""}`,
+      executer: () => ouvrirFiche(r.projetId, "echanges"),
+    })), [pont, ouvrirFiche]);
 
   const aujourdhui = donnees?.aujourdhui;
   // Date de mise à jour des budgets la plus récente : les chiffres sont toujours datés (CDC §4).
@@ -215,6 +235,7 @@ export function App({ pont }: { pont: Pont }) {
     reunion: ["Réunion du lundi", "Dossier de la semaine, projet par projet"],
     relances: ["Relances", "Cinq cartes au maximum, triées par score. Le score n'est jamais caché."],
     fiche: [fiche?.nom ?? "Projet", fiche?.client ?? ""],
+    reglages: ["Réglages", "Profil, calendrier, clients, règles de classement et imports"],
   };
   const [titre, sousTitre] = titres[ecran];
   const projetPanneau = donnees?.projets.find((p) => p.id === panneau);
@@ -342,6 +363,9 @@ export function App({ pont }: { pont: Pont }) {
               annulerDernier={() => void annulerDernier()}
             />
           )}
+          {ecran === "reglages" && donnees && (
+            <Reglages key={cleReglages} pont={pont} aujourdhui={donnees.aujourdhui} ouvrirFiche={(id) => ouvrirFiche(id)} ongletInitial={ongletReglages} />
+          )}
           {ecran === "reunion" && (
             <AVenir titre="Réunion du lundi" phase="phase 2" retour={() => aller("aujourdhui")} contenu={[
               "dossier généré le vendredi à 16 h et le lundi à 7 h 30 ;",
@@ -350,7 +374,7 @@ export function App({ pont }: { pont: Pont }) {
             ]} />
           )}
           {ecran === "fiche" && ficheId && donnees && (
-            <FicheProjet key={`${ficheId}-${cleFiche}`} pont={pont} projetId={ficheId} aujourdhui={donnees.aujourdhui} />
+            <FicheProjet key={`${ficheId}-${cleFiche}`} pont={pont} projetId={ficheId} aujourdhui={donnees.aujourdhui} ongletInitial={ongletFiche} />
           )}
         </div>
       </main>
@@ -358,7 +382,7 @@ export function App({ pont }: { pont: Pont }) {
       {projetPanneau && (
         <PanneauProjet projet={projetPanneau} fermer={() => setPanneau(null)} ouvrirFiche={() => ouvrirFiche(projetPanneau.id)} />
       )}
-      {palette && <Palette commandes={commandes} fermer={() => setPalette(false)} />}
+      {palette && <Palette commandes={commandes} fermer={() => setPalette(false)} rechercher={rechercher} />}
       {creation && (
         <FormulaireProjet
           pont={pont}

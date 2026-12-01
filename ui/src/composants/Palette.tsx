@@ -13,15 +13,38 @@ const normaliser = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toL
  * Palette de commandes (Ctrl+K, CDC §10) : atteindre un projet, lancer une action en tapant quelques lettres.
  * Flèches pour choisir, Entrée pour exécuter, Échap pour fermer ; le focus revient ensuite à son point de départ.
  */
-export function Palette({ commandes, fermer }: { commandes: Commande[]; fermer: () => void }) {
+export function Palette({ commandes, fermer, rechercher }: {
+  commandes: Commande[];
+  fermer: () => void;
+  /** Recherche plein texte dans les mails et captures, à partir de 3 caractères. */
+  rechercher?: (texte: string) => Promise<Commande[]>;
+}) {
   const [saisie, setSaisie] = useState("");
   const [index, setIndex] = useState(0);
+  const [trouves, setTrouves] = useState<Commande[]>([]);
   const champ = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const q = saisie.trim();
+    if (!rechercher || q.length < 3) {
+      setTrouves([]);
+      return;
+    }
+    let actif = true;
+    const minuteur = setTimeout(() => {
+      rechercher(q).then((r) => actif && setTrouves(r)).catch(() => actif && setTrouves([]));
+    }, 200);
+    return () => {
+      actif = false;
+      clearTimeout(minuteur);
+    };
+  }, [saisie, rechercher]);
 
   const filtrees = useMemo(() => {
     const q = normaliser(saisie.trim());
-    return q ? commandes.filter((c) => normaliser(`${c.libelle} ${c.indice}`).includes(q)) : commandes;
-  }, [commandes, saisie]);
+    const statiques = q ? commandes.filter((c) => normaliser(`${c.libelle} ${c.indice}`).includes(q)) : commandes;
+    return [...statiques, ...trouves];
+  }, [commandes, saisie, trouves]);
   const courant = Math.min(index, Math.max(filtrees.length - 1, 0));
 
   useEffect(() => {
@@ -86,7 +109,7 @@ export function Palette({ commandes, fermer }: { commandes: Commande[]; fermer: 
             </button>
           ))}
           {filtrees.length === 0 && (
-            <p className="t4" style={{ padding: 12 }}>Aucune commande ne correspond. Essayez un nom de projet.</p>
+            <p className="t4" style={{ padding: 12 }}>Aucune commande ni aucun mail ne correspond. Essayez un nom de projet ou un mot du mail.</p>
           )}
         </div>
       </div>

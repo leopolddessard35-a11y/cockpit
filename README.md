@@ -129,7 +129,7 @@ Le lancement de l'application Windows (`dotnet run --project src/Cockpit.Windows
 - **Journal d'opérations** (`Cockpit.Domain.Journal`) : horloge logique hybride, strictement croissante même si l'heure de Windows recule.
 - **Base locale chiffrée, prototype** (`Cockpit.Infrastructure.Stockage`) : SQLCipher AES-256 vérifié sur le disque, WAL, migrations, recherche plein texte FTS5 insensible aux accents, journal d'opérations idempotent. Voir la décision [0001](docs/decisions/0001-sqlcipher.md) : le paquet communautaire est gelé, une licence commerciale est recommandée avant la production.
 - **Interface** (`ui/`) : coque fidèle aux maquettes (barre latérale, palette Ctrl+K, panneau latéral, notifications avec Annuler, thème clair et sombre qui suit Windows, lien d'évitement, squelette de chargement au-delà de 200 ms) ; écrans Aujourd'hui, Tableau de bord et Relances avec les données de démonstration ; contrat du pont et pont WebView2.
-- **Tests** : 101 tests .NET et 20 tests d'interface, dont des tests automatiques des règles visuelles (aucune couleur en dur, vert/orange/rouge réservés à la santé).
+- **Tests à la fin de la phase 0** : 101 tests .NET et 20 tests d'interface, dont des tests automatiques des règles visuelles (aucune couleur en dur, vert/orange/rouge réservés à la santé).
 
 ### Phase 1 : implémenté (moteur et interface, hors hôte Windows)
 - **Analyse des imports** (`Cockpit.Domain.Import`) : empreinte de dédoublonnage (Message-ID, sinon contenu ou octets), objet nettoyé et regroupement des fils (In-Reply-To, References, objet), dates, montants (euros, jours) et demandes explicites avec butoir, langue, sens envoyé/reçu, proposition de projet expliquée (fil, règles apprises, domaine du client, mots-clés), actions suggérées, réponses automatiques, tableaux de budget et de jalons, fil Teams collé.
@@ -140,11 +140,12 @@ Le lancement de l'application Windows (`dotnet run --project src/Cockpit.Windows
 - **Sauvegardes** (`ServiceSauvegarde`) : quotidiennes, chiffrées, conservées 30 jours ; restauration vérifiée, base actuelle mise de côté.
 - **Interface** : écran Boîte d'entrée fidèle à la maquette (Entrée, Tab, Retour arrière, Ctrl+Z), glisser-déposer sur toute la fenêtre, collage Ctrl+V d'une capture ou d'un texte.
 - **Projets en run** (décisions A28 à A31) : tâches en retard prises en compte dans la santé (orange, rouge si prioritaire, réglable par projet) ; export de tickets (GLPI, Jira, ServiceNow…) importé en tâches, mises à jour au réimport.
-- **Tests** : 248 tests .NET (165 domaine, 45 infrastructure, 38 application) et 30 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
+- **Tests** : 271 tests .NET (165 domaine, 45 infrastructure, 61 application) et 45 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
+
+- **Écrans de saisie** : fiche projet (vue d'ensemble, planning des jalons et livraisons, to-dos avec saisie rapide, budget par lot d'évolutions et avenants, échanges), création et modification de projet (méthode, statut, seuils de santé, mots-clés d'import, lien Claude), réglages (profil et adresses, calendrier et congés avec demi-journées, clients, projets terminés ou archivés, règles de classement, journal des imports annulables), recherche plein texte dans la palette Ctrl+K. Une échéance posée un jour non ouvré est signalée avec le jour ouvré précédent à proposer (CDC §16). Les erreurs s'affichent sous le champ concerné ; les suppressions sont annulables.
 
 ### Reste à faire en phase 1
 - **Hôte Windows** (WPF + WebView2) : fenêtre, pont .NET ↔ interface, clé protégée par DPAPI, OCR `Windows.Media.Ocr`, dossier de dépôt surveillé, raccourci global Ctrl+Alt+N, verrouillage après inactivité, rappel d'import de 8 h 45, sauvegarde quotidienne planifiée. **À faire et à tester sur un PC Windows.**
-- Écrans de saisie : fiche projet (vue d'ensemble, échanges, budget), clients et contacts, jalons, avenants, règles de classement, journal des imports, réglages (adresses, calendrier, congés), recherche plein texte dans la palette.
 
 ### Écarts encore ouverts
 - M6 : un clic sur le bandeau du tableau de bord ouvre la vue correspondante, comme dans la maquette. Le CDC prévoit plutôt un filtre de la vue ; à trancher.
