@@ -1,5 +1,3 @@
-using Microsoft.Data.Sqlite;
-
 namespace Cockpit.Infrastructure.Stockage;
 
 /// <summary>Résultat de recherche plein texte, avec un extrait mis en évidence.</summary>
@@ -11,35 +9,32 @@ public sealed record ResultatRecherche(string Entite, Guid EntiteId, string Extr
 /// </summary>
 public sealed class IndexRecherche
 {
-    private readonly SqliteConnection _connexion;
+    private readonly BaseLocale _base;
 
-    internal IndexRecherche(SqliteConnection connexion) => _connexion = connexion;
+    internal IndexRecherche(BaseLocale @base) => _base = @base;
 
     /// <summary>Indexe (ou réindexe) le texte d'une entité.</summary>
     public void Indexer(string entite, Guid entiteId, string texte)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(entite);
-        using var transaction = _connexion.BeginTransaction();
-        using (var suppression = _connexion.CreateCommand())
+        _base.EnTransaction(() =>
         {
-            suppression.Transaction = transaction;
-            suppression.CommandText = "DELETE FROM recherche WHERE entite = $entite AND entite_id = $id;";
-            suppression.Parameters.AddWithValue("$entite", entite);
-            suppression.Parameters.AddWithValue("$id", entiteId.ToString());
-            suppression.ExecuteNonQuery();
-        }
-
-        using (var insertion = _connexion.CreateCommand())
-        {
-            insertion.Transaction = transaction;
-            insertion.CommandText = "INSERT INTO recherche (entite, entite_id, texte) VALUES ($entite, $id, $texte);";
+            Retirer(entite, entiteId);
+            using var insertion = _base.Commande("INSERT INTO recherche (entite, entite_id, texte) VALUES ($entite, $id, $texte);");
             insertion.Parameters.AddWithValue("$entite", entite);
             insertion.Parameters.AddWithValue("$id", entiteId.ToString());
             insertion.Parameters.AddWithValue("$texte", texte ?? "");
             insertion.ExecuteNonQuery();
-        }
+        });
+    }
 
-        transaction.Commit();
+    /// <summary>Retire une entité de l'index (suppression logique, annulation d'import).</summary>
+    public void Retirer(string entite, Guid entiteId)
+    {
+        using var suppression = _base.Commande("DELETE FROM recherche WHERE entite = $entite AND entite_id = $id;");
+        suppression.Parameters.AddWithValue("$entite", entite);
+        suppression.Parameters.AddWithValue("$id", entiteId.ToString());
+        suppression.ExecuteNonQuery();
     }
 
     /// <summary>Cherche les entités contenant tous les mots saisis, les plus pertinentes d'abord.</summary>
@@ -51,14 +46,13 @@ public sealed class IndexRecherche
             return [];
         }
 
-        using var commande = _connexion.CreateCommand();
-        commande.CommandText = """
+        using var commande = _base.Commande("""
             SELECT entite, entite_id, snippet(recherche, 2, '[', ']', '…', 12)
             FROM recherche
             WHERE recherche MATCH $requete
             ORDER BY rank
             LIMIT $limite;
-            """;
+            """);
         commande.Parameters.AddWithValue("$requete", requete);
         commande.Parameters.AddWithValue("$limite", limite);
 

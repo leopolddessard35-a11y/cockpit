@@ -14,13 +14,14 @@ namespace Cockpit.Infrastructure.Stockage;
 public sealed class BaseLocale : IDisposable
 {
     /// <summary>Version du schéma attendue par ce code.</summary>
-    public const int VersionSchema = 1;
+    public const int VersionSchema = 2;
 
     private const int SqliteNotADb = 26;
     private static readonly HashSet<string> PragmasLisibles =
         ["journal_mode", "foreign_keys", "synchronous", "user_version", "cipher_version"];
 
     private readonly SqliteConnection _connexion;
+    private SqliteTransaction? _transaction;
 
     static BaseLocale() => SQLitePCL.Batteries_V2.Init();
 
@@ -28,8 +29,8 @@ public sealed class BaseLocale : IDisposable
     {
         _connexion = connexion;
         VersionChiffrement = versionChiffrement;
-        Recherche = new IndexRecherche(connexion);
-        Journal = new JournalOperations(connexion);
+        Recherche = new IndexRecherche(this);
+        Journal = new JournalOperations(this);
     }
 
     /// <summary>Version de SQLCipher chargée (vide si la bibliothèque n'est pas la bonne).</summary>
@@ -98,13 +99,79 @@ public sealed class BaseLocale : IDisposable
             throw new ArgumentException($"Le réglage « {nom} » n'est pas consultable.", nameof(nom));
         }
 
-        return Convert.ToString(Scalaire(_connexion, $"PRAGMA {nom};"), CultureInfo.InvariantCulture) ?? "";
+        using var commande = Commande($"PRAGMA {nom};");
+        return Convert.ToString(commande.ExecuteScalar(), CultureInfo.InvariantCulture) ?? "";
     }
 
     /// <summary>Reporte le contenu du fichier WAL dans la base (avant une sauvegarde, par exemple).</summary>
-    public void Checkpoint() => Executer(_connexion, "PRAGMA wal_checkpoint(TRUNCATE);");
+    public void Checkpoint()
+    {
+        using var commande = Commande("PRAGMA wal_checkpoint(TRUNCATE);");
+        commande.ExecuteNonQuery();
+    }
 
     public void Dispose() => _connexion.Dispose();
+
+    /// <summary>
+    /// Exécute les écritures dans une transaction : tout ou rien. Une transaction déjà ouverte est réutilisée,
+    /// ce qui permet d'imbriquer les appels.
+    /// </summary>
+    public void EnTransaction(Action ecritures)
+    {
+        ArgumentNullException.ThrowIfNull(ecritures);
+        if (_transaction is not null)
+        {
+            ecritures();
+            return;
+        }
+
+        _transaction = _connexion.BeginTransaction();
+        try
+        {
+            ecritures();
+            _transaction.Commit();
+        }
+        catch
+        {
+            _transaction.Rollback();
+            throw;
+        }
+        finally
+        {
+            _transaction.Dispose();
+            _transaction = null;
+        }
+    }
+
+    /// <summary>Commande liée à la transaction en cours, s'il y en a une.</summary>
+    internal SqliteCommand Commande(string sql)
+    {
+        var commande = _connexion.CreateCommand();
+        commande.CommandText = sql;
+        commande.Transaction = _transaction;
+        return commande;
+    }
+
+    /// <summary>Copie chiffrée de la base vers un autre fichier, avec la même clé (sauvegarde).</summary>
+    internal void ExporterVers(string chemin, byte[] cle)
+    {
+        Checkpoint();
+        using var attacher = Commande($"ATTACH DATABASE $chemin AS sauvegarde KEY \"x'{Convert.ToHexString(cle)}'\";");
+        attacher.Parameters.AddWithValue("$chemin", chemin);
+        attacher.ExecuteNonQuery();
+        try
+        {
+            using var exporter = Commande("SELECT sqlcipher_export('sauvegarde');");
+            exporter.ExecuteNonQuery();
+            using var version = Commande($"PRAGMA sauvegarde.user_version = {VersionSchemaActuelle};");
+            version.ExecuteNonQuery();
+        }
+        finally
+        {
+            using var detacher = Commande("DETACH DATABASE sauvegarde;");
+            detacher.ExecuteNonQuery();
+        }
+    }
 
     internal static void Executer(SqliteConnection connexion, string sql, SqliteTransaction? transaction = null)
     {

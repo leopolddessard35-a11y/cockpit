@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Cockpit.Domain.Projets;
 
 namespace Cockpit.Domain.Import;
 
@@ -18,7 +19,7 @@ public enum TypeCondition
 /// <summary>
 /// Règle de classement visible et modifiable, créée par une correction de l'utilisateur (CDC §3, §9).
 /// </summary>
-public sealed record RegleClassement(Guid Id, TypeCondition Type, string Valeur, Guid ProjetId);
+public sealed record RegleClassement(Guid Id, TypeCondition Type, string Valeur, Guid ProjetId) : IEntite;
 
 /// <summary>Ce qu'il faut savoir d'un projet pour proposer un classement.</summary>
 public sealed record ProjetClassable(Guid Id, string Nom, IReadOnlyList<string> DomainesClient, IReadOnlyList<string> MotsCles);

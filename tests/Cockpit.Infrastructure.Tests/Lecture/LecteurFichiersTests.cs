@@ -228,7 +228,7 @@ public class LecteurFichiersTests
     [Fact]
     public void Decoupe_un_fil_Teams_colle_en_messages()
     {
-        var resultat = LecteurFichiers.LireTexteColle("[30/11 10:42] Hélène Brun\nPouvez-vous chiffrer ?\n[30/11 11:05] Léopold\nOui.", new DateOnly(2026, 12, 1));
+        var resultat = _lecteur.LireTexteColle("[30/11 10:42] Hélène Brun\nPouvez-vous chiffrer ?\n[30/11 11:05] Léopold\nOui.", new DateOnly(2026, 12, 1));
 
         Assert.Equal(2, resultat.Contenus.Count);
         Assert.Equal("Hélène Brun", resultat.Contenus[0].De?.Nom);

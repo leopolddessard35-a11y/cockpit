@@ -1,0 +1,69 @@
+using Cockpit.Domain.Projets;
+
+namespace Cockpit.Domain.Import;
+
+public enum EtatImport
+{
+    Actif,
+    Annule,
+}
+
+/// <summary>Import journalisé et annulable en bloc pendant 30 jours (CDC §3).</summary>
+public sealed record Import : IEntite
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required DateTimeOffset Date { get; init; }
+    public required string NomFichier { get; init; }
+    public required string EmpreinteOriginal { get; init; }
+    public int Nouveaux { get; init; }
+    public int Doublons { get; init; }
+    public EtatImport Etat { get; init; } = EtatImport.Actif;
+
+    /// <summary>« 12 nouveaux, 3 doublons » (CDC §15).</summary>
+    public string CompteRendu =>
+        $"{Nouveaux} {(Nouveaux > 1 ? "nouveaux" : "nouveau")}, {Doublons} {(Doublons > 1 ? "doublons" : "doublon")}";
+}
+
+public enum TypeAction
+{
+    CreerTache,
+    OuvrirAttente,
+    AjouterJalon,
+    MettreAJourBudget,
+    Archiver,
+}
+
+/// <summary>Action proposée à la validation d'un élément ; l'utilisateur la garde ou la retire.</summary>
+public sealed record ActionSuggeree(TypeAction Type, string Libelle, DateOnly? Echeance = null);
+
+public enum EtatElement
+{
+    AValider,
+    Valide,
+    Ignore,
+}
+
+/// <summary>Trace d'un effet de validation, pour l'annuler : entité créée (avant = null) ou modifiée (avant = JSON).</summary>
+public sealed record Effet(string TypeEntite, Guid Id, string? AvantJson);
+
+/// <summary>Élément de la boîte d'entrée : contenu lu, proposition de classement, actions suggérées (CDC §3).</summary>
+public sealed record ElementBoite : IEntite
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required Guid ImportId { get; init; }
+    public required ContenuImporte Contenu { get; init; }
+    public required string Empreinte { get; init; }
+    public required string EmpreinteOriginal { get; init; }
+    public Sens Sens { get; init; }
+    public required Guid FilId { get; init; }
+    public required Proposition Proposition { get; init; }
+    public IReadOnlyList<ActionSuggeree> Actions { get; init; } = [];
+
+    /// <summary>Case « J'attends une réponse » pré-cochée si une demande a été détectée dans un mail envoyé (CDC §7).</summary>
+    public bool AttenteProposee { get; init; }
+    public string ResumeTableau { get; init; } = "";
+    public EtatElement Etat { get; init; } = EtatElement.AValider;
+    public Guid? ProjetRetenu { get; init; }
+    public DateTimeOffset? TraiteLe { get; init; }
+    public IReadOnlyList<Effet> Effets { get; init; } = [];
+}

@@ -1,0 +1,175 @@
+using Cockpit.Domain.Import;
+using Cockpit.Domain.Sante;
+
+namespace Cockpit.Domain.Projets;
+
+/// <summary>Toute entité porte un identifiant global (UUID), pour fusionner sans collision entre appareils (CDC §9).</summary>
+public interface IEntite
+{
+    Guid Id { get; }
+}
+
+/// <summary>Client : domaines de messagerie, poids pour le score de relance, délai de relance (CDC §7, §9).</summary>
+public sealed record Client : IEntite
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required string Nom { get; init; }
+    public IReadOnlyList<string> Domaines { get; init; } = [];
+
+    /// <summary>Poids du client, de 1 à 5 (3 par défaut).</summary>
+    public int Poids { get; init; } = 3;
+
+    /// <summary>Délai de réponse attendu, en jours ouvrés (3 par défaut, CDC §7).</summary>
+    public int DelaiRelanceJoursOuvres { get; init; } = 3;
+}
+
+public sealed record Contact : IEntite
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required Guid ClientId { get; init; }
+    public required string Nom { get; init; }
+    public required string Email { get; init; }
+}
+
+public enum StatutProjet
+{
+    Actif,
+    Termine,
+    Archive,
+}
+
+/// <summary>Projet, unité centrale de Cockpit (CDC §2, §9). Méthode « Libre » en phase 1 (CDC §17).</summary>
+public sealed record Projet : IEntite
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required string Nom { get; init; }
+    public required Guid ClientId { get; init; }
+    public StatutProjet Statut { get; init; } = StatutProjet.Actif;
+    public string Methode { get; init; } = "Libre";
+
+    /// <summary>Budget initial en jours (décision n° 5).</summary>
+    public decimal BudgetInitial { get; init; }
+    public SeuilsSante Seuils { get; init; } = SeuilsSante.ParDefaut;
+
+    /// <summary>Mots-clés qui aident à proposer ce projet lors d'un import.</summary>
+    public IReadOnlyList<string> MotsCles { get; init; } = [];
+
+    /// <summary>Lien vers le projet Claude correspondant (CDC §13).</summary>
+    public string? LienClaude { get; init; }
+}
+
+public sealed record Jalon : IEntite
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required Guid ProjetId { get; init; }
+    public required string Libelle { get; init; }
+    public required DateOnly Date { get; init; }
+    public TypeEcheance Type { get; init; } = TypeEcheance.Jalon;
+    public bool Atteint { get; init; }
+}
+
+/// <summary>Ligne budgétaire en jours, datée pour signaler une donnée périmée (CDC §4).</summary>
+public sealed record LigneBudgetaire : IEntite
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required Guid ProjetId { get; init; }
+    public required string Libelle { get; init; }
+    public decimal Prevu { get; init; }
+    public decimal Consomme { get; init; }
+    public decimal ResteAFaire { get; init; }
+    public required DateOnly MajLe { get; init; }
+}
+
+public sealed record Avenant : IEntite
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required Guid ProjetId { get; init; }
+    public required string Libelle { get; init; }
+    public decimal Jours { get; init; }
+    public bool Signe { get; init; }
+}
+
+public enum Priorite
+{
+    Haute,
+    Normale,
+    Basse,
+}
+
+/// <summary>Type d'élément à faire (CDC §5). Tests et livraisons détaillés en phase 2.</summary>
+public enum TypeElement
+{
+    Tache,
+    Test,
+    Livraison,
+}
+
+/// <summary>Action à faire : un titre suffit, le reste se complète plus tard (CDC §5).</summary>
+public sealed record Tache : IEntite
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public Guid? ProjetId { get; init; }
+    public required string Titre { get; init; }
+    public TypeElement Type { get; init; } = TypeElement.Tache;
+    public DateOnly? Echeance { get; init; }
+    public Priorite Priorite { get; init; } = Priorite.Normale;
+    public bool Faite { get; init; }
+    public DateOnly? FaiteLe { get; init; }
+    public Guid? EchangeSourceId { get; init; }
+    public string? Responsable { get; init; }
+}
+
+public enum TypeEchange
+{
+    Mail,
+    Capture,
+    Reunion,
+    Tableur,
+    TexteColle,
+}
+
+/// <summary>Échange rattaché à un projet après validation ; l'original reste dans le coffre, intact (CDC §9).</summary>
+public sealed record Echange : IEntite
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required Guid ProjetId { get; init; }
+    public required TypeEchange Type { get; init; }
+    public Sens Sens { get; init; }
+    public DateTimeOffset? Date { get; init; }
+    public Adresse? Expediteur { get; init; }
+    public IReadOnlyList<Adresse> Destinataires { get; init; } = [];
+    public string Objet { get; init; } = "";
+    public string Texte { get; init; } = "";
+    public required string Empreinte { get; init; }
+    public required Guid FilId { get; init; }
+    public string? MessageId { get; init; }
+    public required Guid ImportId { get; init; }
+    public required string EmpreinteOriginal { get; init; }
+    public string? NomFichier { get; init; }
+    public IReadOnlyList<PieceJointe> PiecesJointes { get; init; } = [];
+}
+
+/// <summary>Attente de réponse d'un client, ouverte seulement après validation de l'utilisateur (CDC §7).</summary>
+public sealed record Attente : IEntite
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required Guid ProjetId { get; init; }
+    public required Guid EchangeId { get; init; }
+    public required string Attendu { get; init; }
+    public required DateOnly EnvoyeLe { get; init; }
+    public Adresse? Contact { get; init; }
+    public DateOnly? Butoir { get; init; }
+    public bool Close { get; init; }
+    public DateOnly? DerniereRelance { get; init; }
+    public DateOnly? RepousseeJusquAu { get; init; }
+}
+
+/// <summary>Profil de l'utilisateur : adresses d'expédition, nom pour la signature des brouillons.</summary>
+public sealed record Profil : IEntite
+{
+    public static readonly Guid IdUnique = new("00000000-0000-0000-0000-000000000001");
+
+    public Guid Id { get; init; } = IdUnique;
+    public string Nom { get; init; } = "";
+    public IReadOnlyList<string> Adresses { get; init; } = [];
+}

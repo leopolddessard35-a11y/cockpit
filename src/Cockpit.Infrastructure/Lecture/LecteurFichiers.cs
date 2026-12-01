@@ -12,7 +12,7 @@ namespace Cockpit.Infrastructure.Lecture;
 /// Lecture 100 % locale des fichiers déposés (CDC §3) : .eml, .msg, .ics, .csv, .xlsx, .png, .jpg,
 /// et texte collé. Aucun appel réseau, aucune modification de l'original.
 /// </summary>
-public sealed class LecteurFichiers(IReconnaissanceTexte? ocr = null)
+public sealed class LecteurFichiers(IReconnaissanceTexte? ocr = null) : ILecteurFichiers
 {
     public static readonly IReadOnlySet<string> ExtensionsAcceptees =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".eml", ".msg", ".ics", ".csv", ".xlsx", ".png", ".jpg", ".jpeg" };
@@ -64,7 +64,7 @@ public sealed class LecteurFichiers(IReconnaissanceTexte? ocr = null)
     }
 
     /// <summary>Texte collé dans la boîte d'entrée (Ctrl+V) : découpé par message s'il vient de Teams (CDC §14).</summary>
-    public static ResultatLecture LireTexteColle(string texte, DateOnly aujourdhui)
+    public ResultatLecture LireTexteColle(string texte, DateOnly aujourdhui)
     {
         if (string.IsNullOrWhiteSpace(texte))
         {
