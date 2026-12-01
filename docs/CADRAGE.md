@@ -1,0 +1,140 @@
+# Cockpit : étape 1, cadrage et plan d'exécution
+
+> Document de travail produit avant tout code applicatif. Sources : `cahier-des-charges.md` (CDC, version du 01/12/2026) et `maquettes/` (maquettes v1).
+> **Statut : en attente de validation.** Aucun fichier applicatif ne sera créé avant votre accord.
+
+---
+
+## 1. Compréhension du produit et de l'architecture cible
+
+1. Cockpit est une application de bureau Windows 10/11 mono-utilisateur, entièrement hors ligne. Elle permet à un chef de projet de piloter 8 projets depuis un seul écran.
+2. Elle répond à une question : « que dois-je traiter maintenant ? ». Écrans : Aujourd'hui, Tableau de bord, Projets, Boîte d'entrée, Réunion, Relances.
+3. Les données entrent uniquement par des imports manuels (.msg, .eml, .pst, .ics, .csv, .xlsx, captures, texte collé, bloc COCKPIT, export Claude). Tout passe par une boîte d'entrée où l'application propose et où l'utilisateur valide d'un geste.
+4. Règles centrales : santé vert/orange/rouge expliquée au survol, budget avec projection, recette qui verrouille les livraisons, relances classées par un score visible, brouillons jamais envoyés automatiquement.
+5. Tous les délais se comptent en jours ouvrés : week-ends, 11 fériés français calculés hors ligne, congés y compris par demi-journée.
+6. Hôte .NET (WPF ou WinUI 3) avec une interface React/Tailwind affichée dans WebView2. Le domaine et les services d'application sont isolés et testables sans l'interface.
+7. Stockage : un seul fichier SQLite chiffré (SQLCipher AES-256) avec FTS5, en mode WAL. Clé protégée par DPAPI ou Windows Hello. Pièces jointes stockées par empreinte. Originaux jamais modifiés.
+8. Chaque modification est écrite dans un journal d'opérations horodaté (UUID, horloge, appareil). Il sert à l'audit, à l'annulation et, en phase 4, à la synchronisation via un dossier OneDrive ou SharePoint.
+9. Un bus d'événements interne propage chaque action (import, test KO, échéance décalée) vers les vues abonnées, sans rechargement.
+10. Traitements locaux uniquement : OCR `Windows.Media.Ocr`, MimeKit, lecteurs .msg et .pst. Aucun appel réseau, sauf la synchronisation de fichiers et la mise à jour de l'application.
+11. Tâches de fond internes : dossier du lundi (vendredi 16 h, lundi 7 h 30), récapitulatif de 9 h, rappel d'import de 8 h 45, sauvegarde chiffrée quotidienne conservée 30 jours.
+12. Distribution en paquet MSIX avec mise à jour automatique, sous réserve de validation par la DSI.
+
+---
+
+## 2. Divergences, ambiguïtés et manques
+
+### 2.1 Écarts entre le CDC et les maquettes
+
+| # | Sujet | CDC | Maquettes | Proposition |
+|---|---|---|---|---|
+| M1 | **Fichier `tokens.css`** | Un seul fichier de variables CSS (§10) | N'existe pas : variables en ligne dans `.cockpit{…}`, marquées « équivalent provisoire » | Extrait tel quel dans `maquettes/src/styles/tokens.css`, sans changer aucune valeur |
+| M2 | **Tailwind** | Interface en React et Tailwind (§8) | CSS sur mesure (classes `.card`, `.btn`…), sans Tailwind | Tailwind branché sur `tokens.css`, classes des maquettes reprises en composants (`@layer components`) pour garder un rendu identique |
+| M3 | **Réseau** | Aucun appel réseau (§11) | React chargé depuis `cdn.jsdelivr.net` | Tout embarquer dans le paquet ; politique de sécurité du contenu (CSP) stricte dans WebView2 |
+| M4 | **Vue Aujourd'hui enrichie** | Actions du jour, échéances proches, relances (§2, §5) | Ajoute un anneau « santé des 8 projets », un histogramme « charge des 6 prochains jours ouvrés » et des tuiles de filtre par projet | **À trancher** : la consigne interdit d'inventer, mais ces maquettes sont validées. Je propose de les garder, puisqu'elles ne réutilisent que des données du CDC |
+| M5 | **Thème** | Clair et sombre, suivant le réglage de Windows | Bouton manuel clair/sombre | Suivre Windows par défaut, garder le bouton comme forçage (**à valider**) |
+| M6 | **Bandeau du tableau de bord** | « Clic = filtre la vue » | Le clic navigue vers Aujourd'hui ou Relances | Suivre le CDC (filtrer), ou confirmer la maquette |
+| M7 | **Vues absentes des maquettes** | Livraisons (calendrier et taux de préparation), Réglages, Fiche client (poids, délai), Règles de classement, Journal des imports et annulation en bloc, Congés, Bilan « avant départ », « Depuis mon départ », Journal des conflits, Restauration, Verrouillage, Saisie rapide Ctrl+Alt+N, Phases et sprints | Non maquettées (la saisie rapide est simulée par un simple message) | Les concevoir dans le même langage visuel (panneau latéral, cartes, tableaux) et vous les soumettre écran par écran |
+| M8 | **Import CSV de « tickets »** | CSV et xlsx = lignes budgétaires, jalons, montants (§3) | « Importer 42 tickets dans le projet » | Écarter : l'entité « ticket » n'existe pas dans le modèle de données (§9) |
+| M9 | **Formats déposables** | .msg, .eml, .pst, .ics, .csv, .xlsx, images, archive d'export Claude (.zip), bloc COCKPIT collé, texte Teams collé | La zone de dépôt ne mentionne ni .pst ni .zip | Compléter le texte de la zone de dépôt |
+| M10 | **Typographie** | 4 tailles, 2 graisses | 4 tailles (24, 16, 14, 12), plus des exceptions à 13 px (frise, compte rendu) et 20 px (titre réunion) | Ramener ces exceptions aux 4 tailles |
+| M11 | **Matériau Mica** | Mica pour la barre latérale | Fond uni `--side` | Mica côté hôte sous Windows 11, fond uni sous Windows 10 ; dans les deux cas, `--side` reste la couleur de repli |
+| M12 | **Contraste des éléments non textuels** (WCAG 1.4.11, 3:1 exigé) | AA | Mesures : barres de l'histogramme (`--accent-fill` sur `--surface-2`) = 1,44:1 ; bordures de champs (`--line` sur blanc) = 1,24:1. Tous les textes sont conformes (≥ 4,7:1) | Ajouter une bordure de champ plus contrastée et un contour aux barres, sans toucher la palette (**à valider**) |
+| M13 | **Signature et responsable** | Champs remplis automatiquement | « Léopold » codé en dur dans les brouillons et le compte rendu | Nom tiré du profil utilisateur (Réglages) |
+| M14 | **Dossier du lundi** | Contient un bloc « Travail fait avec Claude cette semaine » | Bloc absent | L'ajouter avec l'intégration Claude |
+| M15 | **Création d'une règle de classement** | Chaque correction de projet crée une règle | La règle est créée dès le changement de liste déroulante | La créer à la validation (Entrée), pour éviter les règles parasites |
+| M16 | **Report d'une relance** | « Reporter de 1, 3 ou 7 jours » | Jours ouvrés (`addBiz`) | Jours ouvrés, cohérent avec §16 (**à confirmer**) |
+
+### 2.2 Ambiguïtés et manques du CDC
+
+| # | Point | Pourquoi c'est bloquant ou risqué | Proposition par défaut |
+|---|---|---|---|
+| A1 | **Schémas « architecture » et « roadmap » non exportés** (`[embedded content]`) | Contenu exact et critères de sortie des 4 phases inconnus | Reconstitués à partir des §12, §13 et §17 (voir §3 ci-dessous) |
+| A2 | **Ordre des phases** : le CDC prévoit Claude et le dossier du lundi en phase 2 (§13). Votre consigne les place en phase 3 (lundi) et en phase 4 (Claude) | Conflit direct | **À trancher.** Plan ci-dessous selon votre consigne, avec la variante CDC indiquée |
+| A3 | **.NET 8** recommandé (§8) | Support de .NET 8 terminé le **10/11/2026** | **.NET 10 LTS** (supporté jusqu'à novembre 2028) |
+| A4 | **Hôte WPF ou WinUI 3** | Choix laissé ouvert | **WPF + WebView2** : plus simple, compatible Windows 10 22H2, MSIX possible. Mica obtenu via l'API DWM sous Windows 11 |
+| A5 | **Où vit la logique métier : C# ou TypeScript ?** Le §2 veut une logique réutilisable pour le web, le §14 prévoit un repli « version navigateur autonome » | Une logique en C# n'est pas réutilisable telle quelle dans un navigateur | Domaine en C# : la base, les imports et l'OCR y sont déjà. L'interface React ne fait que l'affichage, via un pont JSON-RPC typé. Le repli navigateur, s'il devient nécessaire, demandera une version TypeScript du domaine (hors v1) |
+| A6 | **« Échéance dépassée » (santé rouge)** : quelles échéances ? | Toute tâche en retard rendrait presque tous les projets rouges | Rouge si un **jalon ou une livraison** est dépassé. Une tâche en retard compte comme « blocage » dans le dossier du lundi |
+| A7 | **« Relance client en retard » (santé orange)** | Délai dépassé, ou relance proposée mais non faite ? | Une attente validée dont l'ancienneté dépasse le délai du client (en jours ouvrés), sans relance faite ni report en cours |
+| A8 | **Budget « prévu »** | Avenants inclus ou non ? | Prévu = budget initial + avenants **signés**, comme le suggère la maquette (« DC-07 non signée ») |
+| A9 | **Plusieurs causes de santé** | La maquette n'affiche qu'une raison | Afficher toutes les causes, la plus grave en premier |
+| A10 | **Formule du score de relance** | Le CDC ne donne que les poids 40/25/20/15 | Échéance : 40 × (1 − j/10), où j = jours ouvrés restants (0 au-delà de 10 jours, 40 si dépassée). Ancienneté : 25 × min(1, n / (2 × délai client)), soit 25 points atteints à 6 jours pour un délai de 3. Santé : rouge 20, orange 10, vert 0. Client : niveau 1 à 5 × 3. Les maquettes confirment santé et client ; l'ancienneté y est proche (21, 17, 13 pour 5, 4, 3 jours) ; l'échéance y est illustrative. **À valider** |
+| A11 | **« Limite de relances »** | Au-delà du 3ᵉ niveau (escalade), rien n'est défini | File limitée à 5 cartes par jour (réglable). Après une escalade sans réponse, la carte reste au niveau « escalade » et ne monte plus |
+| A12 | **Cycle de vie des livraisons** | Seul « prête » est nommé | Statuts : En préparation → Prête (ou Prête, forcée, avec motif consigné) → Livrée ; Reportée possible. Le forçage n'efface pas le KO : la santé reste rouge tant qu'un test est KO (**à valider**) |
+| A13 | **Cycle de vie des tests** | Flux de Revalidation peu détaillé | À préparer → Prêt → En cours → OK ou KO. KO crée une tâche de correction liée. Tâche terminée → test en Revalidation → En cours → OK ou KO. « Non joué » = tout statut autre que OK ou KO |
+| A14 | **Registre des décisions, risques et questions** (§6, §13) | Absent du modèle de données (§9) | Ajouter les entités Décision, Risque et Question ouverte, rattachées à un projet et à leur source |
+| A15 | **Demi-journées de congé** | Effet sur le décompte des délais non défini | Une demi-journée compte 0,5 pour la capacité (sprints). Pour les délais de relance, le jour reste ouvré |
+| A16 | **Saisie au premier lancement** (§7 : adresses d'expéditeur) contre « aucune configuration obligatoire » (§2) | Contradiction | Saisie proposée mais facultative ; adresses déduites des premiers mails envoyés importés, à confirmer |
+| A17 | **Collègues internes** | « Une réponse interne ne clôt pas l'attente » suppose de connaître le domaine interne | Domaine interne déduit des adresses de l'utilisateur, modifiable dans les Réglages |
+| A18 | **Exécution en arrière-plan** | Ctrl+Alt+N global, notifications et dossier du lundi supposent une application en cours d'exécution | Icône dans la zone de notification et lancement à l'ouverture de session (désactivable) |
+| A19 | **Verrouillage après inactivité** | Délai et mode de déverrouillage non précisés | 15 minutes, déverrouillage par Windows Hello, ou par le mot de passe de session si Hello est absent |
+| A20 | **« Ouvrir dans Outlook »** | `mailto:` est limité en longueur et ignore le format | Fichier .eml avec `X-Unsent: 1` (ouvert en brouillon par Outlook classique), `mailto:` en repli. Comportement du nouvel Outlook à tester |
+| A21 | **Alerte « cas critique »** | Non défini | Un projet qui passe au rouge, ou une échéance dépendante d'une réponse client dans moins d'un jour ouvré |
+| A22 | **Emplacements par défaut** | Dossier de dépôt et sauvegardes non précisés | `%USERPROFILE%\Cockpit\Dépôt` et `%LOCALAPPDATA%\Cockpit\Sauvegardes` (modifiables) |
+| A23 | **Méthode du projet en phase 1** | « Champ méthode, approche libre et jalons » | Le champ existe dès la phase 1 avec la seule valeur « Libre » ; V et sprints en phase 2 |
+
+### 2.3 Risques techniques à lever tôt
+
+- **SQLCipher sous .NET** : le paquet communautaire (`SQLitePCLRaw.bundle_e_sqlcipher`) n'est pas officiellement maintenu. L'édition de Zetetic est commerciale. → Prototype à faire en phase 0, avec vérification de FTS5 et de la licence.
+- **Lecture des .pst** : aucune bibliothèque .NET libre de référence (pistes : XstReader sous licence Ms-PL, ou Aspose, payant). → Je propose de reporter .pst après le MVP. Le CDC n'impose dès la phase 1 que .msg, .eml et le collage.
+- **OCR** : `Windows.Media.Ocr` exige le pack de langue français installé sur le poste. → Le détecter et proposer l'installation, avec un message clair.
+- **Cet environnement de travail** : je travaille dans un conteneur Linux dans le cloud. Je peux y écrire et tester le domaine, les services, la base et l'interface React (.NET multiplateforme, Node). Je peux compiler l'hôte WPF, mais **pas l'exécuter** ici : WebView2, OCR, DPAPI, notifications et MSIX se valident sur votre PC Windows (session Claude Desktop ou `claude remote-control`). Le SDK .NET n'est pas encore installé dans le conteneur.
+
+---
+
+## 3. Plan de réalisation incrémental
+
+Chaque phase se termine par un critère d'usage réel (§12). Tests automatisés à chaque phase sur les règles critiques.
+
+### Phase 0 : socle technique (prérequis du MVP)
+- Solution `.NET 10` : `Cockpit.Domain` (pur, sans dépendance), `Cockpit.Application` (services, bus d'événements, ports), `Cockpit.Infrastructure` (SQLCipher, FTS5, WAL, journal d'opérations, stockage par empreinte), `Cockpit.Windows` (WPF, WebView2, pont JSON-RPC), `ui/` (React, TypeScript, Vite, Tailwind sur `tokens.css`).
+- Domaine : **calendrier ouvré** (fériés français calculés par la date de Pâques, Pentecôte travaillée en option, Alsace-Moselle en option, congés et demi-journées).
+- Coque de l'interface fidèle aux maquettes : barre latérale, palette Ctrl+K, panneau latéral, notification avec Annuler, états vides et d'erreur, navigation au clavier.
+- Clé de base protégée par DPAPI, journal local des erreurs (sans contenu de mails).
+- **Tests** : jours ouvrés (fériés 2026 à 2030, Pâques, ponts, congés, demi-journées), journal d'opérations, chiffrement effectif du fichier.
+- *Sortie* : l'application démarre en moins de 3 s sur une base chiffrée vide.
+
+### Phase 1 : MVP (socle local, imports manuels, tableau de bord et budgets)
+- Projets, clients, contacts (poids, délai de relance), jalons, lignes budgétaires et avenants ; méthode « Libre ».
+- Boîte d'entrée : .eml (MimeKit), .msg, .ics, .csv, .xlsx (budgets, jalons), images et Ctrl+V avec OCR local, texte collé (Teams).
+- **Déduplication** (Message-ID, sinon empreinte), regroupement des fils (In-Reply-To/References, sinon objet nettoyé de RE:/TR:), proposition de projet, règles de classement visibles et modifiables, annulation d'un import en bloc pendant 30 jours, dossier de dépôt surveillé, compte rendu « 12 nouveaux, 3 doublons ».
+- Tableau de bord : bandeau, grille des 8 projets triée par urgence, **santé expliquée**, frise sur 6 semaines, panneau budgets (tri par écart, export CSV), chiffres datés.
+- Vue Aujourd'hui (tâches) et saisie rapide Ctrl+Alt+N ; recherche plein texte ; mise à jour en temps réel par le bus.
+- Sauvegarde quotidienne chiffrée (30 jours) avec restauration guidée ; verrouillage après inactivité.
+- **Tests** : santé (chaque seuil, seuils par projet, causes multiples), déduplication, regroupement des fils, règles de classement, annulation d'import, performance (tableau de bord < 1 s avec 5 000 éléments).
+- *Sortie* : l'utilisateur ne reconstitue plus sa vue d'ensemble à la main ; import d'un mail < 2 s.
+
+### Phase 2 : to-dos, recette et livraisons
+- Tâches, tests, livraisons et exigences ; **cycle de vie des tests** (KO crée une tâche de correction, puis Revalidation) ; **verrouillage de livraison** (forçage avec motif consigné) ; jauge de préparation.
+- Vues Recette (filtres, preuves) et Livraisons (calendrier, taux) ; création d'un test KO depuis une capture ; brouillon de message client à la date de livraison.
+- Préréglages Cycle en V (phases, niveaux de recette, critères de sortie) et Agile (sprints en jours ouvrés, report des éléments non terminés).
+- **Tests** : toutes les transitions d'état des tests et livraisons, transitions interdites, santé « livraison bloquée », capacité d'un sprint.
+- *Sortie* : une vraie recette suivie de bout en bout dans Cockpit.
+
+### Phase 3 : relances et rituel du lundi
+- Mails envoyés importés, attentes de réponse (case pré-cochée si une demande est détectée), clôture par réponse du client (hors réponses internes et automatiques), fraîcheur « à vérifier ».
+- **Score de relance** visible, file de 5 cartes au maximum, 3 niveaux d'insistance, brouillons en français, report de 1, 3 ou 7 jours, « Marquer comme reçu », ouverture dans Outlook.
+- Notifications Windows (récapitulatif de 9 h, rappel d'import de 8 h 45, alerte critique) reportées au premier jour ouvré.
+- Dossier du lundi (vendredi 16 h, lundi 7 h 30, ou premier jour ouvré suivant), mode réunion (chronomètre, notes, décisions, Ctrl+Entrée), compte rendu en texte brut, PDF et Word.
+- Bilan « avant départ » et vue « Depuis mon départ » ; Kanban et préréglages personnalisés (CDC, phase 3) ; import .pst par lot en tâche de fond.
+- **Tests** : déclenchement, score, niveaux, limite de 5 cartes, report, clôture, pas de relance un jour non ouvré, génération du dossier.
+- *Sortie* : réunion du lundi préparée en moins de 15 minutes, aucune relance oubliée.
+
+### Phase 4 : synchronisation et intégration Claude
+- Intégration Claude : bloc `[COCKPIT]` (détection dans le presse-papiers ou collage), archive d'export (.zip), onglet Claude, étiquette « source : Claude », fraîcheur, bloc dans le dossier du lundi.
+- Synchronisation entre appareils : segments chiffrés du journal d'opérations via un dossier approuvé par la DSI, règle « dernière modification gagne » par champ, fusion des notes, journal des conflits.
+- Paquet MSIX et mise à jour automatique.
+- *Variante CDC* : l'intégration Claude et le dossier du lundi passeraient en phase 2.
+- *Sortie* : deux postes cohérents ; synthèses Claude intégrées au dossier du lundi.
+
+---
+
+## 4. Décisions à valider avant de coder
+
+1. **Ordre des phases (A2)** : suivre votre consigne (Claude en phase 4) ou le CDC (Claude et dossier du lundi en phase 2) ?
+2. **Pile technique** : .NET 10 LTS, WPF + WebView2, React + TypeScript + Vite + Tailwind ; domaine en C# (A3, A4, A5).
+3. **Ajouts des maquettes (M4, M5)** : garder l'anneau, l'histogramme, les tuiles de projet et le bouton de thème ?
+4. **Règles métier proposées** : A6 à A13 (santé, score, limite de relances, cycle de vie des livraisons).
+5. **Budgets en jours** (choix de la maquette) ou en euros, ou les deux ? Question ouverte du CDC.
+6. **.pst** reporté en phase 3 ; **SQLCipher** à prototyper (licence commerciale possible).
+7. **Environnement de travail** : poursuivre ici, avec une validation Windows sur votre PC, ou passer sur une session qui s'exécute sur votre PC ?
