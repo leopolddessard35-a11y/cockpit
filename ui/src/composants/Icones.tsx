@@ -18,6 +18,10 @@ export function SpriteIcones() {
       <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5L11 13" /><path d="M17 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1H10" /></symbol>
       <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></symbol>
       <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 15.5H3z" /><path d="M12 10v4.5M12 17.2v.1" /></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="M4 7l8 6 8-6" /></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z" /></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="M4 17l5-4.5 4 3.5 3-2.5 4.5 3.5" /></symbol>
+      <symbol id="i-table" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M3.5 10h17M3.5 15h17M10 4.5v15" /></symbol>
       <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4.5 11.5 9 16" /><path d="M5 11.5h9.5a4.5 4.5 0 0 1 0 9H12" /></symbol>
     </svg>
   );
@@ -25,7 +29,7 @@ export function SpriteIcones() {
 
 export type NomIcone =
   | "today" | "dash" | "inbox" | "meeting" | "bell" | "search" | "sun" | "moon" | "close" | "copy"
-  | "clock" | "check" | "upload" | "ext" | "back" | "alert" | "undo";
+  | "clock" | "check" | "upload" | "ext" | "back" | "alert" | "undo" | "mail" | "send" | "image" | "table";
 
 export function Icone({ nom, petite = false, className = "" }: { nom: NomIcone; petite?: boolean; className?: string }) {
   return (

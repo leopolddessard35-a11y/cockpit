@@ -4,7 +4,8 @@
  * (maquettes/src/cockpit-maquette.source.html, lignes 16 à 223), à trois corrections près :
  *  - M10 : tailles ramenées aux 4 de la hiérarchie (13 px → corps) ;
  *  - M12 : contour des champs et des barres en --line-strong / --accent (contraste 3:1) ;
- *  - tailles exprimées par les jetons --fs-*.
+ *  - tailles exprimées par les jetons --fs-* ;
+ *  - réinitialisation des marges via :where(), pour ne pas écraser les marges des composants.
  * Toute valeur de couleur, rayon ou durée vient de tokens.css.
  */
 @import "./tokens.css";
@@ -39,7 +40,8 @@ body {
 
 /* ===== Règles de la maquette ===== */
 .cockpit *{box-sizing:border-box}
-.cockpit h1,.cockpit h2,.cockpit h3,.cockpit p,.cockpit ul,.cockpit ol{margin:0;padding:0}
+/* :where() : la réinitialisation ne doit pas écraser les marges des composants (.extract, .draft…) */
+.cockpit :where(h1,h2,h3,p,ul,ol){margin:0;padding:0}
 .cockpit ul,.cockpit ol{list-style:none}
 .cockpit :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .t1{font-size:var(--fs-title);font-weight:600;line-height:1.25}
@@ -253,6 +255,9 @@ tr.over td{font-weight:600}
 .evitement { position: absolute; left: 8px; top: -48px; z-index: 30; background: var(--surface); color: var(--text);
   border: 1px solid var(--line-strong); border-radius: var(--r1); padding: 8px 12px; transition: top var(--t-fast); }
 .evitement:focus { top: 8px; }
+
+/* Icône de la zone de dépôt (24 px, comme la maquette) */
+.ico.ico-l { width: 24px; height: 24px; }
 
 /* Écran prévu dans une phase ultérieure */
 .a-venir { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }

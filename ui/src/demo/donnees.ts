@@ -139,3 +139,43 @@ export const RELANCES: Relance[] = R.map((r) => ({
 export const JOURS_OUVRES_A_VENIR = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-07", "2026-12-08"];
 export const FERIES = [{ date: "2026-12-25", libelle: "Noël" }, { date: "2027-01-01", libelle: "Jour de l'an" }];
 export const DEBUT_FRISE = "2026-11-30";
+
+/** Boîte d'entrée de démonstration : éléments de la maquette, alignés sur ce que produit le moteur en phase 1. */
+export interface ElementDemo {
+  element: import("../pont/contrat").ElementBoite;
+  /** Correspondant, pour montrer la règle apprise lors d'une correction de projet. */
+  adresse: string | null;
+}
+
+export const BOITE: ElementDemo[] = [
+  { adresse: "marc.teyssier@bati-sud.example", element: { id: "i1", type: "Mail reçu", titre: "RE: Compte rendu comité 24/11", de: "Marc Teyssier · bati-sud.example", date: "2026-11-30",
+    extrait: "« Bonjour, quelques corrections sur le point 3, sinon c'est validé de mon côté. »", projetPropose: "p3",
+    raison: "Même fil qu'un échange déjà classé dans « Suivi de chantiers ».",
+    actions: [{ libelle: "Clôturer l'attente « Validation du compte rendu du comité »" }, { libelle: "Créer la tâche « Corriger le point 3 du compte rendu » pour le 03/12" }],
+    estEnvoye: false, attenteProposee: false, indiceAttente: "" } },
+  { adresse: "ines.combes@laboratoires-serac.example", element: { id: "i2", type: "Mail envoyé", titre: "Demande de validation du lot 3", de: "À Inès Combes · laboratoires-serac.example", date: "2026-11-30",
+    extrait: "« … merci de confirmer avant le 07/12 la liste des produits du lot 3. »", projetPropose: "p5",
+    raison: "Destinataire du domaine laboratoires-serac.example, client de « Référentiel produits ».",
+    actions: [{ libelle: "Ouvrir une attente de réponse, à relancer après 3 jours ouvrés (03/12)" }],
+    estEnvoye: true, attenteProposee: true, indiceAttente: "une demande a été détectée" } },
+  { adresse: "thomas.aubry@aero-composites.example", element: { id: "i3", type: "Mail envoyé", titre: "Compte rendu de l'atelier du 30/11", de: "À Thomas Aubry · aero-composites.example", date: "2026-11-30",
+    extrait: "« Veuillez trouver ci-joint le compte rendu de l'atelier. »", projetPropose: "p6",
+    raison: "Destinataire du domaine aero-composites.example, client de « Planning ressources ».",
+    actions: [{ libelle: "Rattacher au projet et archiver les pièces jointes" }],
+    estEnvoye: true, attenteProposee: false, indiceAttente: "aucune question détectée" } },
+  { adresse: null, element: { id: "i4", type: "Capture", titre: "Capture_2026-11-30_recette.png", de: "Image déposée ou collée", date: "2026-11-30",
+    extrait: "Texte repéré par OCR : « Test T-14 – Création de commande – Erreur 500 »", projetPropose: "p2",
+    raison: "Mot-clé « T-14 » associé à « Gestion des commandes ».",
+    actions: [{ libelle: "Rattacher la capture au projet" }],
+    estEnvoye: false, attenteProposee: false, indiceAttente: "" } },
+  { adresse: null, element: { id: "i5", type: "Tableur", titre: "budget-decembre.csv", de: "Fichier CSV · 3 lignes", date: "2026-12-01",
+    extrait: "3 lignes budgétaires repérées (colonnes : Ligne budgétaire, Prévu (j), Consommé, Reste à faire).", projetPropose: null,
+    raison: "Aucun projet reconnu : choisir le projet dans la liste.",
+    actions: [{ libelle: "Mettre à jour 3 lignes budgétaires" }],
+    estEnvoye: false, attenteProposee: false, indiceAttente: "" } },
+  { adresse: "helene.brun@cordier-logistique.example", element: { id: "i6", type: "Mail reçu", titre: "TR: Demande de changement DC-07 – impact budget", de: "Hélène Brun · cordier-logistique.example", date: "2026-11-30",
+    extrait: "« Nous souhaitons ajouter la gestion des acomptes ; pouvez-vous chiffrer ? »", projetPropose: "p1",
+    raison: "Expéditeur du domaine cordier-logistique.example, client de « Portail Fournisseurs ».",
+    actions: [{ libelle: "Créer la tâche « Traiter : Nous souhaitons ajouter la gestion des acomptes ; pouvez-vous chiffrer ? »" }],
+    estEnvoye: false, attenteProposee: false, indiceAttente: "" } },
+];

@@ -1,5 +1,5 @@
-import type { DateIso, Evenement, Instantane, Pont } from "../pont/contrat";
-import { ACTIONS, AUJOURDHUI, DEBUT_FRISE, ECHEANCES, FERIES, JALONS, JOURS_OUVRES_A_VENIR, PROJETS, RELANCES } from "./donnees";
+import type { DateIso, Evenement, Instantane, Pont, ResultatTraitement } from "../pont/contrat";
+import { ACTIONS, AUJOURDHUI, BOITE, DEBUT_FRISE, ECHEANCES, FERIES, JALONS, JOURS_OUVRES_A_VENIR, PROJETS, RELANCES } from "./donnees";
 
 /**
  * Pont de démonstration : sert le jeu de données des maquettes, en mémoire, pour l'aperçu
@@ -23,6 +23,10 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
   const faites = new Set<string>();
   const masquees = new Set<string>();
   const ecouteurs = new Set<(e: Evenement) => void>();
+  const traites: string[] = [];
+  const nomProjet = (id: string) => PROJETS.find((p) => p.id === id)?.nom ?? "ce projet";
+  const accord = (n: number) => `${n} action${n > 1 ? "s" : ""} ajoutée${n > 1 ? "s" : ""}`;
+  const apercu = "Aperçu : les fichiers ne sont pas analysés ici. Dans l'application, ils sont lus sur votre poste, sans envoi sur Internet.";
   const attendre = <T>(valeur: T) =>
     new Promise<T>((r) => (options.delaiMs ? setTimeout(() => r(valeur), options.delaiMs) : r(valeur)));
   const emettre = (e: Evenement) => ecouteurs.forEach((f) => f(e));
@@ -60,6 +64,36 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
     async annulerRelance(id) {
       masquees.delete(id);
       emettre({ type: "relances.modifiees" });
+    },
+    async boite() {
+      const projets = PROJETS.map((p) => ({ id: p.id, nom: p.nom })).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+      return attendre({ elements: BOITE.filter((b) => !traites.includes(b.element.id)).map((b) => b.element), projets });
+    },
+    async importerFichiers(fichiers) {
+      return { message: `${fichiers.length} fichier${fichiers.length > 1 ? "s" : ""} reçu${fichiers.length > 1 ? "s" : ""}. ${apercu}`, erreurs: [] };
+    },
+    async importerTexte() {
+      return { message: `Texte reçu. ${apercu}`, erreurs: [] };
+    },
+    async validerElement(id, projetId): Promise<ResultatTraitement> {
+      const b = BOITE.find((x) => x.element.id === id)!;
+      traites.push(id);
+      emettre({ type: "boite.modifiee" });
+      const corrige = b.element.projetPropose !== projetId && b.adresse;
+      return {
+        message: `Classé dans ${nomProjet(projetId)} · ${accord(b.element.actions.length)}.`,
+        regleCreee: corrige ? `Règle créée : ${b.adresse} sera proposé pour « ${nomProjet(projetId)} ». Vous pourrez la modifier.` : null,
+      };
+    },
+    async ignorerElement(id) {
+      traites.push(id);
+      emettre({ type: "boite.modifiee" });
+      return { message: "Élément ignoré. Il reste dans l'historique d'import pendant 30 jours.", regleCreee: null };
+    },
+    async annulerDernierClassement() {
+      if (!traites.pop()) return null;
+      emettre({ type: "boite.modifiee" });
+      return { message: "Classement annulé : l'élément est de retour dans la boîte d'entrée.", regleCreee: null };
     },
     abonner(ecouteur) {
       ecouteurs.add(ecouteur);

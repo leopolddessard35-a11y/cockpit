@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Instantane, Pont } from "./pont/contrat";
+import type { Instantane, Pont, VueBoite } from "./pont/contrat";
 import { jourLong, jourMois } from "./format";
 import { useTheme } from "./theme";
 import { BarreLaterale, type Ecran } from "./composants/BarreLaterale";
@@ -9,6 +9,8 @@ import { Palette, type Commande } from "./composants/Palette";
 import { PanneauProjet } from "./composants/PanneauProjet";
 import { Aujourdhui } from "./ecrans/Aujourdhui";
 import { AVenir } from "./ecrans/AVenir";
+import { BoiteEntree } from "./ecrans/BoiteEntree";
+import { lireFichiers } from "./fichiers";
 import { SectionRelances, type ActionsRelance } from "./ecrans/SectionRelances";
 import { TableauDeBord } from "./ecrans/TableauDeBord";
 
@@ -40,6 +42,25 @@ function useInstantane(pont: Pont) {
   return { donnees, erreur, lent, recharger: charger };
 }
 
+/** Boîte d'entrée, rechargée à chaque import ou traitement. */
+function useBoite(pont: Pont) {
+  const [vue, setVue] = useState<VueBoite | null>(null);
+  const charger = useCallback(() => {
+    pont.boite().then(setVue).catch(() => setVue(null));
+  }, [pont]);
+  useEffect(() => {
+    charger();
+    return pont.abonner((e) => {
+      if (e.type === "boite.modifiee" || e.type === "import.termine") charger();
+    });
+  }, [pont, charger]);
+  return vue;
+}
+
+/** Un champ de saisie a le focus : les raccourcis globaux ne doivent pas l'interrompre. */
+const saisieEnCours = (cible: EventTarget | null) =>
+  cible instanceof HTMLElement && (cible.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(cible.tagName));
+
 export function App({ pont }: { pont: Pont }) {
   const { donnees, erreur, lent, recharger } = useInstantane(pont);
   const theme = useTheme();
@@ -50,6 +71,9 @@ export function App({ pont }: { pont: Pont }) {
   const [palette, setPalette] = useState(false);
   const [filtre, setFiltre] = useState<string | null>(null);
   const contenu = useRef<HTMLElement>(null);
+  const boite = useBoite(pont);
+  const [traites, setTraites] = useState(0);
+  const [erreursImport, setErreursImport] = useState<string[]>([]);
 
   const aller = useCallback((e: Ecran) => {
     setEcran(e);
@@ -61,7 +85,64 @@ export function App({ pont }: { pont: Pont }) {
     aller("fiche");
   }, [aller]);
 
-  // Raccourcis globaux : Ctrl+K ouvre la palette, Échap ferme le panneau.
+  const importer = useCallback(async (fichiers: FileList | File[]) => {
+    aller("boite");
+    try {
+      const resultat = await pont.importerFichiers(await lireFichiers(fichiers));
+      setErreursImport(resultat.erreurs);
+      notifier(resultat.message);
+    } catch (e) {
+      setErreursImport([e instanceof Error ? e.message : "L'import n'a pas abouti. Réessayer."]);
+    }
+  }, [pont, notifier, aller]);
+
+  const annulerDernier = useCallback(async () => {
+    const resultat = await pont.annulerDernierClassement();
+    if (resultat) {
+      setTraites((n) => Math.max(0, n - 1));
+      notifier(resultat.message);
+    } else {
+      notifier("Aucun classement à annuler.");
+    }
+  }, [pont, notifier]);
+
+  // Glisser-déposer partout : un fichier lâché sur la fenêtre ouvre l'import (CDC §10).
+  // Ctrl+V colle une capture ou un texte dans la boîte d'entrée (CDC §3, §14).
+  useEffect(() => {
+    const survoler = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+    };
+    const deposer = (e: DragEvent) => {
+      if (!e.dataTransfer?.files.length) return;
+      e.preventDefault();
+      void importer(e.dataTransfer.files);
+    };
+    const coller = async (e: ClipboardEvent) => {
+      if (saisieEnCours(e.target) || !e.clipboardData) return;
+      const fichiers = Array.from(e.clipboardData.files);
+      const texte = e.clipboardData.getData("text/plain");
+      if (fichiers.length) {
+        e.preventDefault();
+        void importer(fichiers);
+      } else if (texte.trim()) {
+        e.preventDefault();
+        aller("boite");
+        const resultat = await pont.importerTexte(texte);
+        setErreursImport(resultat.erreurs);
+        notifier(resultat.message);
+      }
+    };
+    window.addEventListener("dragover", survoler);
+    window.addEventListener("drop", deposer);
+    window.addEventListener("paste", coller);
+    return () => {
+      window.removeEventListener("dragover", survoler);
+      window.removeEventListener("drop", deposer);
+      window.removeEventListener("paste", coller);
+    };
+  }, [importer, pont, notifier, aller]);
+
+  // Raccourcis globaux : Ctrl+K ouvre la palette, Échap ferme le panneau, Ctrl+Z annule le dernier classement.
   useEffect(() => {
     const touche = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -69,11 +150,14 @@ export function App({ pont }: { pont: Pont }) {
         setPalette(true);
       } else if (e.key === "Escape" && !palette && panneau) {
         setPanneau(null);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !saisieEnCours(e.target)) {
+        e.preventDefault();
+        void annulerDernier();
       }
     };
     window.addEventListener("keydown", touche);
     return () => window.removeEventListener("keydown", touche);
-  }, [palette, panneau]);
+  }, [palette, panneau, annulerDernier]);
 
   const actionsRelance: ActionsRelance = useMemo(() => ({
     async copier(texte) {
@@ -119,7 +203,7 @@ export function App({ pont }: { pont: Pont }) {
   const titres: Record<Ecran, [string, string]> = {
     aujourdhui: ["Aujourd'hui", aujourdhui ? `${jourLong(aujourdhui)} · dernier import : ${donnees?.dernierImport}` : ""],
     tableau: ["Tableau de bord", aujourdhui ? `${jourLong(aujourdhui)} · ${donnees?.projets.length} projets · ${majBudgets ? `budgets mis à jour le ${jourMois(majBudgets)}` : "aucun budget saisi"}` : ""],
-    boite: ["Boîte d'entrée", "Déposer des mails, captures ou fichiers"],
+    boite: ["Boîte d'entrée", boite ? (boite.elements.length ? `${boite.elements.length} élément${boite.elements.length > 1 ? "s" : ""} à valider` : "Rien à classer") : ""],
     reunion: ["Réunion du lundi", "Dossier de la semaine, projet par projet"],
     relances: ["Relances", "Cinq cartes au maximum, triées par score. Le score n'est jamais caché."],
     fiche: [fiche?.nom ?? "Projet", fiche?.client ?? ""],
@@ -137,7 +221,7 @@ export function App({ pont }: { pont: Pont }) {
         projets={donnees?.projets ?? []}
         projetActif={panneau ?? (ecran === "fiche" ? ficheId : null)}
         ouvrirProjet={setPanneau}
-        aClasser={0}
+        aClasser={boite?.elements.length ?? 0}
         relances={donnees?.relances.length ?? 0}
         piedDePage={pont.source === "demonstration" ? "Aperçu : données de démonstration" : `Dernier import : ${donnees?.dernierImport ?? "…"}`}
       />
@@ -222,12 +306,32 @@ export function App({ pont }: { pont: Pont }) {
             />
           )}
           {donnees && ecran === "relances" && <SectionRelances donnees={donnees} filtreProjet={null} detail actions={actionsRelance} />}
-          {ecran === "boite" && (
-            <AVenir titre="Boîte d'entrée" phase="phase 1" retour={() => aller("aujourdhui")} contenu={[
-              "dépôt de .msg, .eml, .ics, .csv, .xlsx, captures et collage Ctrl+V ;",
-              "analyse et OCR 100 % locaux, projet proposé, validation par Entrée, Tab pour passer au suivant ;",
-              "dédoublonnage, règles de classement modifiables, annulation d'un import pendant 30 jours.",
-            ]} />
+          {ecran === "boite" && erreursImport.length > 0 && (
+            <div className="banner" role="alert">
+              <div className="txt">
+                <Icone nom="alert" />
+                <div>{erreursImport.map((m) => <p key={m}>{m}</p>)}</div>
+              </div>
+              <button className="btn" onClick={() => setErreursImport([])}>Ignorer</button>
+            </div>
+          )}
+          {ecran === "boite" && boite && (
+            <BoiteEntree
+              vue={boite}
+              traites={traites}
+              importer={(f) => void importer(f)}
+              valider={async (id, projetId, attente) => {
+                const r = await pont.validerElement(id, projetId, attente);
+                setTraites((n) => n + 1);
+                notifier(r.regleCreee ? `${r.message} ${r.regleCreee}` : r.message, () => void annulerDernier());
+              }}
+              ignorer={async (id) => {
+                const r = await pont.ignorerElement(id);
+                setTraites((n) => n + 1);
+                notifier(r.message, () => void annulerDernier());
+              }}
+              annulerDernier={() => void annulerDernier()}
+            />
           )}
           {ecran === "reunion" && (
             <AVenir titre="Réunion du lundi" phase="phase 2" retour={() => aller("aujourdhui")} contenu={[

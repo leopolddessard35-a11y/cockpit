@@ -6,7 +6,7 @@ Application de bureau Windows pour piloter 8 projets en parallèle depuis un seu
 - Maquettes validées : [`maquettes/`](maquettes/) (jetons de design dans [`maquettes/src/styles/tokens.css`](maquettes/src/styles/tokens.css))
 - Cadrage, décisions et plan par phases : [`docs/CADRAGE.md`](docs/CADRAGE.md)
 
-> **État actuel : phase 0 (socle) en cours.** Domaine (calendrier, santé, journal), prototype de base chiffrée et coque de l'interface livrés. L'hôte Windows (fenêtre WPF + WebView2) reste à faire. Voir « Avancement » plus bas.
+> **État actuel : phase 1 (MVP) bien avancée, sans l'hôte Windows.** Moteur complet de l'import, de la boîte d'entrée, du tableau de bord et des sauvegardes, testé sur base chiffrée réelle ; interface Aujourd'hui, Tableau de bord, Boîte d'entrée et Relances. Reste à brancher le tout dans la fenêtre Windows (WPF + WebView2), à tester sur un PC. Voir « Avancement » plus bas.
 
 ---
 
@@ -15,9 +15,9 @@ Application de bureau Windows pour piloter 8 projets en parallèle depuis un seu
 ```
 cockpit/
 ├── src/
-│   ├── Cockpit.Domain/          Règles métier pures (aucune dépendance) ........ calendrier, santé, journal
-│   ├── Cockpit.Application/     Services, bus d'événements, ports .............. à venir
-│   ├── Cockpit.Infrastructure/  SQLCipher + FTS5, journal d'opérations, imports  prototype de base
+│   ├── Cockpit.Domain/          Règles métier pures : calendrier, santé, journal, analyse des imports, entités
+│   ├── Cockpit.Application/     Services (import, boîte d'entrée, tableau de bord, tâches), bus, ports
+│   ├── Cockpit.Infrastructure/  Base SQLCipher + FTS5, entrepôt, coffre chiffré, lecteurs de fichiers, sauvegardes
 │   └── Cockpit.Windows/         Hôte WPF + WebView2, OCR, DPAPI, notifications .. à venir
 ├── ui/                          Interface React + TypeScript + Vite + Tailwind .. coque et 3 écrans
 │   ├── src/styles/tokens.css    Source unique des variables visuelles
@@ -25,7 +25,8 @@ cockpit/
 │   └── src/demo/                Données des maquettes et pont de démonstration
 ├── tests/
 │   ├── Cockpit.Domain.Tests/          Tests unitaires du domaine (xUnit)
-│   └── Cockpit.Infrastructure.Tests/  Tests d'intégration de la base chiffrée
+│   ├── Cockpit.Infrastructure.Tests/  Base chiffrée, coffre, lecteurs de fichiers, sauvegardes
+│   └── Cockpit.Application.Tests/     Import et boîte d'entrée de bout en bout, tableau de bord, contrat d'interface
 ├── maquettes/                   Sources de référence visuelles
 └── docs/CADRAGE.md              Décisions et plan
 ```
@@ -130,9 +131,19 @@ Le lancement de l'application Windows (`dotnet run --project src/Cockpit.Windows
 - **Interface** (`ui/`) : coque fidèle aux maquettes (barre latérale, palette Ctrl+K, panneau latéral, notifications avec Annuler, thème clair et sombre qui suit Windows, lien d'évitement, squelette de chargement au-delà de 200 ms) ; écrans Aujourd'hui, Tableau de bord et Relances avec les données de démonstration ; contrat du pont et pont WebView2.
 - **Tests** : 101 tests .NET et 20 tests d'interface, dont des tests automatiques des règles visuelles (aucune couleur en dur, vert/orange/rouge réservés à la santé).
 
-### Reste à faire en phase 0
-- Hôte WPF + WebView2 (fenêtre, Mica sous Windows 11, pont .NET ↔ interface), clé protégée par DPAPI. **À faire et à tester sur un PC Windows.**
-- Bus d'événements et services d'application côté .NET.
+### Phase 1 : implémenté (moteur et interface, hors hôte Windows)
+- **Analyse des imports** (`Cockpit.Domain.Import`) : empreinte de dédoublonnage (Message-ID, sinon contenu ou octets), objet nettoyé et regroupement des fils (In-Reply-To, References, objet), dates, montants (euros, jours) et demandes explicites avec butoir, langue, sens envoyé/reçu, proposition de projet expliquée (fil, règles apprises, domaine du client, mots-clés), actions suggérées, réponses automatiques, tableaux de budget et de jalons, fil Teams collé.
+- **Lecture locale des fichiers** (`Cockpit.Infrastructure.Lecture`) : .eml (MimeKit), .msg (MsgReader), .ics (Ical.Net), .csv (séparateur et encodage Windows-1252 détectés), .xlsx (ExcelDataReader), captures (OCR par un port que l'hôte Windows implémentera avec `Windows.Media.Ocr`), texte collé.
+- **Persistance** : entités en JSON dans la base chiffrée, journal champ par champ, suppression logique récupérable 30 jours ; coffre des originaux et pièces jointes chiffré en AES-256-GCM, une copie par empreinte.
+- **Boîte d'entrée** (`ServiceImport`, `ServiceBoiteEntree`) : compte rendu « N nouveaux, M doublons », validation, correction du projet avec règle apprise, attente de réponse (case pré-cochée), clôture d'attente par la réponse du client, annulation du dernier classement et d'un import en bloc pendant 30 jours.
+- **Tableau de bord** (`ServiceTableauDeBord`) : instantané calculé depuis la base ; 8 projets et 5 000 éléments en moins d'une seconde (test de performance).
+- **Sauvegardes** (`ServiceSauvegarde`) : quotidiennes, chiffrées, conservées 30 jours ; restauration vérifiée, base actuelle mise de côté.
+- **Interface** : écran Boîte d'entrée fidèle à la maquette (Entrée, Tab, Retour arrière, Ctrl+Z), glisser-déposer sur toute la fenêtre, collage Ctrl+V d'une capture ou d'un texte.
+- **Tests** : 264 tests .NET et 30 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
+
+### Reste à faire en phase 1
+- **Hôte Windows** (WPF + WebView2) : fenêtre, pont .NET ↔ interface, clé protégée par DPAPI, OCR `Windows.Media.Ocr`, dossier de dépôt surveillé, raccourci global Ctrl+Alt+N, verrouillage après inactivité, rappel d'import de 8 h 45, sauvegarde quotidienne planifiée. **À faire et à tester sur un PC Windows.**
+- Écrans de saisie : fiche projet (vue d'ensemble, échanges, budget), clients et contacts, jalons, avenants, règles de classement, journal des imports, réglages (adresses, calendrier, congés), recherche plein texte dans la palette.
 
 ### Écarts encore ouverts
 - M6 : un clic sur le bandeau du tableau de bord ouvre la vue correspondante, comme dans la maquette. Le CDC prévoit plutôt un filtre de la vue ; à trancher.

@@ -127,8 +127,8 @@ describe("Cockpit, aperçu avec les données de démonstration", () => {
   it("indique les écrans prévus plus tard sans faux contenu", async () => {
     const u = monter();
     await screen.findByText("6 à faire");
-    await u.click(screen.getByRole("button", { name: "Boîte d'entrée" }));
-    expect(screen.getByRole("heading", { name: "Boîte d'entrée : prévu en phase 1" })).toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: "Réunion" }));
+    expect(screen.getByRole("heading", { name: "Réunion du lundi : prévu en phase 2" })).toBeInTheDocument();
   });
 });
 

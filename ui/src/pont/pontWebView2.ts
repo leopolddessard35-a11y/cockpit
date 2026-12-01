@@ -1,4 +1,4 @@
-import type { Evenement, Instantane, Pont } from "./contrat";
+import type { Evenement, Instantane, Pont, ResultatTraitement, VueBoite } from "./contrat";
 
 /**
  * Pont vers l'hôte .NET, par la messagerie de WebView2 (JSON-RPC simplifié).
@@ -57,6 +57,12 @@ export function creerPontWebView2(canal: CanalWebView): Pont {
     reporterRelance: (id, joursOuvres) => appeler("reporterRelance", { id, joursOuvres }),
     marquerRelanceRecue: (id) => appeler<void>("marquerRelanceRecue", { id }),
     annulerRelance: (id) => appeler<void>("annulerRelance", { id }),
+    boite: () => appeler<VueBoite>("boite"),
+    importerFichiers: (fichiers) => appeler("importerFichiers", { fichiers }),
+    importerTexte: (texte) => appeler("importerTexte", { texte }),
+    validerElement: (id, projetId, attente) => appeler<ResultatTraitement>("validerElement", { id, projetId, attente }),
+    ignorerElement: (id) => appeler<ResultatTraitement>("ignorerElement", { id }),
+    annulerDernierClassement: () => appeler<ResultatTraitement | null>("annulerDernierClassement"),
     abonner(ecouteur) {
       ecouteurs.add(ecouteur);
       return () => ecouteurs.delete(ecouteur);

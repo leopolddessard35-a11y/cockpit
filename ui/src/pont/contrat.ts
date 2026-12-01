@@ -123,11 +123,51 @@ export interface Instantane {
   debutFrise: DateIso;
 }
 
+/** Élément de la boîte d'entrée, en attente de validation (CDC §3). */
+export interface ElementBoite {
+  id: string;
+  type: "Mail reçu" | "Mail envoyé" | "Réunion" | "Capture" | "Tableur" | "Texte collé" | "Synthèse Claude";
+  titre: string;
+  /** Provenance lisible (« Marc Teyssier · bati-sud.example », « À Inès Combes · … »). */
+  de: string;
+  date: DateIso | null;
+  /** Extrait du texte, texte reconnu par OCR ou colonnes repérées. */
+  extrait: string;
+  /** Projet proposé par l'application, ou null si aucun n'est reconnu. */
+  projetPropose: string | null;
+  /** Raison de la proposition, toujours affichée. */
+  raison: string;
+  actions: { libelle: string }[];
+  estEnvoye: boolean;
+  /** Case « J'attends une réponse » pré-cochée (mail envoyé contenant une demande). */
+  attenteProposee: boolean;
+  indiceAttente: string;
+}
+
+export interface VueBoite {
+  elements: ElementBoite[];
+  /** Projets actifs, par ordre alphabétique, pour corriger la proposition. */
+  projets: { id: string; nom: string }[];
+}
+
+/** Message prêt à afficher après une action, et règle de classement créée s'il y en a une. */
+export interface ResultatTraitement {
+  message: string;
+  regleCreee: string | null;
+}
+
+export interface FichierDepose {
+  nom: string;
+  /** Contenu encodé en base64. */
+  contenuBase64: string;
+}
+
 /** Événements poussés par le bus de l'hôte : les vues se rafraîchissent sans rechargement (CDC §8). */
 export type Evenement =
   | { type: "actions.modifiees" }
   | { type: "relances.modifiees" }
-  | { type: "import.termine"; nouveaux: number; doublons: number };
+  | { type: "import.termine"; nouveaux: number; doublons: number }
+  | { type: "boite.modifiee" };
 
 export interface Pont {
   /** Nom de la source affiché en pied de barre latérale. */
@@ -138,5 +178,14 @@ export interface Pont {
   marquerRelanceRecue(id: string): Promise<void>;
   /** Annule la dernière modification de relance (report ou réception). */
   annulerRelance(id: string): Promise<void>;
+  boite(): Promise<VueBoite>;
+  /** Importe des fichiers déposés ; renvoie « 12 nouveaux, 3 doublons » et les fichiers illisibles. */
+  importerFichiers(fichiers: FichierDepose[]): Promise<{ message: string; erreurs: string[] }>;
+  /** Importe un texte collé (Ctrl+V), découpé par message s'il vient de Teams. */
+  importerTexte(texte: string): Promise<{ message: string; erreurs: string[] }>;
+  validerElement(id: string, projetId: string, attente: boolean): Promise<ResultatTraitement>;
+  ignorerElement(id: string): Promise<ResultatTraitement>;
+  /** Annule le dernier classement ou le dernier « Ignorer » ; null s'il n'y a rien à annuler. */
+  annulerDernierClassement(): Promise<ResultatTraitement | null>;
   abonner(ecouteur: (evenement: Evenement) => void): () => void;
 }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Cockpit.Application.Import;
 using Cockpit.Application.TableauDeBord;
 
 namespace Cockpit.Application.Tests.TableauDeBord;
@@ -84,5 +85,14 @@ public partial class ContratInterfaceTests
         Assert.Equal(ChampsTs("Jalon"), ChampsCs(new JalonVue("", "", "", "jalon")));
         Assert.Equal(ChampsTs("JourFerie"), ChampsCs(new JourFerieVue("", "")));
         Assert.Equal(ChampsTs("Relance"), ChampsCs(new RelanceVue("", "", "", "", "", 0, "Rappel courtois", 0, new ScoreVue(0, 0, 0, 0), "", "")));
+    }
+
+    [Fact]
+    public void Boite_d_entree_a_les_memes_champs_des_deux_cotes()
+    {
+        var element = new ElementBoiteVue("", "Mail reçu", "", "", null, "", null, "", [], false, false, "");
+        Assert.Equal(ChampsTs("ElementBoite"), ChampsCs(element));
+        Assert.Equal(ChampsTs("VueBoite"), ChampsCs(new VueBoite([], [])));
+        Assert.Equal(ChampsTs("ResultatTraitement"), ChampsCs(new ResultatTraitement(Guid.Empty, "", null)).Where(c => c != "elementId").ToHashSet());
     }
 }
