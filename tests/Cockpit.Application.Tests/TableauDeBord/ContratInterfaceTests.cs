@@ -1,0 +1,88 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Cockpit.Application.TableauDeBord;
+
+namespace Cockpit.Application.Tests.TableauDeBord;
+
+/// <summary>
+/// Le contrat C# et le contrat TypeScript de l'interface (ui/src/pont/contrat.ts) doivent porter
+/// exactement les mêmes champs : ce test échoue dès que l'un évolue sans l'autre.
+/// </summary>
+public partial class ContratInterfaceTests
+{
+    private static readonly JsonSerializerOptions CamelCase = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    [GeneratedRegex(@"^\s{2}(\w+)\??:", RegexOptions.Multiline)]
+    private static partial Regex Champ();
+
+    private static readonly Lazy<string> Contrat = new(() =>
+    {
+        var dossier = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dossier is not null && !File.Exists(Path.Combine(dossier.FullName, "Cockpit.slnx")))
+        {
+            dossier = dossier.Parent;
+        }
+
+        return File.ReadAllText(Path.Combine(dossier!.FullName, "ui", "src", "pont", "contrat.ts"));
+    });
+
+    /// <summary>Champs de premier niveau d'une interface TypeScript (les objets imbriqués sont ignorés).</summary>
+    private static HashSet<string> ChampsTs(string nom)
+    {
+        var texte = Contrat.Value;
+        var debut = texte.IndexOf($"export interface {nom} {{", StringComparison.Ordinal);
+        Assert.True(debut >= 0, $"Interface {nom} introuvable dans contrat.ts");
+        var i = texte.IndexOf('{', debut) + 1;
+        var profondeur = 1;
+        var corps = new System.Text.StringBuilder();
+        for (; profondeur > 0; i++)
+        {
+            var c = texte[i];
+            profondeur += c == '{' ? 1 : c == '}' ? -1 : 0;
+            if (profondeur == 1 || (profondeur == 2 && c == '{'))
+            {
+                corps.Append(c);
+            }
+            else if (c == '\n')
+            {
+                corps.Append(c);
+            }
+        }
+
+        return Champ().Matches(corps.ToString()).Select(m => m.Groups[1].Value).ToHashSet();
+    }
+
+    private static HashSet<string> ChampsCs(object exemple) =>
+        JsonSerializer.SerializeToNode(exemple, exemple.GetType(), CamelCase)!.AsObject().Select(p => p.Key).ToHashSet();
+
+    private static readonly BudgetVue Budget = new(1, 1, 1, 1, 0, 0, 100, "aucun", null, []);
+    private static readonly SanteVue Sante = new("vert", "r", "i");
+
+    [Fact]
+    public void Instantane_a_les_memes_champs_des_deux_cotes()
+    {
+        var instantane = new InstantaneVue("2026-12-01", "hier 17 h", [], [], [], [], [], [], [], "2026-11-30");
+        Assert.Equal(ChampsTs("Instantane"), ChampsCs(instantane));
+    }
+
+    [Fact]
+    public void Projet_budget_et_sante_ont_les_memes_champs_des_deux_cotes()
+    {
+        var projet = new ProjetResumeVue("id", "n", "c", Sante, null, Budget, "", "", "", "", [], []);
+        Assert.Equal(ChampsTs("ProjetResume"), ChampsCs(projet));
+        Assert.Equal(ChampsTs("Budget"), ChampsCs(Budget));
+        Assert.Equal(ChampsTs("Sante"), ChampsCs(Sante));
+        Assert.Equal(ChampsTs("Echange"), ChampsCs(new EchangeVue("", "Reçu", "", "")));
+    }
+
+    [Fact]
+    public void Actions_echeances_jalons_relances_et_feries_ont_les_memes_champs()
+    {
+        Assert.Equal(ChampsTs("Action"), ChampsCs(new ActionVue("", "", null, "Tâche", null, false)));
+        Assert.Equal(ChampsTs("EcheanceProche"), ChampsCs(new EcheanceProcheVue("", "", "", "")));
+        Assert.Equal(ChampsTs("Jalon"), ChampsCs(new JalonVue("", "", "", "jalon")));
+        Assert.Equal(ChampsTs("JourFerie"), ChampsCs(new JourFerieVue("", "")));
+        Assert.Equal(ChampsTs("Relance"), ChampsCs(new RelanceVue("", "", "", "", "", 0, "Rappel courtois", 0, new ScoreVue(0, 0, 0, 0), "", "")));
+    }
+}

@@ -36,7 +36,7 @@ export function PanneauProjet({ projet, fermer, ouvrirFiche }: { projet: ProjetR
           <span className="strong mono">{b.consomme} j / {b.prevu} j</span>
         </div>
         <JaugeBudget pourcentage={b.pourcentage} />
-        <p className="t4">Projection {b.projection} j · écart {signe(b.ecart)} j ({signe(b.ecartPourcent)} %) · mis à jour le {jourMois(b.majLe)}</p>
+        <p className="t4">Projection {b.projection} j · écart {signe(b.ecart)} j ({signe(b.ecartPourcent)} %) · {b.majLe ? `mis à jour le ${jourMois(b.majLe)}` : "aucune ligne budgétaire saisie"}</p>
       </div>
       {projet.prochaineEcheance && (
         <div>

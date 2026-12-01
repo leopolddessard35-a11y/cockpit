@@ -143,7 +143,7 @@ export function Aujourdhui(props: {
                         <span className={a.faite ? "done-t" : ""}>{a.titre}</span>
                       </label>
                       <span className="tag">{a.type}</span>
-                      <span className="t4 mono">{jourMois(a.echeance)}</span>
+                      <span className="t4 mono">{a.echeance ? jourMois(a.echeance) : "sans date"}</span>
                     </li>
                   ))}
                 </ul>

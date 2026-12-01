@@ -29,7 +29,8 @@ export interface Budget {
   ecartPourcent: number;
   pourcentage: number;
   avenants: string;
-  majLe: DateIso;
+  /** Date de la dernière mise à jour des lignes, ou null si aucune ligne n'est saisie. */
+  majLe: DateIso | null;
   lignes: { libelle: string; prevu: number; consomme: number; resteAFaire: number }[];
 }
 
@@ -60,9 +61,10 @@ export type TypeElement = "Tâche" | "Test" | "Livraison";
 export interface Action {
   id: string;
   titre: string;
-  projetId: string;
+  /** null pour une tâche saisie sans projet (saisie rapide). */
+  projetId: string | null;
   type: TypeElement;
-  echeance: DateIso;
+  echeance: DateIso | null;
   faite: boolean;
 }
 

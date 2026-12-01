@@ -16,6 +16,9 @@ public sealed record ContexteSuggestion
     public IReadOnlyList<AttenteOuverte> AttentesDuFil { get; init; } = [];
     public int DelaiClientJoursOuvres { get; init; } = 3;
     public required DateOnly Aujourdhui { get; init; }
+
+    /// <summary>Décalage horaire de l'utilisateur, pour dater les réunions et les envois dans son fuseau.</summary>
+    public TimeSpan Decalage { get; init; }
     public required CalendrierTravail Calendrier { get; init; }
 }
 
@@ -38,7 +41,7 @@ public static class SuggestionActions
         switch (contenu.Source)
         {
             case TypeSource.Calendrier when contenu.Reunion is { } reunion:
-                var date = DateOnly.FromDateTime(reunion.Debut.ToLocalTime().DateTime);
+                var date = DateOnly.FromDateTime(reunion.Debut.ToOffset(contexte.Decalage).DateTime);
                 actions.Add(new ActionSuggeree(TypeAction.AjouterJalon,
                     $"Ajouter « {contenu.Objet} » le {Formats.JourMois(date)} aux jalons", date, contenu.Objet));
                 break;
@@ -58,7 +61,8 @@ public static class SuggestionActions
                 if (contexte.Indices.Demandes.FirstOrDefault() is { } demande)
                 {
                     var relance = contexte.Calendrier.AjouterJoursOuvres(
-                        DateOnly.FromDateTime((contenu.Date ?? DateTimeOffset.Now).ToLocalTime().DateTime), contexte.DelaiClientJoursOuvres, Decompte.Ouvre);
+                        contenu.Date is { } envoi ? DateOnly.FromDateTime(envoi.ToOffset(contexte.Decalage).DateTime) : contexte.Aujourdhui,
+                        contexte.DelaiClientJoursOuvres, Decompte.Ouvre);
                     actions.Add(new ActionSuggeree(TypeAction.OuvrirAttente,
                         $"Ouvrir une attente de réponse, à relancer après {contexte.DelaiClientJoursOuvres} jours ouvrés ({Formats.JourMois(relance)})",
                         demande.Butoir, Raccourcir(demande.Phrase)));

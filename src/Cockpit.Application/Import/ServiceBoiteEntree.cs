@@ -95,7 +95,7 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
                     ProjetId = projetId,
                     EchangeId = echange.Id,
                     Attendu = ouverture?.Titre ?? Objet.Nettoyer(contenu.Objet),
-                    EnvoyeLe = DateOnly.FromDateTime((contenu.Date ?? horloge.Maintenant).ToLocalTime().DateTime),
+                    EnvoyeLe = horloge.JourLocal(contenu.Date ?? horloge.Maintenant),
                     Contact = contenu.A.FirstOrDefault(),
                     Butoir = ouverture?.Echeance,
                 }, effets);
@@ -172,7 +172,7 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
             if (horloge.Maintenant - import.Date > DureeAnnulationImport)
             {
                 throw new InvalidOperationException(
-                    $"L'import du {import.Date.LocalDateTime:dd/MM/yyyy} date de plus de 30 jours : il ne peut plus être annulé en bloc. " +
+                    $"L'import du {horloge.EnHeureLocale(import.Date):dd/MM/yyyy} date de plus de 30 jours : il ne peut plus être annulé en bloc. " +
                     "Supprimer les éléments concernés un par un depuis leur projet.");
             }
 

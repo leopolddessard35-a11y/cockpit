@@ -35,7 +35,7 @@ export function TableauDeBord(props: {
   const budgets = d.projets
     .slice()
     .sort((a, b) => (tri === "ecart" ? b.budget.ecartPourcent - a.budget.ecartPourcent : a.nom.localeCompare(b.nom, "fr")));
-  const majBudgets = d.projets[0]?.budget.majLe;
+  const majBudgets = d.projets.map((p) => p.budget.majLe).filter((x): x is string => !!x).sort().at(-1);
 
   const exporter = () => {
     const lignes = [["Projet", "Prévu (j)", "Consommé (j)", "%", "Reste à faire (j)", "Projection (j)", "Écart (j)", "Écart (%)"]];

@@ -113,10 +113,12 @@ export function App({ pont }: { pont: Pont }) {
   ], [aller, notifier, theme.basculer, donnees]);
 
   const aujourdhui = donnees?.aujourdhui;
+  // Date de mise à jour des budgets la plus récente : les chiffres sont toujours datés (CDC §4).
+  const majBudgets = donnees?.projets.map((p) => p.budget.majLe).filter((d): d is string => !!d).sort().at(-1);
   const fiche = donnees?.projets.find((p) => p.id === ficheId);
   const titres: Record<Ecran, [string, string]> = {
     aujourdhui: ["Aujourd'hui", aujourdhui ? `${jourLong(aujourdhui)} · dernier import : ${donnees?.dernierImport}` : ""],
-    tableau: ["Tableau de bord", aujourdhui ? `${jourLong(aujourdhui)} · ${donnees?.projets.length} projets · budgets mis à jour le ${jourMois(donnees!.projets[0]!.budget.majLe)}` : ""],
+    tableau: ["Tableau de bord", aujourdhui ? `${jourLong(aujourdhui)} · ${donnees?.projets.length} projets · ${majBudgets ? `budgets mis à jour le ${jourMois(majBudgets)}` : "aucun budget saisi"}` : ""],
     boite: ["Boîte d'entrée", "Déposer des mails, captures ou fichiers"],
     reunion: ["Réunion du lundi", "Dossier de la semaine, projet par projet"],
     relances: ["Relances", "Cinq cartes au maximum, triées par score. Le score n'est jamais caché."],

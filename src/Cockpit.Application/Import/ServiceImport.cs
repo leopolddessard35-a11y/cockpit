@@ -94,6 +94,7 @@ public sealed class ServiceImport(
                         .Select(a => new AttenteOuverte(a.Id, a.Attendu)).ToList(),
                     DelaiClientJoursOuvres = client?.DelaiRelanceJoursOuvres ?? 3,
                     Aujourdhui = horloge.Aujourdhui,
+                    Decalage = horloge.Maintenant.Offset,
                     Calendrier = cal,
                 });
 

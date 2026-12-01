@@ -60,5 +60,13 @@ public interface ICoffreFichiers
 public interface IHorloge
 {
     DateTimeOffset Maintenant { get; }
-    DateOnly Aujourdhui => DateOnly.FromDateTime(Maintenant.LocalDateTime);
+
+    /// <summary>Jour courant dans le fuseau de l'utilisateur.</summary>
+    DateOnly Aujourdhui => DateOnly.FromDateTime(Maintenant.DateTime);
+
+    /// <summary>Date et heure ramenées au fuseau de l'utilisateur (pas à celui de la machine qui exécute).</summary>
+    DateTimeOffset EnHeureLocale(DateTimeOffset instant) => instant.ToOffset(Maintenant.Offset);
+
+    /// <summary>Jour d'un instant, dans le fuseau de l'utilisateur.</summary>
+    DateOnly JourLocal(DateTimeOffset instant) => DateOnly.FromDateTime(EnHeureLocale(instant).DateTime);
 }
