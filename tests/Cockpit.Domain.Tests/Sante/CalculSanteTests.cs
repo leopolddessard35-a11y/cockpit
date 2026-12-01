@@ -317,3 +317,69 @@ public class CalculSanteTests
         Assert.Equal(["Rouge tôt", "Rouge sans échéance", "Orange tôt", "Orange tard", "Vert tôt"], tries);
     }
 }
+
+/// <summary>
+/// Projets en run sans jalons : les tâches en retard comptent dans la santé (décision A28, réglable par projet).
+/// </summary>
+public class SanteTachesEnRetardTests
+{
+    private static DateOnly J(string iso) => DateOnly.Parse(iso);
+    private static readonly DateOnly Aujourdhui = J("2026-12-01");
+    private static readonly CalculSante Calcul = new(new CalendrierTravail());
+
+    private static SituationProjet Run(params TacheOuverte[] taches) => new()
+    {
+        Budget = new BudgetProjet(40, 0, 10),
+        Taches = taches,
+    };
+
+    [Fact]
+    public void Passe_en_orange_avec_une_tache_en_retard()
+    {
+        var sante = Calcul.Evaluer(Run(new TacheOuverte("Corriger l'export CSV", J("2026-11-27"), Prioritaire: false)), Aujourdhui);
+
+        Assert.Equal(NiveauSante.Orange, sante.Niveau);
+        Assert.Equal("Tâche en retard : « Corriger l'export CSV », prévue le 27/11.", sante.Raison);
+    }
+
+    [Fact]
+    public void Resume_plusieurs_taches_en_retard_par_la_plus_ancienne()
+    {
+        var sante = Calcul.Evaluer(Run(
+            new TacheOuverte("Mettre à jour la doc", J("2026-11-30"), false),
+            new TacheOuverte("Corriger l'export CSV", J("2026-11-25"), false),
+            new TacheOuverte("Prévue demain", J("2026-12-02"), false),
+            new TacheOuverte("Sans date", null, false)), Aujourdhui);
+
+        Assert.Equal("2 tâches en retard, dont « Corriger l'export CSV » prévue le 25/11.", sante.Raison);
+    }
+
+    [Fact]
+    public void Passe_en_rouge_avec_une_tache_prioritaire_en_retard()
+    {
+        var sante = Calcul.Evaluer(Run(
+            new TacheOuverte("Incident de connexion", J("2026-11-30"), Prioritaire: true),
+            new TacheOuverte("Évolution du filtre", J("2026-11-27"), Prioritaire: false)), Aujourdhui);
+
+        Assert.Equal(NiveauSante.Rouge, sante.Niveau);
+        Assert.Equal("Tâche prioritaire en retard : « Incident de connexion », prévue le 30/11.", sante.Raison);
+        Assert.Equal(2, sante.Causes.Count);
+    }
+
+    [Fact]
+    public void Ne_compte_pas_une_tache_due_aujourd_hui()
+    {
+        Assert.Equal(NiveauSante.Vert, Calcul.Evaluer(Run(new TacheOuverte("Pour ce soir", Aujourdhui, true)), Aujourdhui).Niveau);
+    }
+
+    [Fact]
+    public void Se_desactive_projet_par_projet()
+    {
+        var situation = Run(new TacheOuverte("Incident", J("2026-11-30"), true)) with
+        {
+            Seuils = SeuilsSante.ParDefaut with { TachesEnRetard = false },
+        };
+
+        Assert.Equal(NiveauSante.Vert, Calcul.Evaluer(situation, Aujourdhui).Niveau);
+    }
+}

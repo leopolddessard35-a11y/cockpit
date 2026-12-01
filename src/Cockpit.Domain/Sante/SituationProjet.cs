@@ -4,7 +4,8 @@ namespace Cockpit.Domain.Sante;
 /// <param name="BudgetAlerte">Au-delà : orange (85 % par défaut).</param>
 /// <param name="BudgetCritique">Au-delà : rouge (100 % par défaut).</param>
 /// <param name="JoursEcheanceProche">Échéance « proche » en jours ouvrés (5 par défaut).</param>
-public sealed record SeuilsSante(decimal BudgetAlerte = 0.85m, decimal BudgetCritique = 1.00m, int JoursEcheanceProche = 5)
+/// <param name="TachesEnRetard">Les tâches en retard comptent : orange, ou rouge si prioritaire (décision A28).</param>
+public sealed record SeuilsSante(decimal BudgetAlerte = 0.85m, decimal BudgetCritique = 1.00m, int JoursEcheanceProche = 5, bool TachesEnRetard = true)
 {
     public static SeuilsSante ParDefaut { get; } = new();
 }
@@ -44,6 +45,9 @@ public sealed record AttenteClient(
     DateOnly? DerniereRelance = null,
     DateOnly? RepousseeJusquAu = null);
 
+/// <summary>Tâche non terminée, pour juger les retards (projets en run sans jalons, décision A28).</summary>
+public sealed record TacheOuverte(string Titre, DateOnly? Echeance, bool Prioritaire);
+
 /// <summary>Tout ce qu'il faut savoir d'un projet pour juger sa santé un jour donné.</summary>
 public sealed record SituationProjet
 {
@@ -51,5 +55,6 @@ public sealed record SituationProjet
     public IReadOnlyList<EcheanceProjet> Echeances { get; init; } = [];
     public IReadOnlyList<LivraisonBloquee> LivraisonsBloquees { get; init; } = [];
     public IReadOnlyList<AttenteClient> Attentes { get; init; } = [];
+    public IReadOnlyList<TacheOuverte> Taches { get; init; } = [];
     public SeuilsSante Seuils { get; init; } = SeuilsSante.ParDefaut;
 }

@@ -6,8 +6,10 @@ namespace Cockpit.Domain.Sante;
 /// <summary>
 /// Règle de l'indicateur de santé (CDC §4, décisions A6 à A9 et A12).
 /// <list type="bullet">
-/// <item>Rouge : jalon ou livraison dépassé, budget au-delà du seuil critique, livraison bloquée par un test KO.</item>
-/// <item>Orange : échéance sous N jours ouvrés avec tâches ouvertes, budget au-delà du seuil d'alerte, relance client en retard.</item>
+/// <item>Rouge : jalon ou livraison dépassé, budget au-delà du seuil critique, livraison bloquée par un test KO,
+/// tâche prioritaire en retard (A28).</item>
+/// <item>Orange : échéance sous N jours ouvrés avec tâches ouvertes, budget au-delà du seuil d'alerte, relance client en retard,
+/// tâche en retard (A28).</item>
 /// <item>Vert : aucune des conditions ci-dessus.</item>
 /// </list>
 /// </summary>
@@ -23,6 +25,7 @@ public sealed class CalculSante(CalendrierTravail calendrier)
         AjouterEcheancesDepassees(situation, aujourdhui, causes);
         AjouterBudget(situation, causes);
         AjouterLivraisonsBloquees(situation, causes);
+        AjouterTachesEnRetard(situation, aujourdhui, causes);
         AjouterEcheancesProches(situation, aujourdhui, causes);
         AjouterRelancesEnRetard(situation, aujourdhui, causes);
 
@@ -74,6 +77,32 @@ public sealed class CalculSante(CalendrierTravail calendrier)
                 : string.Join(", ", livraison.TestsKo.Take(nombre - 1)) + " et " + livraison.TestsKo[^1];
             causes.Add(new CauseSante(NiveauSante.Rouge,
                 $"{livraison.Nom} bloquée : {nombre} {Formats.Accorder(nombre, "test", "tests")} KO ({liste})."));
+        }
+    }
+
+    private static void AjouterTachesEnRetard(SituationProjet situation, DateOnly aujourdhui, List<CauseSante> causes)
+    {
+        if (!situation.Seuils.TachesEnRetard)
+        {
+            return;
+        }
+
+        var retard = situation.Taches.Where(t => t.Echeance is { } e && e < aujourdhui).OrderBy(t => t.Echeance).ToList();
+        Ajouter(retard.Where(t => t.Prioritaire).ToList(), NiveauSante.Rouge, "Tâche prioritaire en retard", "tâches prioritaires en retard");
+        Ajouter(retard.Where(t => !t.Prioritaire).ToList(), NiveauSante.Orange, "Tâche en retard", "tâches en retard");
+
+        void Ajouter(List<TacheOuverte> taches, NiveauSante niveau, string singulier, string pluriel)
+        {
+            if (taches.Count == 0)
+            {
+                return;
+            }
+
+            var premiere = taches[0];
+            var date = Formats.JourMois(premiere.Echeance!.Value);
+            causes.Add(new CauseSante(niveau, taches.Count == 1
+                ? $"{singulier} : « {premiere.Titre} », prévue le {date}."
+                : $"{taches.Count} {pluriel}, dont « {premiere.Titre} » prévue le {date}."));
         }
     }
 

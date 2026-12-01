@@ -53,6 +53,7 @@ public sealed class ServiceTableauDeBord(IEntrepot entrepot, IHorloge horloge, F
                     ouvertes.Count(t => t.Echeance is { } e && e <= j.Date), j.Atteint)).ToList(),
                 Attentes = attentes.Select(a => new AttenteClient(a.Attendu, a.EnvoyeLe, client?.DelaiRelanceJoursOuvres ?? 3,
                     a.DerniereRelance, a.RepousseeJusquAu)).ToList(),
+                Taches = ouvertes.Select(t => new TacheOuverte(t.Titre, t.Echeance, t.Priorite == Priorite.Haute)).ToList(),
                 Seuils = projet.Seuils,
             };
             var sante = calcul.Evaluer(situation, aujourdhui);

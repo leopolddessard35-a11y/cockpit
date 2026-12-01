@@ -133,6 +133,18 @@ public sealed class TableauDeBordTests : IDisposable
     }
 
     [Fact]
+    public void Colore_un_projet_en_run_sans_jalon_d_apres_ses_taches_en_retard()
+    {
+        var run = Projet("Gestion documentaire (run)", 40);
+        _b.Entrepot.Enregistrer(new Tache { ProjetId = run.Id, Titre = "Incident de connexion", Echeance = J("2026-11-30"), Priorite = Priorite.Haute });
+
+        var resume = _service.Construire().Projets[0];
+
+        Assert.Equal("rouge", resume.Sante.Niveau);
+        Assert.Equal("Tâche prioritaire en retard : « Incident de connexion », prévue le 30/11.", resume.Sante.Raison);
+    }
+
+    [Fact]
     public void Donne_les_jours_ouvres_a_venir_la_frise_et_ses_feries()
     {
         var p = Projet("Espace clients");
