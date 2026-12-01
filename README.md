@@ -139,7 +139,7 @@ Le lancement de l'application Windows (`dotnet run --project src/Cockpit.Windows
 - **Tableau de bord** (`ServiceTableauDeBord`) : instantané calculé depuis la base ; 8 projets et 5 000 éléments en moins d'une seconde (test de performance).
 - **Sauvegardes** (`ServiceSauvegarde`) : quotidiennes, chiffrées, conservées 30 jours ; restauration vérifiée, base actuelle mise de côté.
 - **Interface** : écran Boîte d'entrée fidèle à la maquette (Entrée, Tab, Retour arrière, Ctrl+Z), glisser-déposer sur toute la fenêtre, collage Ctrl+V d'une capture ou d'un texte.
-- **Tests** : 264 tests .NET et 30 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
+- **Tests** : 227 tests .NET (148 domaine, 45 infrastructure, 34 application) et 30 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
 
 ### Reste à faire en phase 1
 - **Hôte Windows** (WPF + WebView2) : fenêtre, pont .NET ↔ interface, clé protégée par DPAPI, OCR `Windows.Media.Ocr`, dossier de dépôt surveillé, raccourci global Ctrl+Alt+N, verrouillage après inactivité, rappel d'import de 8 h 45, sauvegarde quotidienne planifiée. **À faire et à tester sur un PC Windows.**
