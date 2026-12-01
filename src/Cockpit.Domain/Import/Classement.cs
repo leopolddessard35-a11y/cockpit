@@ -1,0 +1,159 @@
+using System.Text.RegularExpressions;
+
+namespace Cockpit.Domain.Import;
+
+public enum Sens
+{
+    Recu,
+    Envoye,
+}
+
+public enum TypeCondition
+{
+    Expediteur,
+    Domaine,
+    MotCle,
+}
+
+/// <summary>
+/// Règle de classement visible et modifiable, créée par une correction de l'utilisateur (CDC §3, §9).
+/// </summary>
+public sealed record RegleClassement(Guid Id, TypeCondition Type, string Valeur, Guid ProjetId);
+
+/// <summary>Ce qu'il faut savoir d'un projet pour proposer un classement.</summary>
+public sealed record ProjetClassable(Guid Id, string Nom, IReadOnlyList<string> DomainesClient, IReadOnlyList<string> MotsCles);
+
+public sealed record ContexteClassement
+{
+    /// <summary>Adresses d'expédition de l'utilisateur : distinguent envoyé et reçu, et le domaine interne.</summary>
+    public IReadOnlyList<string> AdressesUtilisateur { get; init; } = [];
+    public IReadOnlyList<ProjetClassable> Projets { get; init; } = [];
+    public IReadOnlyList<RegleClassement> Regles { get; init; } = [];
+
+    /// <summary>Projet d'un échange déjà classé du même fil, s'il y en a un.</summary>
+    public Guid? ProjetDuFil { get; init; }
+}
+
+public enum OrigineProposition
+{
+    Fil,
+    Regle,
+    DomaineClient,
+    MotCle,
+    Aucune,
+}
+
+/// <summary>Projet proposé et sa raison, affichée à l'utilisateur.</summary>
+public sealed record Proposition(Guid? ProjetId, string Raison, OrigineProposition Origine);
+
+/// <summary>
+/// Proposition de classement (CDC §3) : fil déjà classé, puis règles apprises (expéditeur, domaine),
+/// puis domaine du client, puis mots-clés. L'utilisateur valide ou corrige.
+/// </summary>
+public static class Classement
+{
+    public static Sens DeterminerSens(ContenuImporte contenu, IReadOnlyList<string> adressesUtilisateur)
+    {
+        ArgumentNullException.ThrowIfNull(contenu);
+        var de = contenu.De?.EmailNormalise;
+        return de is not null && adressesUtilisateur.Any(a => string.Equals(a.Trim(), de, StringComparison.OrdinalIgnoreCase))
+            ? Sens.Envoye
+            : Sens.Recu;
+    }
+
+    public static Proposition Proposer(ContenuImporte contenu, ContexteClassement contexte)
+    {
+        ArgumentNullException.ThrowIfNull(contenu);
+        ArgumentNullException.ThrowIfNull(contexte);
+        string Nom(Guid id) => contexte.Projets.FirstOrDefault(p => p.Id == id)?.Nom ?? "projet inconnu";
+
+        if (contexte.ProjetDuFil is { } fil)
+        {
+            return new Proposition(fil, $"Même fil qu'un échange déjà classé dans « {Nom(fil)} ».", OrigineProposition.Fil);
+        }
+
+        var sens = DeterminerSens(contenu, contexte.AdressesUtilisateur);
+        var internes = contexte.AdressesUtilisateur.Select(a => new Adresse("", a).Domaine).ToHashSet();
+        var correspondants = (sens == Sens.Envoye ? contenu.A.Concat(contenu.Cc) : contenu.De is null ? [] : [contenu.De])
+            .Where(a => !internes.Contains(a.Domaine))
+            .ToList();
+        var role = sens == Sens.Envoye ? "destinataire" : "expéditeur";
+
+        foreach (var regle in contexte.Regles.Where(r => r.Type == TypeCondition.Expediteur))
+        {
+            if (correspondants.Any(c => c.EmailNormalise == regle.Valeur.Trim().ToLowerInvariant()))
+            {
+                return new Proposition(regle.ProjetId, $"Règle : {role} {regle.Valeur.ToLowerInvariant()} → « {Nom(regle.ProjetId)} ».", OrigineProposition.Regle);
+            }
+        }
+
+        foreach (var regle in contexte.Regles.Where(r => r.Type == TypeCondition.Domaine))
+        {
+            if (correspondants.Any(c => c.Domaine == regle.Valeur.Trim().ToLowerInvariant()))
+            {
+                return new Proposition(regle.ProjetId, $"Règle : domaine {regle.Valeur.ToLowerInvariant()} → « {Nom(regle.ProjetId)} ».", OrigineProposition.Regle);
+            }
+        }
+
+        var texte = Texte.Normaliser($"{contenu.Objet}\n{contenu.Corps}");
+        var domaines = correspondants.Select(c => c.Domaine).ToHashSet();
+        var clients = contexte.Projets.Where(p => p.DomainesClient.Any(d => domaines.Contains(d.Trim().ToLowerInvariant()))).ToList();
+        if (clients.Count > 0)
+        {
+            var choisi = clients.Count == 1 ? clients[0] : MeilleurParMotsCles(clients, texte, contexte.Regles)?.Projet ?? clients[0];
+            var domaine = choisi.DomainesClient.First(d => domaines.Contains(d.Trim().ToLowerInvariant())).ToLowerInvariant();
+            var majuscule = char.ToUpperInvariant(role[0]) + role[1..];
+            var raison = $"{majuscule} du domaine {domaine}, client de « {choisi.Nom} ».";
+            if (clients.Count > 1 && MeilleurParMotsCles(clients, texte, contexte.Regles) is null)
+            {
+                raison += " Ce client a plusieurs projets : vérifier le projet proposé.";
+            }
+
+            return new Proposition(choisi.Id, raison, OrigineProposition.DomaineClient);
+        }
+
+        if (MeilleurParMotsCles(contexte.Projets, texte, contexte.Regles) is { } trouve)
+        {
+            var raison = trouve.ParRegle
+                ? $"Règle : mot-clé « {trouve.MotCle} » → « {trouve.Projet.Nom} »."
+                : $"Mot-clé « {trouve.MotCle} » associé à « {trouve.Projet.Nom} ».";
+            return new Proposition(trouve.Projet.Id, raison, trouve.ParRegle ? OrigineProposition.Regle : OrigineProposition.MotCle);
+        }
+
+        return new Proposition(null, "Aucun projet reconnu : choisir le projet dans la liste.", OrigineProposition.Aucune);
+    }
+
+    private sealed record Correspondance(ProjetClassable Projet, string MotCle, int Occurrences, bool ParRegle);
+
+    private static Correspondance? MeilleurParMotsCles(IReadOnlyList<ProjetClassable> projets, string texteNormalise, IReadOnlyList<RegleClassement> regles)
+    {
+        Correspondance? meilleur = null;
+        foreach (var projet in projets)
+        {
+            var mots = projet.MotsCles.Select(m => (Mot: m, ParRegle: false))
+                .Concat(regles.Where(r => r.Type == TypeCondition.MotCle && r.ProjetId == projet.Id).Select(r => (Mot: r.Valeur, ParRegle: true)));
+            foreach (var (mot, parRegle) in mots)
+            {
+                var n = Compter(texteNormalise, mot);
+                if (n > 0 && (meilleur is null || n > meilleur.Occurrences || (parRegle && !meilleur.ParRegle && n == meilleur.Occurrences)))
+                {
+                    meilleur = new Correspondance(projet, mot, n, parRegle);
+                }
+            }
+        }
+
+        return meilleur;
+    }
+
+    /// <summary>Occurrences d'un mot-clé en mot entier, sans accents ni casse.</summary>
+    private static int Compter(string texteNormalise, string motCle)
+    {
+        var mot = Texte.Normaliser(motCle);
+        if (mot.Length == 0)
+        {
+            return 0;
+        }
+
+        return Regex.Matches(texteNormalise, $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(mot)}(?![\p{{L}}\p{{N}}])").Count;
+    }
+}
