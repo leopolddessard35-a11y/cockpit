@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="fr"><head>
+<meta charset="utf-8">
+<title>Cockpit</title>
+<script src="829005af-2fd7-4233-9351-fc4ce841d5c4"></script>
+<meta name="hz:slide-selector" content="[data-canvas-width]"><meta name="hz:canvas-width" content="1440"><meta name="hz:canvas-height" content="900"></head>
+<body data-canvas-width="1440" data-canvas-height="900" data-document-role="page" data-label="Cockpit – application">
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+/* ===== Jetons (équivalent provisoire de tokens.css) ===== */
+.cockpit{--bg:#ffffff;--surface:#ffffff;--surface-2:#f6f5f4;--side:#faf9f8;--text:#201c19;--text-2:#615a54;--line:#e9e6e3;--accent:#8a5a43;--accent-fill:#e6c9b3;--accent-ink:#3a2216;--accent-soft:#f4e5d9;--ok:#2d6a45;--ok-soft:#e4efe3;--warn:#98500a;--warn-soft:#fbe8cf;--bad:#b3261e;--bad-soft:#f9e1db;--shadow:0 1px 2px rgba(58,34,22,.06),0 8px 24px rgba(58,34,22,.08);--r1:8px;--r2:12px;--t-fast:.15s;--t-mid:.2s;
+font-family:"Segoe UI Variable Text","Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.45;color:var(--text);background:var(--bg);display:flex;height:100vh;min-height:640px;width:100%;box-sizing:border-box;position:relative;overflow:hidden}
+.cockpit[data-theme="dark"]{--bg:#171615;--surface:#1f1d1c;--surface-2:#2a2827;--side:#1b1a19;--text:#f3efeb;--text-2:#b4aca5;--line:#34312f;--accent:#e2bc9f;--accent-fill:#dcb593;--accent-ink:#2a1a10;--accent-soft:#3b2d23;--ok:#6fcf98;--ok-soft:#1f3023;--warn:#f2a64f;--warn-soft:#3a2a14;--bad:#ff8c82;--bad-soft:#40201c;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.4)}
+.cockpit *{box-sizing:border-box}
+.cockpit h1,.cockpit h2,.cockpit h3,.cockpit p,.cockpit ul,.cockpit ol{margin:0;padding:0}
+.cockpit ul,.cockpit ol{list-style:none}
+.cockpit :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.t1{font-size:24px;font-weight:600;line-height:1.25}
+.t2{font-size:16px;font-weight:600;line-height:1.35}
+.t4{font-size:12px;color:var(--text-2);line-height:1.4}
+.strong{font-weight:600}
+.muted{color:var(--text-2)}
+.mono{font-variant-numeric:tabular-nums}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ico-s{width:16px;height:16px}
+kbd{font:inherit;font-size:12px;color:var(--text-2);border:1px solid var(--line);border-radius:6px;padding:0 6px;background:var(--surface-2)}
+/* Santé */
+.h-ok{--hc:var(--ok);--hb:var(--ok-soft)}
+.h-warn{--hc:var(--warn);--hb:var(--warn-soft)}
+.h-bad{--hc:var(--bad);--hb:var(--bad-soft)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--hc);flex:none}
+.badge{display:inline-flex;align-items:center;gap:8px;height:24px;padding:0 8px;border-radius:12px;background:var(--hb);color:var(--hc);font-size:12px;font-weight:600;white-space:nowrap}
+.tip{position:relative}
+.tip::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 8px);width:max-content;max-width:300px;white-space:normal;background:var(--text);color:var(--bg);padding:8px 12px;border-radius:var(--r1);font-size:12px;font-weight:400;line-height:1.4;opacity:0;pointer-events:none;transition:opacity var(--t-fast);z-index:6}
+.tip.tip-r::after{left:auto;right:0}
+.tip:hover::after,.tip:focus-visible::after,.card-btn:focus-visible .tip::after{opacity:1}
+/* Boutons */
+.btn{height:32px;padding:0 12px;border-radius:var(--r1);border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background var(--t-fast),border-color var(--t-fast);white-space:nowrap}
+.btn:hover{background:var(--surface-2)}
+.btn-primary{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink);font-weight:600}
+.btn-primary:hover{background:var(--accent-fill);filter:brightness(.95)}
+.btn-quiet{border-color:transparent;background:transparent}
+.btn-quiet:hover{background:var(--surface-2)}
+.btn-icon{width:32px;padding:0}
+.btn[disabled]{opacity:.5;cursor:default}
+.link{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-align:left}
+.link:hover{text-decoration:underline}
+a.btn{text-decoration:none}
+/* Coque */
+.side{width:248px;flex:none;background:var(--side);padding:16px 8px;display:flex;flex-direction:column;gap:4px;overflow:auto}
+.brand{display:flex;align-items:center;gap:8px;padding:8px 12px 16px;font-size:16px;font-weight:600}
+.brand-mark{width:24px;height:24px;border-radius:8px;background:var(--accent-fill);flex:none}
+.nav-item{display:flex;align-items:center;gap:12px;width:100%;height:36px;padding:0 12px;border:0;border-radius:var(--r1);background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:background var(--t-fast)}
+.nav-item:hover{background:var(--surface-2)}
+.nav-item.is-on{background:var(--surface);font-weight:600;box-shadow:0 1px 2px rgba(20,24,30,.08)}
+.nav-count{margin-left:auto;font-size:12px;color:var(--text-2);min-width:16px;text-align:right}
+.side-title{font-size:12px;color:var(--text-2);padding:16px 12px 4px}
+.proj-item{height:32px;gap:12px}
+.proj-item .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-foot{margin-top:auto;padding:16px 12px 0}
+.main{flex:1;min-width:0;overflow:auto;padding:24px 40px 64px}
+.wrap{max-width:1160px;margin:0 auto;display:flex;flex-direction:column;gap:32px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;flex-wrap:wrap}
+.top-actions{display:flex;gap:8px;align-items:center}
+.sec{display:flex;flex-direction:column;gap:16px}
+.sec-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:16px}
+.card-btn{display:flex;flex-direction:column;gap:16px;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:border-color var(--t-fast),background var(--t-fast)}
+.card-btn:hover{border-color:var(--accent)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:32px;align-items:start}
+.list{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.chk{display:flex;align-items:center;gap:12px;cursor:pointer}
+.chk input{width:16px;height:16px;accent-color:var(--accent);flex:none;margin:0}
+.done-t{text-decoration:line-through;color:var(--text-2)}
+.tag{font-size:12px;color:var(--text-2);border:1px solid var(--line);border-radius:6px;padding:0 8px;height:20px;display:inline-flex;align-items:center;white-space:nowrap}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.stat{display:flex;flex-direction:column;gap:4px;padding:16px;border:1px solid var(--line);border-radius:var(--r2);background:var(--surface);font:inherit;color:inherit;text-align:left;cursor:pointer;transition:border-color var(--t-fast)}
+.stat:hover{border-color:var(--accent)}
+.stat b{font-size:24px;font-weight:600;line-height:1.2}
+.grid4{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.gauge{height:6px;border-radius:3px;background:var(--surface-2);position:relative;overflow:visible}
+.gauge i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.gauge.over i{background:var(--text)}
+.gauge .lim{position:absolute;right:0;top:-3px;width:2px;height:12px;background:var(--text-2);border-radius:1px}
+.meta{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+/* Frise */
+.frise{padding:16px 16px 16px 0;overflow-x:auto}
+.fr-inner{min-width:760px;position:relative}
+.fr-head{display:grid;grid-template-columns:200px minmax(0,1fr);height:24px}
+.fr-weeks{position:relative}
+.fr-weeks span{position:absolute;top:0;font-size:12px;color:var(--text-2);transform:translateX(4px)}
+.fr-lane{display:grid;grid-template-columns:200px minmax(0,1fr);height:36px;align-items:center;border-top:1px solid var(--line)}
+.fr-name{padding-left:16px;font-size:13px;display:flex;gap:8px;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fr-track{position:relative;height:100%}
+.fr-grid{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+.fr-today{position:absolute;top:0;bottom:0;width:2px;background:var(--accent)}
+.fr-ferie{position:absolute;top:0;bottom:0;width:8px;background:var(--surface-2)}
+.mk{position:absolute;top:10px;width:16px;height:16px;padding:0;border:2px solid var(--accent);background:var(--surface);cursor:pointer;border-radius:50%;transition:transform var(--t-fast)}
+.mk.liv{background:var(--accent);border-radius:3px;transform:rotate(45deg) scale(.85)}
+.mk:hover{transform:scale(1.2)}
+.mk.liv:hover{transform:rotate(45deg) scale(1)}
+.mk::after{content:attr(data-tip);position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);width:max-content;max-width:240px;background:var(--text);color:var(--bg);padding:6px 10px;border-radius:var(--r1);font-size:12px;line-height:1.4;opacity:0;pointer-events:none;transition:opacity var(--t-fast);z-index:6;white-space:normal}
+.mk.liv::after{transform:translateX(-50%) rotate(-45deg);top:calc(100% + 12px)}
+.mk:hover::after,.mk:focus-visible::after{opacity:1}
+.leg{display:flex;gap:24px;flex-wrap:wrap;padding-left:16px}
+.leg span{display:inline-flex;align-items:center;gap:8px}
+.lg-c{width:12px;height:12px;border:2px solid var(--accent);border-radius:50%}
+.lg-d{width:12px;height:12px;background:var(--accent);border-radius:2px;transform:rotate(45deg) scale(.8)}
+/* Tables */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:12px;font-weight:400;color:var(--text-2);text-align:right;padding:8px 16px;white-space:nowrap}
+td{padding:12px 16px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+.td-l{text-align:left}
+tr.over td{font-weight:600}
+/* Boîte d'entrée */
+.drop{border:1.5px dashed var(--line);border-radius:var(--r2);padding:32px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;background:var(--surface);transition:border-color var(--t-mid),background var(--t-mid)}
+.drop.on{border-color:var(--accent);background:var(--accent-soft)}
+.in-list{display:flex;flex-direction:column;gap:16px}
+.in-row{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:16px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;transition:border-color var(--t-fast),box-shadow var(--t-fast)}
+.in-row.cur,.in-row:focus-visible{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);outline:none}
+.in-ico{width:32px;height:32px;border-radius:8px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;flex:none}
+.in-head{display:flex;gap:12px;align-items:flex-start}
+.extract{background:var(--surface-2);border-radius:var(--r1);padding:8px 12px;color:var(--text-2);margin-top:12px}
+.sel,.inp{height:32px;border:1px solid var(--line);border-radius:var(--r1);background:var(--surface);color:var(--text);font:inherit;padding:0 8px;min-width:0}
+.sel{width:100%}
+.inp{width:100%}
+.ta{width:100%;border:1px solid var(--line);border-radius:var(--r1);background:var(--surface);color:var(--text);font:inherit;padding:8px 12px;resize:vertical;min-height:120px}
+.lbl{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text-2)}
+.acts li{display:flex;gap:8px;align-items:flex-start;padding:4px 0}
+.acts li::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);margin-top:8px;flex:none}
+.in-btns{display:flex;gap:8px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.empty{display:flex;flex-direction:column;align-items:center;gap:16px;padding:64px 24px;text-align:center}
+.empty-s{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:16px 0}
+/* Relances */
+.rel{display:flex;flex-direction:column;gap:12px}
+.rel-why{font-weight:600}
+.rel-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.draft{margin:0;white-space:pre-wrap;font:inherit;background:var(--surface-2);border-radius:var(--r1);padding:12px 16px;color:var(--text)}
+.rel-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rel-snooze{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line)}
+.score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.score div{background:var(--surface-2);border-radius:var(--r1);padding:8px 12px}
+.score b{display:block;font-size:16px;font-weight:600}
+/* Fiche */
+.hdr{display:flex;flex-direction:column;gap:16px}
+.hdr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:24px;align-items:start}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tab{height:40px;padding:0 16px;border:0;background:transparent;color:var(--text-2);font:inherit;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:color var(--t-fast)}
+.tab:hover{color:var(--text)}
+.tab.is-on{color:var(--text);font-weight:600;border-bottom-color:var(--accent)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.kv .card{display:flex;flex-direction:column;gap:8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{height:28px;padding:0 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;cursor:pointer}
+.chip.is-on{background:var(--accent-soft);border-color:var(--accent);font-weight:600}
+.seg{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--surface-2);gap:2px}
+.seg i{display:block;height:100%}
+.seg .s-ok{background:var(--accent)}
+.seg .s-ko{background:var(--text)}
+.seg .s-nj{background:var(--text-2);opacity:.35}
+.pill{display:inline-flex;height:22px;align-items:center;padding:0 8px;border-radius:6px;font-size:12px;border:1px solid var(--line);color:var(--text-2)}
+.pill.ko{color:var(--text);border-color:var(--text);font-weight:600}
+.src{display:inline-flex;height:22px;align-items:center;padding:0 8px;border-radius:6px;font-size:12px;background:var(--accent-soft);color:var(--accent);font-weight:600}
+.bul li{padding:4px 0}
+.bul li::before{content:"–";margin-right:8px;color:var(--text-2)}
+/* Réunion */
+.meet{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px;align-items:start}
+@media (max-width:1100px){.meet{grid-template-columns:minmax(0,1fr)}.in-row{grid-template-columns:minmax(0,1fr)}}
+.timer{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.timer.late{color:var(--text);text-decoration:underline}
+.prog{display:flex;gap:4px}
+.prog i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.prog i.on{background:var(--accent)}
+.report{white-space:pre-wrap;font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;line-height:1.5;background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:24px;margin:0}
+/* Panneau, palette, toast */
+.panel{position:absolute;top:0;right:0;bottom:0;width:440px;max-width:100%;background:var(--surface);border-left:1px solid var(--line);box-shadow:var(--shadow);padding:24px;overflow:auto;z-index:5;display:flex;flex-direction:column;gap:24px;animation:slide var(--t-mid) ease-out}
+@keyframes slide{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+.scrim{position:absolute;inset:0;background:rgba(10,12,16,.35);z-index:10;display:flex;justify-content:center;align-items:flex-start;padding-top:96px}
+.palette{width:560px;max-width:calc(100% - 32px);background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);box-shadow:var(--shadow);overflow:hidden;animation:pop var(--t-mid) ease-out}
+@keyframes pop{from{transform:translateY(-8px);opacity:0}to{transform:none;opacity:1}}
+.pal-in{width:100%;height:48px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-size:16px;padding:0 16px;outline:none}
+.pal-list{max-height:320px;overflow:auto;padding:8px}
+.pal-it{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;height:36px;padding:0 12px;border:0;border-radius:var(--r1);background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.pal-it.cur,.pal-it:hover{background:var(--accent-soft)}
+.toast{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;display:flex;gap:16px;align-items:center;background:var(--text);color:var(--bg);padding:8px 8px 8px 16px;border-radius:var(--r1);box-shadow:var(--shadow);animation:pop var(--t-mid) ease-out;max-width:calc(100% - 32px)}
+.toast .btn{background:transparent;color:var(--bg);border-color:transparent;font-weight:600}
+.banner{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 16px;border:1px solid var(--line);border-radius:var(--r2);background:var(--surface)}
+.banner .txt{display:flex;gap:12px;align-items:center}
+.skel{background:var(--surface-2);border-radius:var(--r1);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+/* Page d'accueil graphique */
+.viz{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:16px}
+.viz-card{display:flex;flex-direction:column;gap:8px}
+.donut{position:relative;width:128px;height:128px;margin:8px auto}
+.ring{width:128px;height:128px;transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:var(--surface-2);stroke-width:14}
+.ring-seg{fill:none;stroke:var(--hc);stroke-width:14}
+.donut-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.donut-c b{font-size:24px;font-weight:600;line-height:1.1}
+.legend{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+.legend li{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--text-2)}
+.bars{display:flex;align-items:flex-end;gap:16px;height:136px;padding-top:8px}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.bar-col i{display:block;width:100%;max-width:56px;border-radius:8px 8px 3px 3px;background:var(--accent-fill);transition:height var(--t-mid)}
+.bar-col i.today{background:var(--accent)}
+.pnav{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.tile{display:flex;align-items:center;gap:12px;height:56px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r2);background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:border-color var(--t-fast),background var(--t-fast)}
+.tile:hover{border-color:var(--accent)}
+.tile.on{background:var(--accent-soft);border-color:var(--accent)}
+.tile-t{display:flex;flex-direction:column;min-width:0}
+.tile-n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile-all{justify-content:center;font-weight:600}
+.mini{width:36px;height:36px;flex:none;transform:rotate(-90deg)}
+.m-bg{fill:none;stroke:var(--surface-2);stroke-width:5}
+.m-fg{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round}
+@media (max-width:1100px){.viz{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.cockpit *{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<symbol id="i-today" sc-camel-view-box="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.7 2.7L16 9.5"></path></symbol>
+<symbol id="i-dash" sc-camel-view-box="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect></symbol>
+<symbol id="i-inbox" sc-camel-view-box="0 0 24 24"><path d="M3.5 13.5l2.5-8h12l2.5 8v5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"></path><path d="M3.5 13.5h5l1 2.5h5l1-2.5h5"></path></symbol>
+<symbol id="i-meeting" sc-camel-view-box="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"></circle><path d="M3 19.5c.6-3.4 3-5 6-5s5.4 1.6 6 5"></path><circle cx="17" cy="9.5" r="2.5"></circle><path d="M17.5 14.6c2 .3 3.2 1.7 3.5 4.4"></path></symbol>
+<symbol id="i-bell" sc-camel-view-box="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"></path><path d="M10 20.5a2 2 0 0 0 4 0"></path></symbol>
+<symbol id="i-search" sc-camel-view-box="0 0 24 24"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></symbol>
+<symbol id="i-sun" sc-camel-view-box="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"></path></symbol>
+<symbol id="i-moon" sc-camel-view-box="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"></path></symbol>
+<symbol id="i-close" sc-camel-view-box="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></symbol>
+<symbol id="i-copy" sc-camel-view-box="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"></rect><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"></path></symbol>
+<symbol id="i-clock" sc-camel-view-box="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></symbol>
+<symbol id="i-check" sc-camel-view-box="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"></path></symbol>
+<symbol id="i-upload" sc-camel-view-box="0 0 24 24"><path d="M12 16V4.5M7.5 9L12 4.5 16.5 9"></path><path d="M4.5 15v3.5a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V15"></path></symbol>
+<symbol id="i-ext" sc-camel-view-box="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5L11 13"></path><path d="M17 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1H10"></path></symbol>
+<symbol id="i-back" sc-camel-view-box="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></symbol>
+<symbol id="i-chev" sc-camel-view-box="0 0 24 24"><path d="M9 5l7 7-7 7"></path></symbol>
+<symbol id="i-alert" sc-camel-view-box="0 0 24 24"><path d="M12 4l9 15.5H3z"></path><path d="M12 10v4.5M12 17.2v.1"></path></symbol>
+<symbol id="i-undo" sc-camel-view-box="0 0 24 24"><path d="M9 7L4.5 11.5 9 16"></path><path d="M5 11.5h9.5a4.5 4.5 0 0 1 0 9H12"></path></symbol>
+<symbol id="i-play" sc-camel-view-box="0 0 24 24"><path d="M8 5.5v13l10-6.5z"></path></symbol>
+<symbol id="i-pause" sc-camel-view-box="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"></path></symbol>
+<symbol id="i-mail" sc-camel-view-box="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2"></rect><path d="M4 7l8 6 8-6"></path></symbol>
+<symbol id="i-send" sc-camel-view-box="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"></path></symbol>
+<symbol id="i-image" sc-camel-view-box="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="M4 17l5-4.5 4 3.5 3-2.5 4.5 3.5"></path></symbol>
+<symbol id="i-table" sc-camel-view-box="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"></rect><path d="M3.5 10h17M3.5 15h17M10 4.5v15"></path></symbol>
+</svg>
+
+<div class="cockpit" data-theme="{{theme}}" sc-camel-on-key-down="{{onRootKey}}">
+
+  <!-- ============ Barre latérale ============ -->
+  <aside class="side" aria-label="Navigation principale">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>Cockpit</span></div>
+    <nav style="display:flex;flex-direction:column;gap:4px" aria-label="Vues">
+      <sc-for list="{{navTop}}" as="n" hint-placeholder-count="2">
+        <button class="{{n.cls}}" aria-current="{{n.cur}}" sc-camel-on-click="{{n.go}}"><svg class="ico" aria-hidden="true"><use href="#{{n.ico}}"></use></svg><span>{{n.label}}</span></button>
+      </sc-for>
+    </nav>
+    <p class="side-title">Projets</p>
+    <nav style="display:flex;flex-direction:column;gap:2px" aria-label="Projets">
+      <sc-for list="{{sideProjects}}" as="p" hint-placeholder-count="8">
+        <button class="{{p.cls}}" sc-camel-on-click="{{p.open}}" aria-label="{{p.aria}}" title="{{p.tip}}"><span class="dot {{p.hcls}}" aria-hidden="true"></span><span class="nm">{{p.nom}}</span></button>
+      </sc-for>
+    </nav>
+    <nav style="display:flex;flex-direction:column;gap:4px;margin-top:16px" aria-label="Traitement">
+      <sc-for list="{{navBottom}}" as="n" hint-placeholder-count="3">
+        <button class="{{n.cls}}" aria-current="{{n.cur}}" sc-camel-on-click="{{n.go}}"><svg class="ico" aria-hidden="true"><use href="#{{n.ico}}"></use></svg><span>{{n.label}}</span><sc-if value="{{n.hasCount}}" hint-placeholder-val="{{ true }}"><span class="nav-count">{{n.count}}</span></sc-if></button>
+      </sc-for>
+    </nav>
+    <div class="side-foot t4">Dernier import : hier 17 h<br>Données locales, chiffrées</div>
+  </aside>
+
+  <!-- ============ Contenu ============ -->
+  <main class="main" id="contenu">
+    <div class="wrap">
+      <header class="top">
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <sc-if value="{{isProject}}" hint-placeholder-val="{{ false }}"><button class="link t4" sc-camel-on-click="{{backToDash}}" style="display:inline-flex;align-items:center;gap:4px"><svg class="ico ico-s" aria-hidden="true"><use href="#i-back"></use></svg>Tableau de bord</button></sc-if>
+          <h1 class="t1">{{title}}</h1>
+          <p class="t4">{{subtitle}}</p>
+        </div>
+        <div class="top-actions">
+          <button class="btn" sc-camel-on-click="{{openPal}}" title="Ouvrir la palette de commandes (Ctrl+K)"><svg class="ico" aria-hidden="true"><use href="#i-search"></use></svg><span>Rechercher</span><kbd>Ctrl K</kbd></button>
+          <button class="btn btn-icon" sc-camel-on-click="{{toggleTheme}}" aria-label="{{themeLabel}}" title="{{themeLabel}}"><svg class="ico" aria-hidden="true"><use href="#{{themeIcon}}"></use></svg></button>
+        </div>
+      </header>
+
+      <!-- Erreur -->
+      <sc-if value="{{isError}}" hint-placeholder-val="{{ false }}">
+        <div class="banner" role="alert">
+          <div class="txt"><svg class="ico" aria-hidden="true"><use href="#i-alert"></use></svg><div><p class="strong">{{errTitle}}</p><p class="t4">{{errText}}</p></div></div>
+          <div style="display:flex;gap:8px"><button class="btn btn-primary" sc-camel-on-click="{{retry}}">Réessayer</button><button class="btn" sc-camel-on-click="{{dismissErr}}">Ignorer</button></div>
+        </div>
+      </sc-if>
+
+      <!-- Chargement -->
+      <sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:16px" role="status" aria-label="Chargement en cours">
+          <div class="skel" style="height:24px;width:240px"></div>
+          <div class="grid4"><div class="skel" style="height:136px"></div><div class="skel" style="height:136px"></div><div class="skel" style="height:136px"></div><div class="skel" style="height:136px"></div></div>
+          <div class="skel" style="height:200px"></div>
+          <p class="t4">Analyse locale des données… quelques secondes.</p>
+        </div>
+      </sc-if>
+
+      <!-- ===== AUJOURD'HUI / RELANCES ===== -->
+      <sc-if value="{{showRel}}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-direction:column;gap:32px">
+        <sc-if value="{{isToday}}" hint-placeholder-val="{{ true }}">
+          <section class="viz" aria-label="Vue d'ensemble graphique">
+            <div class="card viz-card">
+              <p class="t4">Santé des 8 projets</p>
+              <div class="donut"><svg class="ring" sc-camel-view-box="0 0 128 128" aria-hidden="true"><circle class="ring-bg" cx="64" cy="64" r="46"></circle><sc-for list="{{donut}}" as="d" hint-placeholder-count="3"><circle class="ring-seg {{d.hcls}}" cx="64" cy="64" r="46" style="stroke-dasharray:{{d.dash}};stroke-dashoffset:{{d.off}}"></circle></sc-for></svg><div class="donut-c"><b>8</b><span class="t4">projets</span></div></div>
+              <ul class="legend"><sc-for list="{{legend}}" as="l" hint-placeholder-count="3"><li><span class="dot {{l.hcls}}" aria-hidden="true"></span>{{l.n}} {{l.label}}</li></sc-for></ul>
+            </div>
+            <div class="card viz-card">
+              <p class="t4">Charge des 6 prochains jours ouvrés : actions, échéances et relances</p>
+              <div class="bars" role="img" aria-label="{{weekAria}}"><sc-for list="{{bars}}" as="b" hint-placeholder-count="6"><div class="bar-col"><span class="t4 mono">{{b.n}}</span><i class="{{b.cls}}" style="height:{{b.h}}px"></i><span class="t4 mono">{{b.label}}</span></div></sc-for></div>
+            </div>
+          </section>
+          <section class="sec" aria-label="Navigation par projet">
+            <div class="sec-head"><h2 class="t2">Naviguer par projet</h2><span class="t4">L'anneau indique le budget consommé</span></div>
+            <div class="pnav" role="group" aria-label="Filtrer par projet">
+              <button class="{{allCls}}" aria-pressed="{{allOn}}" sc-camel-on-click="{{clearPf}}">Tous les projets</button>
+              <sc-for list="{{tiles}}" as="t" hint-placeholder-count="8"><button class="{{t.cls}}" aria-pressed="{{t.on}}" aria-label="{{t.aria}}" sc-camel-on-click="{{t.go}}"><svg class="mini" sc-camel-view-box="0 0 36 36" aria-hidden="true"><circle class="m-bg" cx="18" cy="18" r="14"></circle><circle class="m-fg" cx="18" cy="18" r="14" style="stroke-dasharray:{{t.dash}}"></circle></svg><span class="tile-t"><span class="tile-n">{{t.nom}}</span><span class="t4" style="display:flex;gap:8px;align-items:center"><span class="dot {{t.hcls}}" aria-hidden="true"></span>{{t.sub}}</span></span></button></sc-for>
+            </div>
+            <sc-if value="{{pfOn}}" hint-placeholder-val="{{ false }}"><div class="banner"><span>Vue filtrée sur <b>{{pfName}}</b></span><div style="display:flex;gap:8px"><button class="btn btn-primary" sc-camel-on-click="{{openPf}}">Ouvrir la fiche</button><button class="btn btn-quiet" sc-camel-on-click="{{clearPf}}">Tout afficher</button></div></div></sc-if>
+          </section>
+        </sc-if>
+        <div class="cols">
+          <sc-if value="{{isToday}}" hint-placeholder-val="{{ true }}">
+            <div style="display:flex;flex-direction:column;gap:32px;min-width:0">
+              <section class="sec" aria-labelledby="h-act">
+                <div class="sec-head"><h2 class="t2" id="h-act">Actions du jour</h2><span class="t4">{{actCount}}</span></div>
+                <div class="card" style="padding:4px 16px">
+                  <ul class="list">
+                    <sc-for list="{{actions}}" as="a" hint-placeholder-count="6">
+                      <li class="row">
+                        <label class="chk"><input type="checkbox" checked="{{a.done}}" sc-camel-on-change="{{a.toggle}}"><span class="{{a.tcls}}">{{a.titre}}</span></label>
+                        <span class="tag">{{a.type}}</span>
+                        <span class="t4 mono">{{a.date}}</span>
+                      </li>
+                    </sc-for>
+                  </ul>
+                </div>
+              </section>
+              <section class="sec" aria-labelledby="h-ech">
+                <div class="sec-head"><h2 class="t2" id="h-ech">Échéances sous 7 jours</h2><button class="link t4" sc-camel-on-click="{{goDash}}">Voir la frise</button></div>
+                <div class="card" style="padding:4px 16px">
+                  <ul class="list">
+                    <sc-for list="{{echeances}}" as="e" hint-placeholder-count="4">
+                      <li class="row" style="grid-template-columns:48px minmax(0,1fr) auto">
+                        <span class="strong mono">{{e.date}}</span>
+                        <span>{{e.label}}<br><button class="link t4" sc-camel-on-click="{{e.open}}">{{e.projet}}</button></span>
+                        <span class="t4">{{e.extra}}</span>
+                      </li>
+                    </sc-for>
+                  </ul>
+                </div>
+              </section>
+            </div>
+          </sc-if>
+
+          <section class="sec" aria-labelledby="h-rel" style="min-width:0">
+            <div class="sec-head"><h2 class="t2" id="h-rel">Relances du jour</h2><span class="t4">{{relCount}}</span></div>
+            <p class="t4" style="margin-top:-8px">Dernier import : hier 17 h. Importez avant de relancer, pour ne pas relancer un client qui a déjà répondu.</p>
+            <sc-if value="{{noRel}}" hint-placeholder-val="{{ false }}">
+              <div class="card empty"><p class="t2">Rien à relancer aujourd'hui</p><p class="t4">Les prochaines relances apparaîtront ici dès qu'un délai client sera dépassé.</p><button class="btn btn-primary" sc-camel-on-click="{{importer}}"><svg class="ico" aria-hidden="true"><use href="#i-upload"></use></svg>Importer</button><button class="btn btn-quiet" sc-camel-on-click="{{resetRel}}">Revoir les relances traitées</button></div>
+            </sc-if>
+            <sc-for list="{{rels}}" as="r" hint-placeholder-count="3">
+              <article class="card rel">
+                <div class="rel-head">
+                  <div><p class="t2">{{r.client}}</p><p class="t4">{{r.projet}} · {{r.contact}}</p></div>
+                  <span class="badge tip tip-r {{r.hcls}}" data-tip="{{r.htip}}" tabindex="0"><span class="dot" aria-hidden="true"></span>{{r.hlabel}}</span>
+                </div>
+                <p class="rel-why">{{r.reason}}</p>
+                <p class="t4">Dernier échange : {{r.dernier}} · {{r.niveau}}</p>
+                <sc-if value="{{r.showScore}}" hint-placeholder-val="{{ false }}">
+                  <div class="score" aria-label="Détail du score de priorité">
+                    <div><b class="mono">{{r.s0}}<span class="t4"> / 40</span></b><span class="t4">Échéance</span></div>
+                    <div><b class="mono">{{r.s1}}<span class="t4"> / 25</span></b><span class="t4">Ancienneté</span></div>
+                    <div><b class="mono">{{r.s2}}<span class="t4"> / 20</span></b><span class="t4">Santé</span></div>
+                    <div><b class="mono">{{r.s3}}<span class="t4"> / 15</span></b><span class="t4">Poids client</span></div>
+                  </div>
+                </sc-if>
+                <sc-if value="{{r.draftOpen}}" hint-placeholder-val="{{ false }}"><pre class="draft">{{r.draft}}</pre></sc-if>
+                <div class="rel-actions">
+                  <button class="btn btn-primary" sc-camel-on-click="{{r.copy}}"><svg class="ico" aria-hidden="true"><use href="#i-copy"></use></svg>{{r.copyLabel}}</button>
+                  <button class="btn" sc-camel-on-click="{{r.outlook}}"><svg class="ico" aria-hidden="true"><use href="#i-ext"></use></svg>Ouvrir dans Outlook</button>
+                  <button class="btn btn-quiet" sc-camel-on-click="{{r.toggleDraft}}" aria-expanded="{{r.draftOpen}}">{{r.draftLabel}}</button>
+                </div>
+                <div class="rel-snooze">
+                  <span class="t4" style="display:inline-flex;gap:8px;align-items:center"><svg class="ico ico-s" aria-hidden="true"><use href="#i-clock"></use></svg>Reporter de</span>
+                  <button class="btn" sc-camel-on-click="{{r.s1j}}">1 jour</button>
+                  <button class="btn" sc-camel-on-click="{{r.s3j}}">3 jours</button>
+                  <button class="btn" sc-camel-on-click="{{r.s7j}}">7 jours</button>
+                  <button class="btn btn-quiet" style="margin-left:auto" sc-camel-on-click="{{r.received}}"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Marquer comme reçu</button>
+                </div>
+              </article>
+            </sc-for>
+          </section>
+        </div>
+        </div>
+      </sc-if>
+
+      <!-- ===== TABLEAU DE BORD ===== -->
+      <sc-if value="{{showDash}}" hint-placeholder-val="{{ false }}">
+        <div class="strip">
+          <button class="stat" sc-camel-on-click="{{goToday}}"><b class="mono">{{nAct}}</b><span class="t4">actions du jour</span></button>
+          <button class="stat" sc-camel-on-click="{{goToday}}"><b class="mono">{{nEch}}</b><span class="t4">échéances sous 7 jours</span></button>
+          <button class="stat" sc-camel-on-click="{{goRel}}"><b class="mono">{{nRel}}</b><span class="t4">relances à faire</span></button>
+        </div>
+        <section class="sec" aria-labelledby="h-proj">
+          <div class="sec-head"><h2 class="t2" id="h-proj">8 projets, du plus urgent au plus serein</h2><span class="t4">Survolez la santé pour voir son explication</span></div>
+          <div class="grid4">
+            <sc-for list="{{cards}}" as="c" hint-placeholder-count="8">
+              <button class="card card-btn" sc-camel-on-click="{{c.open}}" aria-label="{{c.aria}}">
+                <div style="display:flex;flex-direction:column;gap:4px;width:100%">
+                  <div class="rel-head"><span class="t2" style="min-width:0">{{c.nom}}</span></div>
+                  <span class="t4">{{c.client}}</span>
+                </div>
+                <span class="badge tip {{c.hcls}}" data-tip="{{c.tip}}" style="align-self:flex-start"><span class="dot" aria-hidden="true"></span>{{c.hlabel}}</span>
+                <div style="width:100%">
+                  <div class="meta"><span class="t4">Prochaine échéance</span><span class="strong mono">{{c.ech}}</span></div>
+                  <p class="t4">{{c.echLabel}}</p>
+                </div>
+                <div style="width:100%;display:flex;flex-direction:column;gap:8px">
+                  <div class="meta"><span class="t4">Budget</span><span class="strong mono">{{c.pct}} %</span></div>
+                  <div class="{{c.gcls}}" role="img" aria-label="{{c.garia}}"><i style="width:{{c.pw}}%"></i><span class="lim" aria-hidden="true"></span></div>
+                </div>
+              </button>
+            </sc-for>
+          </div>
+        </section>
+
+        <section class="sec" aria-labelledby="h-fr">
+          <div class="sec-head"><h2 class="t2" id="h-fr">Échéances des 6 prochaines semaines</h2><span class="t4">du 30/11 au 10/01</span></div>
+          <div class="card frise">
+            <div class="fr-inner">
+              <div class="fr-head"><span></span><div class="fr-weeks"><sc-for list="{{weeks}}" as="w" hint-placeholder-count="6"><span style="left:{{w.left}}%">{{w.label}}</span></sc-for></div></div>
+              <sc-for list="{{lanes}}" as="l" hint-placeholder-count="8">
+                <div class="fr-lane">
+                  <span class="fr-name"><span class="dot {{l.hcls}}" aria-hidden="true"></span>{{l.nom}}</span>
+                  <div class="fr-track">
+                    <sc-for list="{{weeks}}" as="w" hint-placeholder-count="6"><span class="fr-grid" style="left:{{w.left}}%"></span></sc-for>
+                    <span class="fr-ferie" style="left:{{ferieLeft}}%" title="25/12 : jour férié"></span>
+                    <span class="fr-today" style="left:{{todayLeft}}%" title="Aujourd'hui, 01/12"></span>
+                    <sc-for list="{{l.marks}}" as="m" hint-placeholder-count="2">
+                      <button class="{{m.cls}}" style="left:calc({{m.left}}% - 8px)" data-tip="{{m.tip}}" aria-label="{{m.tip}}" sc-camel-on-click="{{m.open}}"></button>
+                    </sc-for>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div class="leg t4"><span><i class="lg-c"></i>Jalon</span><span><i class="lg-d"></i>Livraison</span><span><i style="width:2px;height:12px;background:var(--accent)"></i>Aujourd'hui</span><span><i style="width:8px;height:12px;background:var(--surface-2);border:1px solid var(--line)"></i>Jour férié</span></div>
+        </section>
+
+        <section class="sec" aria-labelledby="h-bud">
+          <div class="sec-head">
+            <h2 class="t2" id="h-bud">Budgets, en jours</h2>
+            <div style="display:flex;gap:8px;align-items:center"><span class="t4">Mis à jour le 27/11 · seuils : 85 % et 100 %</span><button class="btn" sc-camel-on-click="{{toggleSort}}">{{sortLabel}}</button><button class="btn" sc-camel-on-click="{{exportCsv}}">Exporter en CSV</button></div>
+          </div>
+          <div class="card tbl-wrap" style="padding:0">
+            <sc-raw-table>
+              <sc-raw-thead><sc-raw-tr><sc-raw-th scope="col">Projet</sc-raw-th><sc-raw-th scope="col">Prévu</sc-raw-th><sc-raw-th scope="col">Consommé</sc-raw-th><sc-raw-th scope="col">%</sc-raw-th><sc-raw-th scope="col">Reste à faire</sc-raw-th><sc-raw-th scope="col">Projection</sc-raw-th><sc-raw-th scope="col">Écart</sc-raw-th></sc-raw-tr></sc-raw-thead>
+              <sc-raw-tbody>
+                <sc-for list="{{budgets}}" as="b" hint-placeholder-count="8">
+                  <sc-raw-tr class="{{b.cls}}"><sc-raw-td><button class="link" sc-camel-on-click="{{b.open}}" style="color:var(--text)">{{b.nom}}</button></sc-raw-td><sc-raw-td class="mono">{{b.prevu}}</sc-raw-td><sc-raw-td class="mono">{{b.conso}}</sc-raw-td><sc-raw-td class="mono">{{b.pct}} %</sc-raw-td><sc-raw-td class="mono">{{b.raf}}</sc-raw-td><sc-raw-td class="mono">{{b.proj}}</sc-raw-td><sc-raw-td class="mono">{{b.ecart}}</sc-raw-td></sc-raw-tr>
+                </sc-for>
+              </sc-raw-tbody>
+            </sc-raw-table>
+          </div>
+        </section>
+      </sc-if>
+
+      <!-- ===== BOÎTE D'ENTRÉE ===== -->
+      <sc-if value="{{showInbox}}" hint-placeholder-val="{{ false }}">
+        <section class="drop {{dropCls}}" sc-camel-on-drag-over="{{onDragOver}}" sc-camel-on-drag-leave="{{onDragLeave}}" sc-camel-on-drop="{{onDrop}}" aria-label="Zone de dépôt">
+          <svg class="ico" aria-hidden="true" style="width:24px;height:24px"><use href="#i-upload"></use></svg>
+          <p class="t2">Déposer des mails, captures ou fichiers ici</p>
+          <p class="t4">Formats acceptés : .msg, .eml, .ics, .png, .jpg, .csv, .xlsx. Vous pouvez aussi coller une capture avec Ctrl+V.</p>
+          <button class="btn btn-primary" sc-camel-on-click="{{importer}}" style="margin-top:8px">Importer</button>
+        </section>
+
+        <sc-if value="{{inboxEmpty}}" hint-placeholder-val="{{ false }}">
+          <div class="card empty"><p class="t2">Rien à classer</p><p class="t4">Tout est rangé. Importez les mails du matin pour mettre à jour Aujourd'hui.</p><button class="btn btn-primary" sc-camel-on-click="{{importer}}">Importer</button><button class="btn btn-quiet" sc-camel-on-click="{{resetDemo}}">Recharger les 6 éléments de démonstration</button></div>
+        </sc-if>
+
+        <sc-if value="{{inboxHas}}" hint-placeholder-val="{{ true }}">
+          <div class="sec-head"><h2 class="t2">À valider</h2><span class="t4"><kbd>Entrée</kbd> valide · <kbd>Tab</kbd> passe au suivant · <kbd>Retour arrière</kbd> annule le dernier classement</span></div>
+          <ul class="in-list" sc-camel-on-key-down="{{inboxKey}}">
+            <sc-for list="{{inbox}}" as="it" hint-placeholder-count="3">
+              <li class="{{it.cls}}" tabindex="0" data-row="{{it.id}}" sc-camel-on-focus="{{it.focus}}" aria-label="{{it.aria}}">
+                <div>
+                  <div class="in-head">
+                    <span class="in-ico" aria-hidden="true"><svg class="ico"><use href="#{{it.ico}}"></use></svg></span>
+                    <div style="min-width:0">
+                      <p class="strong">{{it.titre}}</p>
+                      <p class="t4">{{it.kind}} · {{it.de}} · {{it.date}}</p>
+                    </div>
+                  </div>
+                  <p class="extract t4">{{it.extrait}}</p>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:12px">
+                  <label class="lbl">Projet proposé
+                    <sc-raw-select class="sel" value="{{it.proj}}" sc-camel-on-change="{{it.setProj}}">
+                      <sc-for list="{{it.options}}" as="o" hint-placeholder-count="8"><option value="{{o.id}}">{{o.nom}}</option></sc-for>
+                    </sc-raw-select>
+                  </label>
+                  <div><p class="t4">Actions suggérées</p>
+                    <ul class="acts"><sc-for list="{{it.actions}}" as="x" hint-placeholder-count="2"><li>{{x.t}}</li></sc-for></ul>
+                  </div>
+                  <sc-if value="{{it.isSent}}" hint-placeholder-val="{{ false }}">
+                    <label class="chk"><input type="checkbox" checked="{{it.wait}}" sc-camel-on-change="{{it.toggleWait}}"><span>J'attends une réponse<span class="t4"> · {{it.waitHint}}</span></span></label>
+                  </sc-if>
+                  <div class="in-btns" style="margin-top:0">
+                    <button class="btn btn-primary" sc-camel-on-click="{{it.validate}}">Valider</button>
+                    <button class="btn" sc-camel-on-click="{{it.ignore}}">Ignorer</button>
+                  </div>
+                </div>
+              </li>
+            </sc-for>
+          </ul>
+        </sc-if>
+        <sc-if value="{{hasDone}}" hint-placeholder-val="{{ false }}">
+          <div class="banner"><span class="t4">{{doneCount}}</span><button class="btn" sc-camel-on-click="{{undoBtn}}"><svg class="ico" aria-hidden="true"><use href="#i-undo"></use></svg>Annuler le dernier classement</button></div>
+        </sc-if>
+      </sc-if>
+
+      <!-- ===== FICHE PROJET ===== -->
+      <sc-if value="{{showProject}}" hint-placeholder-val="{{ false }}">
+        <section class="card hdr" aria-label="En-tête du projet">
+          <div class="hdr-grid">
+            <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start"><span class="t4">Santé</span><span class="badge {{pr.hcls}}"><span class="dot" aria-hidden="true"></span>{{pr.hlabel}}</span><span class="t4">{{pr.raison}}</span></div>
+            <div style="display:flex;flex-direction:column;gap:8px"><span class="t4">Budget · {{pr.pct}} %</span><div class="{{pr.gcls}}" role="img" aria-label="{{pr.garia}}"><i style="width:{{pr.pw}}%"></i><span class="lim" aria-hidden="true"></span></div><span class="t4">{{pr.conso}} j consommés sur {{pr.prevu}} j</span></div>
+            <div style="display:flex;flex-direction:column;gap:4px"><span class="t4">Prochaine échéance</span><span class="strong">{{pr.ech}}</span><span class="t4">{{pr.echLabel}}</span></div>
+            <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start"><span class="t4">Projet Claude</span><a class="btn" href="https://claude.ai/projects" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-ext"></use></svg>Ouvrir dans Claude</a></div>
+          </div>
+        </section>
+
+        <div class="tabs" role="tablist" aria-label="Sections de la fiche">
+          <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5"><button class="{{t.cls}}" role="tab" aria-selected="{{t.sel}}" sc-camel-on-click="{{t.go}}">{{t.label}}</button></sc-for>
+        </div>
+
+        <!-- Vue d'ensemble -->
+        <sc-if value="{{tabOverview}}" hint-placeholder-val="{{ true }}">
+          <div class="kv">
+            <div class="card"><p class="t4">Depuis lundi dernier</p><p>{{pr.since}}</p></div>
+            <div class="card"><p class="t4">Blocages et risques</p><p>{{pr.blocage}}</p></div>
+            <div class="card"><p class="t4">Attente client</p><p>{{pr.attente}}</p></div>
+            <div class="card"><p class="t4">À décider</p><p>{{pr.adecider}}</p></div>
+            <div class="card"><p class="t4">Décisions récentes</p><ul class="bul"><sc-for list="{{pr.decisions}}" as="d" hint-placeholder-count="1"><li>{{d.t}}</li></sc-for></ul></div>
+            <div class="card"><p class="t4">Livraison suivie</p><p>{{pr.livLine}}</p></div>
+          </div>
+        </sc-if>
+
+        <!-- Échanges -->
+        <sc-if value="{{tabEchanges}}" hint-placeholder-val="{{ false }}">
+          <div class="card" style="padding:4px 16px">
+            <ul class="list">
+              <sc-for list="{{pr.echanges}}" as="e" hint-placeholder-count="3">
+                <li class="row" style="grid-template-columns:72px minmax(0,1fr) auto">
+                  <span class="pill">{{e.sens}}</span>
+                  <span><span class="strong">{{e.objet}}</span><br><span class="t4">{{e.contact}}</span></span>
+                  <span class="t4 mono">{{e.date}}</span>
+                </li>
+              </sc-for>
+            </ul>
+          </div>
+        </sc-if>
+
+        <!-- To-dos et recette -->
+        <sc-if value="{{tabTodos}}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{pr.hasLiv}}" hint-placeholder-val="{{ true }}">
+            <section class="card" style="display:flex;flex-direction:column;gap:12px">
+              <div class="rel-head"><div><p class="t2">{{pr.livNom}}</p><p class="t4">Prévue le {{pr.livDate}}</p></div><span class="pill ko">{{pr.livStatut}}</span></div>
+              <div class="meta"><span class="strong mono" style="font-size:16px">{{pr.livOk}} tests sur {{pr.livTotal}} validés</span><span class="t4">{{pr.livDetail}}</span></div>
+              <div class="seg" role="img" aria-label="{{pr.livAria}}"><i class="s-ok" style="width:{{pr.wOk}}%"></i><i class="s-ko" style="width:{{pr.wKo}}%"></i><i class="s-nj" style="width:{{pr.wNj}}%"></i></div>
+              <div class="rel-actions"><span class="t4">Une livraison ne passe « prête » que si tous ses tests sont validés.</span><button class="btn" style="margin-left:auto" sc-camel-on-click="{{forceLiv}}">Forcer avec un motif</button></div>
+            </section>
+          </sc-if>
+          <section class="sec">
+            <h2 class="t2">To-dos</h2>
+            <div class="card" style="padding:4px 16px"><ul class="list">
+              <sc-for list="{{pr.todos}}" as="a" hint-placeholder-count="3">
+                <li class="row"><label class="chk"><input type="checkbox" checked="{{a.done}}" sc-camel-on-change="{{a.toggle}}"><span class="{{a.tcls}}">{{a.titre}}</span></label><span class="tag">{{a.type}}</span><span class="t4 mono">{{a.date}}</span></li>
+              </sc-for>
+            </ul></div>
+          </section>
+          <sc-if value="{{pr.hasTests}}" hint-placeholder-val="{{ true }}">
+            <section class="sec">
+              <div class="sec-head"><h2 class="t2">Recette</h2>
+                <div class="chips" role="group" aria-label="Filtrer par statut"><sc-for list="{{chips}}" as="c" hint-placeholder-count="4"><button class="{{c.cls}}" aria-pressed="{{c.on}}" sc-camel-on-click="{{c.go}}">{{c.label}}</button></sc-for></div></div>
+              <div class="card tbl-wrap" style="padding:0">
+                <sc-raw-table>
+                  <sc-raw-thead><sc-raw-tr><sc-raw-th scope="col">Test</sc-raw-th><sc-raw-th scope="col" style="text-align:left">Scénario</sc-raw-th><sc-raw-th scope="col">Statut</sc-raw-th><sc-raw-th scope="col">Preuve</sc-raw-th></sc-raw-tr></sc-raw-thead>
+                  <sc-raw-tbody><sc-for list="{{tests}}" as="t" hint-placeholder-count="6">
+                    <sc-raw-tr><sc-raw-td class="mono strong">{{t.id}}</sc-raw-td><sc-raw-td class="td-l">{{t.nom}}</sc-raw-td><sc-raw-td><span class="{{t.cls}}">{{t.statut}}</span></sc-raw-td><sc-raw-td class="t4">{{t.preuve}}</sc-raw-td></sc-raw-tr>
+                  </sc-for></sc-raw-tbody>
+                </sc-raw-table>
+              </div>
+            </section>
+          </sc-if>
+        </sc-if>
+
+        <!-- Budget -->
+        <sc-if value="{{tabBudget}}" hint-placeholder-val="{{ false }}">
+          <div class="strip">
+            <div class="stat" style="cursor:default"><span class="t4">Budget initial</span><b class="mono">{{pr.prevu}} j</b><span class="t4">avenants : {{pr.avenants}}</span></div>
+            <div class="stat" style="cursor:default"><span class="t4">Consommé</span><b class="mono">{{pr.conso}} j</b><span class="t4">{{pr.pct}} % du prévu</span></div>
+            <div class="stat" style="cursor:default"><span class="t4">Reste à faire</span><b class="mono">{{pr.raf}} j</b><span class="t4">estimé</span></div>
+            <div class="stat" style="cursor:default"><span class="t4">Projection de fin</span><b class="mono">{{pr.proj}} j</b><span class="t4">écart {{pr.ecart}}</span></div>
+          </div>
+          <div class="card tbl-wrap" style="padding:0"><sc-raw-table>
+            <sc-raw-thead><sc-raw-tr><sc-raw-th scope="col">Ligne budgétaire</sc-raw-th><sc-raw-th scope="col">Prévu</sc-raw-th><sc-raw-th scope="col">Consommé</sc-raw-th><sc-raw-th scope="col">Reste à faire</sc-raw-th></sc-raw-tr></sc-raw-thead>
+            <sc-raw-tbody><sc-for list="{{pr.lines}}" as="l" hint-placeholder-count="3"><sc-raw-tr><sc-raw-td>{{l.n}}</sc-raw-td><sc-raw-td class="mono">{{l.prevu}}</sc-raw-td><sc-raw-td class="mono">{{l.conso}}</sc-raw-td><sc-raw-td class="mono">{{l.raf}}</sc-raw-td></sc-raw-tr></sc-for></sc-raw-tbody>
+          </sc-raw-table></div>
+          <p class="t4">Mis à jour le {{pr.maj}} · saisie manuelle ou import CSV.</p>
+        </sc-if>
+
+        <!-- Claude -->
+        <sc-if value="{{tabClaude}}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{pr.hasClaude}}" hint-placeholder-val="{{ true }}">
+            <div class="banner"><div class="txt"><span class="src">source : Claude</span><span>Dernière synthèse Claude : {{pr.cDate}}</span></div><span class="t4">{{pr.cFresh}}</span></div>
+            <div class="kv">
+              <div class="card"><p class="t2">Décisions</p><ul class="bul"><sc-for list="{{pr.cDec}}" as="d" hint-placeholder-count="1"><li>{{d.t}}</li></sc-for></ul></div>
+              <div class="card"><p class="t2">Actions proposées</p>
+                <ul class="list"><sc-for list="{{pr.cAct}}" as="a" hint-placeholder-count="2"><li style="display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0"><span>{{a.t}}<br><span class="t4">{{a.meta}}</span></span><button class="btn" sc-camel-on-click="{{a.add}}">Valider</button></li></sc-for></ul>
+              </div>
+              <div class="card"><p class="t2">Questions ouvertes</p><ul class="bul"><sc-for list="{{pr.cQ}}" as="d" hint-placeholder-count="1"><li>{{d.t}}</li></sc-for></ul></div>
+              <div class="card"><p class="t2">Attente client et risques</p><ul class="bul"><sc-for list="{{pr.cR}}" as="d" hint-placeholder-count="1"><li>{{d.t}}</li></sc-for></ul></div>
+            </div>
+            <p class="t4">Ces éléments restent des propositions tant que vous ne les avez pas validés.</p>
+          </sc-if>
+          <sc-if value="{{pr.noClaude}}" hint-placeholder-val="{{ false }}">
+            <div class="card empty"><p class="t2">Aucune synthèse Claude pour ce projet</p><p class="t4">Collez le bloc COCKPIT en fin de session, ou glissez l'archive d'export Claude.</p><button class="btn btn-primary" sc-camel-on-click="{{goInbox}}">Importer</button></div>
+          </sc-if>
+        </sc-if>
+      </sc-if>
+
+      <!-- ===== RÉUNION ===== -->
+      <sc-if value="{{showMeeting}}" hint-placeholder-val="{{ false }}">
+        <sc-if value="{{mSummary}}" hint-placeholder-val="{{ true }}">
+          <div class="banner"><span>Dossier généré à la demande le 01/12. Il couvre la période depuis la réunion du 30/11.</span><button class="btn btn-primary" sc-camel-on-click="{{mStart}}"><svg class="ico" aria-hidden="true"><use href="#i-play"></use></svg>Démarrer la réunion</button></div>
+          <section class="card tbl-wrap" style="padding:0">
+            <sc-raw-table>
+              <sc-raw-thead><sc-raw-tr><sc-raw-th scope="col">Projet</sc-raw-th><sc-raw-th scope="col" style="text-align:left">Santé</sc-raw-th><sc-raw-th scope="col" style="text-align:left">Raison</sc-raw-th><sc-raw-th scope="col">Échéance sous 14 jours</sc-raw-th><sc-raw-th scope="col">Budget</sc-raw-th><sc-raw-th scope="col">Relances</sc-raw-th></sc-raw-tr></sc-raw-thead>
+              <sc-raw-tbody><sc-for list="{{mRows}}" as="r" hint-placeholder-count="8">
+                <sc-raw-tr><sc-raw-td><button class="link" style="color:var(--text);font-weight:600" sc-camel-on-click="{{r.open}}">{{r.nom}}</button><br><span class="t4">{{r.client}}</span></sc-raw-td><sc-raw-td class="td-l"><span class="badge {{r.hcls}}"><span class="dot" aria-hidden="true"></span>{{r.hlabel}}</span></sc-raw-td><sc-raw-td class="td-l" style="white-space:normal;min-width:240px">{{r.raison}}</sc-raw-td><sc-raw-td class="mono">{{r.ech}}</sc-raw-td><sc-raw-td class="mono">{{r.pct}} %</sc-raw-td><sc-raw-td class="mono">{{r.rel}}</sc-raw-td></sc-raw-tr>
+              </sc-for></sc-raw-tbody>
+            </sc-raw-table>
+          </section>
+        </sc-if>
+
+        <sc-if value="{{mProject}}" hint-placeholder-val="{{ false }}">
+          <div class="prog" aria-hidden="true"><sc-for list="{{mProg}}" as="x" hint-placeholder-count="8"><i class="{{x.cls}}"></i></sc-for></div>
+          <div class="meet">
+            <section class="sec" aria-label="Fiche du projet">
+              <div class="rel-head"><div><p class="t4">Projet {{mPos}}</p><h2 class="t1" style="font-size:20px">{{mp.nom}}</h2><p class="t4">{{mp.client}}</p></div><span class="badge {{mp.hcls}}"><span class="dot" aria-hidden="true"></span>{{mp.hlabel}}</span></div>
+              <div class="card kv" style="grid-template-columns:1fr">
+                <div><p class="t4">Santé</p><p>{{mp.raison}}</p></div>
+                <div><p class="t4">Depuis lundi dernier</p><p>{{mp.since}}</p></div>
+                <div><p class="t4">Échéances sous 14 jours</p><p>{{mp.echLine}}</p></div>
+                <div><p class="t4">Blocages et risques</p><p>{{mp.blocage}}</p></div>
+                <div><p class="t4">Budget</p><p>{{mp.budLine}}</p></div>
+                <div><p class="t4">À décider</p><p>{{mp.adecider}}</p></div>
+                <div><p class="t4">Relances</p><p>{{mp.attente}}</p></div>
+              </div>
+            </section>
+            <section class="sec" aria-label="Notes et décisions">
+              <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:16px">
+                <div><p class="t4">Temps restant</p><p class="{{timerCls}}">{{timerText}}</p></div>
+                <div style="display:flex;gap:8px"><button class="btn" sc-camel-on-click="{{mToggle}}"><svg class="ico" aria-hidden="true"><use href="#{{runIcon}}"></use></svg>{{runLabel}}</button><button class="btn btn-quiet" sc-camel-on-click="{{mResetT}}">Remettre à 5 min</button></div>
+              </div>
+              <label class="lbl" for="notes">Notes<textarea id="notes" class="ta" value="{{mNotes}}" sc-camel-on-input="{{setNotes}}"></textarea></label>
+              <label class="lbl" for="dec">Décision (Entrée pour consigner)<input id="dec" class="inp" value="{{mDecIn}}" sc-camel-on-input="{{setDecIn}}" sc-camel-on-key-down="{{decKey}}"></label>
+              <ul class="bul"><sc-for list="{{mDecs}}" as="d" hint-placeholder-count="1"><li>{{d.t}}</li></sc-for></ul>
+              <label class="lbl" for="act">Nouvelle action pour ce projet (Ctrl+Entrée pour créer)
+                <div style="display:grid;grid-template-columns:minmax(0,1fr) 160px;gap:8px">
+                  <input id="act" class="inp" value="{{mActIn}}" sc-camel-on-input="{{setActIn}}" sc-camel-on-key-down="{{actKey}}">
+                  <sc-raw-select class="sel" value="{{mActDue}}" sc-camel-on-change="{{setActDue}}" aria-label="Échéance de l'action"><option value="1">Demain</option><option value="3">Dans 3 jours</option><option value="5">Dans 5 jours</option></sc-raw-select>
+                </div>
+              </label>
+              <ul class="list"><sc-for list="{{mActs}}" as="a" hint-placeholder-count="1"><li class="row" style="grid-template-columns:minmax(0,1fr) auto"><span>{{a.titre}}<br><span class="t4">{{a.projet}}</span></span><span class="t4 mono">{{a.date}}</span></li></sc-for></ul>
+              <div style="display:flex;justify-content:space-between;gap:8px;padding-top:8px">
+                <button class="btn" sc-camel-on-click="{{mPrev}}">Précédent</button>
+                <button class="btn btn-primary" sc-camel-on-click="{{mNext}}">{{mNextLabel}}</button>
+              </div>
+            </section>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{mReport}}" hint-placeholder-val="{{ false }}">
+          <div class="banner"><span>Compte rendu en texte brut, prêt à coller dans un e-mail.</span><div style="display:flex;gap:8px"><button class="btn" sc-camel-on-click="{{mBack}}">Revenir à la réunion</button><button class="btn btn-primary" sc-camel-on-click="{{copyReport}}"><svg class="ico" aria-hidden="true"><use href="#i-copy"></use></svg>Copier le compte rendu</button></div></div>
+          <pre class="report">{{reportText}}</pre>
+        </sc-if>
+      </sc-if>
+    </div>
+  </main>
+
+  <!-- ============ Panneau latéral projet ============ -->
+  <sc-if value="{{hasPanel}}" hint-placeholder-val="{{ false }}">
+    <aside class="panel" aria-label="Aperçu du projet">
+      <div class="rel-head"><div><h2 class="t2">{{pp.nom}}</h2><p class="t4">{{pp.client}}</p></div><button class="btn btn-icon btn-quiet" sc-camel-on-click="{{closePanel}}" aria-label="Fermer le panneau" title="Fermer (Échap)"><svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start"><span class="badge {{pp.hcls}}"><span class="dot" aria-hidden="true"></span>{{pp.hlabel}}</span><p>{{pp.raison}}</p></div>
+      <div style="display:flex;flex-direction:column;gap:8px"><div class="meta"><span class="t4">Budget</span><span class="strong mono">{{pp.conso}} j / {{pp.prevu}} j</span></div><div class="{{pp.gcls}}" role="img" aria-label="{{pp.garia}}"><i style="width:{{pp.pw}}%"></i><span class="lim" aria-hidden="true"></span></div><p class="t4">Projection {{pp.proj}} j · écart {{pp.ecart}} · mis à jour le {{pp.maj}}</p></div>
+      <div><p class="t4">Prochaine échéance</p><p class="strong">{{pp.ech}} · {{pp.echLabel}}</p></div>
+      <div><p class="t4">Attente client</p><p>{{pp.attente}}</p></div>
+      <div><p class="t4">Derniers échanges</p>
+        <ul class="list"><sc-for list="{{pp.echanges}}" as="e" hint-placeholder-count="2"><li style="padding:8px 0;border-top:1px solid var(--line)"><span class="strong">{{e.objet}}</span><br><span class="t4">{{e.sens}} · {{e.contact}} · {{e.date}}</span></li></sc-for></ul>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:auto"><button class="btn btn-primary" sc-camel-on-click="{{openFiche}}">Ouvrir la fiche</button><button class="btn" sc-camel-on-click="{{openFicheClaude}}">Voir la synthèse Claude</button></div>
+    </aside>
+  </sc-if>
+
+  <!-- ============ Palette de commandes ============ -->
+  <sc-if value="{{pal}}" hint-placeholder-val="{{ false }}">
+    <div class="scrim" sc-camel-on-click="{{closePal}}">
+      <div class="palette" role="dialog" aria-label="Palette de commandes" sc-camel-on-click="{{stop}}">
+        <input class="pal-in" sc-camel-auto-focus="{{ true }}" placeholder="Atteindre un projet, créer une tâche, importer" aria-label="Rechercher une commande" value="{{q}}" sc-camel-on-input="{{setQ}}" sc-camel-on-key-down="{{palKey}}">
+        <div class="pal-list">
+          <sc-for list="{{palItems}}" as="c" hint-placeholder-count="6"><button class="{{c.cls}}" sc-camel-on-click="{{c.run}}"><span>{{c.label}}</span><span class="t4">{{c.hint}}</span></button></sc-for>
+          <sc-if value="{{palEmpty}}" hint-placeholder-val="{{ false }}"><p class="t4" style="padding:12px">Aucune commande ne correspond. Essayez un nom de projet.</p></sc-if>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ============ Notification ============ -->
+  <div aria-live="polite">
+    <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+      <div class="toast"><span>{{toast}}</span><sc-if value="{{canUndo}}" hint-placeholder-val="{{ false }}"><button class="btn" sc-camel-on-click="{{toastUndo}}">Annuler</button></sc-if></div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:900}}">
+/* ====================== Données fictives (équivalent de src/data.ts) ====================== */
+const TODAY = '2026-12-01';
+const HOL = ['2026-01-01','2026-04-06','2026-05-01','2026-05-08','2026-05-14','2026-05-25','2026-07-14','2026-08-15','2026-11-01','2026-11-11','2026-12-25','2027-01-01'];
+const D = (s) => new Date(s + 'T12:00:00Z');
+const ISO = (d) => d.toISOString().slice(0, 10);
+const isBiz = (d) => { const w = d.getUTCDay(); return w !== 0 && w !== 6 && HOL.indexOf(ISO(d)) < 0; };
+const addBiz = (s, n) => { let d = D(s); while (n > 0) { d = new Date(d.getTime() + 864e5); if (isBiz(d)) n--; } return ISO(d); };
+const bizSince = (a, b) => { let d = D(a), c = 0; const e = D(b); while (d < e) { d = new Date(d.getTime() + 864e5); if (isBiz(d)) c++; } return c; };
+const fmt = (s) => s.slice(8, 10) + '/' + s.slice(5, 7);
+const dayDiff = (a, b) => Math.round((D(b) - D(a)) / 864e5);
+const minus = (n) => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '0');
+
+const HL = { rouge: 'Rouge', orange: 'Orange', vert: 'Vert' };
+const HC = { rouge: 'h-bad', orange: 'h-warn', vert: 'h-ok' };
+const RANK = { rouge: 0, orange: 1, vert: 2 };
+
+const P = [
+ { id:'p1', nom:'Portail Fournisseurs', client:'Cordier Logistique', sante:'rouge', raison:'Budget consommé à 104 % du prévu (125 j sur 120 j).', ech:['2026-12-11','Fin de recette – module Facturation'], prevu:120, conso:125, raf:14, maj:'2026-11-27', avenants:'aucun (DC-07 non signée)',
+   since:'4 mails importés, 3 tâches terminées, 5 tests passés.', blocage:'La demande de changement DC-07 n\'est pas chiffrée : environ 12 j hors budget.', adecider:'Refuser DC-07 ou demander un avenant ?', attente:'Réponse de Hélène Brun sur DC-07, demandée le 24/11 (5 jours ouvrés).',
+   decisions:['Gel du périmètre Facturation jusqu\'à décision sur DC-07 (24/11).'],
+   echanges:[['2026-11-30','Reçu','TR: Demande de changement DC-07 – impact budget','Hélène Brun'],['2026-11-24','Envoyé','Demande de changement DC-07 : précisions attendues','Moi → Hélène Brun'],['2026-11-20','Reçu','Retour sur la maquette Facturation','Hélène Brun']],
+   todos:[['p1a','Chiffrer la demande de changement DC-07','2026-12-03','Tâche'],['p1b','Planifier la recette Facturation','2026-12-04','Tâche'],['p1c','Mettre à jour la spécification Facturation (v1.4)','2026-12-08','Tâche']],
+   liv:{ nom:'Recette module Facturation', date:'2026-12-11', ok:7, ko:0, nj:5, total:12 },
+   claude:{ date:'2026-11-27', fresh:'Il y a 2 jours ouvrés', dec:['Traiter DC-07 comme un avenant distinct.','Geler les écrans Facturation hors DC-07.'], act:[['Chiffrer DC-07 en jours','2026-12-03','Moi'],['Informer le client de l\'impact budget','2026-12-04','Moi']], q:['DC-07 est-elle bloquante pour la fin de recette du 11/12 ?'], r:['Attente client : validation du chiffrage DC-07, depuis le 24/11.','Risque : dépassement confirmé si DC-07 est acceptée sans avenant.'] } },
+ { id:'p2', nom:'Gestion des commandes', client:'Maison Verdier', sante:'rouge', raison:'Livraison v2.3 bloquée : 2 tests KO (T-11 et T-14).', ech:['2026-12-04','Livraison v2.3'], prevu:130, conso:92, raf:30, maj:'2026-11-27', avenants:'aucun',
+   since:'6 mails importés, 4 tâches terminées, 9 tests passés.', blocage:'T-14 : erreur 500 à la création avec quantité maximale. T-11 : TVA incorrecte sur remise.', adecider:'Reporter la livraison au 08/12 ou livrer sans le lot Avoirs ?', attente:'Aucune attente client.',
+   decisions:['Recette menée sur l\'environnement de pré-production (27/11).'],
+   echanges:[['2026-11-30','Reçu','Capture recette T-14 – erreur 500','Julien Fabre'],['2026-11-27','Envoyé','Compte rendu de recette du 27/11','Moi → Julien Fabre']],
+   todos:[['p2a','Corriger l\'erreur 500 à la création de commande (T-14)','2026-12-02','Test'],['p2b','Corriger le calcul de TVA sur remise (T-11)','2026-12-03','Test'],['p2c','Préparer le message de livraison v2.3','2026-12-04','Livraison']],
+   liv:{ nom:'Livraison v2.3', date:'2026-12-04', ok:14, ko:2, nj:2, total:18 },
+   claude:{ date:'2026-11-30', fresh:'Hier', dec:['Livrer v2.3 sans le lot Avoirs si T-11 et T-14 ne sont pas corrigés le 03/12.'], act:[['Corriger T-14 (erreur 500)','2026-12-02','Développeur'],['Demander le retest du 03/12 au client','2026-12-02','Moi']], q:['Le lot Avoirs est-il indispensable à la mise en production ?'], r:['Risque : livraison du 04/12 compromise si le retest échoue.'] } },
+ { id:'p3', nom:'Suivi de chantiers', client:'Bâtir Sud', sante:'orange', raison:'Budget consommé à 88 % du prévu (88 j sur 100 j).', ech:['2026-12-10','Comité de pilotage'], prevu:100, conso:88, raf:20, maj:'2026-11-27', avenants:'aucun',
+   since:'3 mails importés, 2 tâches terminées.', blocage:'Le compte rendu du comité du 24/11 n\'est pas validé par le client.', adecider:'Reporter l\'écran Planning des équipes à janvier ?', attente:'Validation du compte rendu du comité, demandée le 25/11 (4 jours ouvrés).',
+   decisions:['Écran Planning des équipes déplacé en lot 2 (24/11).'],
+   echanges:[['2026-11-30','Reçu','RE: Compte rendu comité 24/11','Marc Teyssier'],['2026-11-25','Envoyé','Compte rendu du comité du 24/11 : merci de valider','Moi → Marc Teyssier']],
+   todos:[['p3a','Préparer le point d\'avancement hebdomadaire','2026-12-02','Tâche'],['p3b','Mettre à jour le planning des équipes','2026-12-07','Tâche']], liv:null, claude:null },
+ { id:'p4', nom:'Gestion des sinistres', client:'Mutuelle Pyrénées', sante:'orange', raison:'Relance client en retard : validation attendue depuis 6 jours ouvrés.', ech:['2026-12-11','Livraison lot 2 – Déclaration'], prevu:150, conso:96, raf:48, maj:'2026-11-27', avenants:'aucun',
+   since:'5 mails importés, 3 tâches terminées.', blocage:'La livraison du 11/12 dépend de la validation de la spécification Déclaration.', adecider:'Démarrer le développement avant validation, au risque de reprise ?', attente:'Validation de la spécification Déclaration v1.2, demandée le 23/11 (6 jours ouvrés).',
+   decisions:['Parcours de déclaration en 4 étapes (19/11).'],
+   echanges:[['2026-11-23','Envoyé','Spécification module Déclaration v1.2 : merci de valider avant le 27/11','Moi → Sandrine Maury'],['2026-11-19','Reçu','Remarques sur le parcours de déclaration','Sandrine Maury']],
+   todos:[['p4a','Relancer la validation de la spécification Déclaration','2026-12-01','Tâche'],['p4b','Préparer le jeu de tests Déclaration','2026-12-08','Tâche']],
+   liv:{ nom:'Lot 2 – Déclaration', date:'2026-12-11', ok:3, ko:0, nj:9, total:12 },
+   claude:{ date:'2026-11-26', fresh:'Il y a 3 jours ouvrés', dec:['Parcours de déclaration en 4 étapes.'], act:[['Relancer Sandrine Maury sur la validation','2026-12-01','Moi']], q:['Qui valide côté client si Sandrine Maury est absente ?'], r:['Attente client : validation de la spécification v1.2, depuis le 23/11.','Risque : livraison du 11/12 intenable sans validation avant le 04/12.'] } },
+ { id:'p5', nom:'Référentiel produits', client:'Laboratoires Sérac', sante:'orange', raison:'Échéance du 07/12 sous 5 jours ouvrés, avec 3 tâches ouvertes.', ech:['2026-12-07','Spécification lot 3'], prevu:90, conso:61, raf:24, maj:'2026-11-27', avenants:'aucun',
+   since:'2 mails importés, 1 tâche terminée.', blocage:'Informations de classification manquantes pour 12 produits.', adecider:'Valider le modèle de fiche produit v2 ?', attente:'Informations de classification, demandées le 26/11 (3 jours ouvrés).',
+   decisions:['Modèle de fiche produit v2 retenu (24/11).'],
+   echanges:[['2026-11-26','Envoyé','Informations de classification des produits : merci de nous les transmettre','Moi → Inès Combes'],['2026-11-24','Reçu','Modèle de fiche produit v2 – commentaires','Inès Combes']],
+   todos:[['p5a','Finaliser la spécification du lot 3 (sections 4 à 6)','2026-12-04','Tâche'],['p5b','Relire les règles de classification','2026-12-04','Tâche'],['p5c','Préparer l\'atelier de validation','2026-12-07','Tâche']], liv:null,
+   claude:{ date:'2026-11-14', fresh:'Il y a 11 jours ouvrés : synthèse ancienne', dec:['Classification des produits sur 3 niveaux.'], act:[['Demander la liste des produits à classer','2026-11-18','Moi']], q:['Les produits saisonniers sont-ils inclus ?'], r:['Aucun risque signalé.'] } },
+ { id:'p6', nom:'Planning ressources', client:'Aéro Composites Tarn', sante:'vert', raison:'Aucune condition d\'alerte.', ech:['2026-12-18','Atelier de cadrage v2'], prevu:70, conso:33, raf:32, maj:'2026-11-27', avenants:'aucun',
+   since:'2 mails importés, 2 tâches terminées.', blocage:'Aucun.', adecider:'Aucune question ouverte.', attente:'Aucune attente client.', decisions:['Calendrier des équipes importé depuis Excel (25/11).'],
+   echanges:[['2026-11-27','Envoyé','Point d\'avancement du 27/11','Moi → Thomas Aubry'],['2026-11-25','Reçu','Disponibilités des équipes en décembre','Thomas Aubry']],
+   todos:[['p6a','Préparer le point d\'avancement hebdomadaire','2026-12-02','Tâche'],['p6b','Rédiger le cadrage de la v2','2026-12-11','Tâche']], liv:null, claude:null },
+ { id:'p7', nom:'Espace clients', client:'Courtage Occitanie', sante:'vert', raison:'Aucune condition d\'alerte.', ech:['2026-12-15','Démonstration de la recette'], prevu:110, conso:52, raf:50, maj:'2026-11-27', avenants:'aucun',
+   since:'3 mails importés, 4 tâches terminées.', blocage:'Aucun.', adecider:'Aucune question ouverte.', attente:'Confirmation des participants à la démonstration, demandée le 27/11 (2 jours ouvrés).', decisions:['Authentification par e-mail et mot de passe (20/11).'],
+   echanges:[['2026-11-30','Reçu','Validation du parcours d\'inscription','Léa Pagès'],['2026-11-27','Envoyé','Démonstration du 15/12 : merci de confirmer les participants','Moi → Léa Pagès']],
+   todos:[['p7a','Planifier la démonstration du 15/12','2026-12-04','Tâche'],['p7b','Rédiger les cas de test de l\'espace documents','2026-12-09','Tâche']], liv:null, claude:null },
+ { id:'p8', nom:'Gestion documentaire', client:'Cabinet Lavigne', sante:'vert', raison:'Aucune condition d\'alerte.', ech:['2026-12-22','Livraison de la migration'], prevu:60, conso:21, raf:36, maj:'2026-11-27', avenants:'aucun',
+   since:'1 mail importé.', blocage:'Aucun.', adecider:'Aucune question ouverte.', attente:'Aucune attente client.', decisions:['Arborescence cible validée (18/11).'],
+   echanges:[['2026-11-26','Envoyé','Fichier de migration : merci de nous transmettre l\'export','Moi → Paul Lavigne'],['2026-11-18','Reçu','Arborescence cible validée','Paul Lavigne']],
+   todos:[['p8a','Écrire le script de contrôle de migration','2026-12-14','Tâche']], liv:null, claude:null }
+];
+const PM = {}; P.forEach(p => { PM[p.id] = p; });
+const pct = (p) => Math.round(p.conso / p.prevu * 100);
+const proj = (p) => p.conso + p.raf;
+const ecartV = (p) => proj(p) - p.prevu;
+const ecartP = (p) => Math.round(ecartV(p) / p.prevu * 100);
+const sortedP = () => P.slice().sort((a, b) => RANK[a.sante] - RANK[b.sante] || a.ech[0].localeCompare(b.ech[0]));
+const healthTip = (p) => HL[p.sante] + ' : ' + p.raison.charAt(0).toLowerCase() + p.raison.slice(1);
+
+const ACTIONS = [
+ { id:'a1', titre:'Corriger l\'erreur 500 à la création de commande (T-14)', pid:'p2', type:'Test', date:'2026-12-02' },
+ { id:'a2', titre:'Relancer le retest de T-09 et T-15, non joués', pid:'p2', type:'Test', date:'2026-12-03' },
+ { id:'a3', titre:'Chiffrer la demande de changement DC-07', pid:'p1', type:'Tâche', date:'2026-12-03' },
+ { id:'a4', titre:'Préparer le point d\'avancement hebdomadaire', pid:'p6', type:'Tâche', date:'2026-12-02' },
+ { id:'a5', titre:'Finaliser la spécification du lot 3 (sections 4 à 6)', pid:'p5', type:'Tâche', date:'2026-12-04' },
+ { id:'a6', titre:'Préparer le message de livraison v2.3', pid:'p2', type:'Livraison', date:'2026-12-04' }
+];
+const ECHS = [
+ { date:'2026-12-02', label:'Point d\'avancement hebdomadaire', pid:'p6', extra:'' },
+ { date:'2026-12-04', label:'Livraison v2.3', pid:'p2', extra:'14 tests sur 18' },
+ { date:'2026-12-04', label:'Remise du chiffrage DC-07', pid:'p1', extra:'' },
+ { date:'2026-12-07', label:'Spécification lot 3', pid:'p5', extra:'3 tâches ouvertes' }
+];
+const RELS = [
+ { id:'r1', pid:'p4', contact:'Sandrine Maury', prenom:'Sandrine', sent:'2026-11-23', objet:'Spécification module Déclaration v1.2', attendu:'la validation de la spécification', butoir:'2026-12-03', nb:1, reason:'Livraison du 11/12 dépend de cette validation, sans réponse depuis {n} jours ouvrés.', sc:[36,25,10,12], ech:'11/12' },
+ { id:'r2', pid:'p1', contact:'Hélène Brun', prenom:'Hélène', sent:'2026-11-24', objet:'Demande de changement DC-07', attendu:'votre décision sur la demande de changement DC-07', butoir:'2026-12-03', nb:0, reason:'La fin de recette du 11/12 dépend de la décision sur DC-07, sans réponse depuis {n} jours ouvrés.', sc:[30,21,20,9], ech:'11/12' },
+ { id:'r3', pid:'p3', contact:'Marc Teyssier', prenom:'Marc', sent:'2026-11-25', objet:'Compte rendu du comité du 24/11', attendu:'la validation du compte rendu', butoir:'2026-12-04', nb:0, reason:'Comité du 10/12 : compte rendu du 24/11 non validé, sans réponse depuis {n} jours ouvrés.', sc:[26,17,10,9], ech:'10/12' },
+ { id:'r4', pid:'p5', contact:'Inès Combes', prenom:'Inès', sent:'2026-11-26', objet:'Informations de classification des produits', attendu:'les informations de classification des produits', butoir:'2026-12-03', nb:0, reason:'Spécification du 07/12 : classification attendue, sans réponse depuis {n} jours ouvrés.', sc:[32,13,10,6], ech:'07/12' },
+ { id:'r5', pid:'p7', contact:'Léa Pagès', prenom:'Léa', sent:'2026-11-27', objet:'Démonstration du 15/12', attendu:'la liste des participants à la démonstration', butoir:'2026-12-04', nb:0, reason:'Démonstration du 15/12 : participants à confirmer, sans réponse depuis {n} jours ouvrés.', sc:[18,6,0,12], ech:'15/12' }
+];
+const NIV = ['Rappel courtois', 'Relance ferme', 'Escalade vers un responsable'];
+const mkDraft = (r) => {
+ const n = r.nb, b = fmt(r.butoir), s = fmt(r.sent);
+ if (n === 0) return 'Bonjour ' + r.prenom + ',\n\nJe me permets de revenir vers vous au sujet de « ' + r.objet + ' » envoyé le ' + s + '. Pourriez-vous nous transmettre ' + r.attendu + ' avant le ' + b + ' ?\n\nMerci d\'avance et bonne journée,\nLéopold';
+ if (n === 1) return 'Bonjour ' + r.prenom + ',\n\nSans retour de votre part depuis le ' + s + ', je me permets de relancer : ' + r.attendu + ' est nécessaire pour tenir l\'échéance du ' + r.ech + '. Pourriez-vous nous la communiquer avant le ' + b + ' ?\n\nBien cordialement,\nLéopold';
+ return 'Bonjour ' + r.prenom + ',\n\nNous n\'avons pas reçu ' + r.attendu + ' malgré nos précédents messages. Pourriez-vous en parler à votre responsable avant le ' + b + ' ?\n\nBien cordialement,\nLéopold';
+};
+const INBOX = [
+ { id:'i1', kind:'Mail reçu', ico:'i-mail', titre:'RE: Compte rendu comité 24/11', de:'Marc Teyssier · bati-sud.example', date:'30/11', extrait:'« Bonjour, quelques corrections sur le point 3, sinon c\'est validé de mon côté. »', pid:'p3', actions:['Clôturer l\'attente « Validation du compte rendu du comité »','Créer la tâche « Corriger le point 3 du compte rendu » pour le 03/12'], sent:false },
+ { id:'i2', kind:'Mail envoyé', ico:'i-send', titre:'Demande de validation du lot 3', de:'À Inès Combes · laboratoires-serac.example', date:'30/11', extrait:'« … merci de confirmer avant le 07/12 la liste des produits du lot 3. »', pid:'p5', actions:['Ouvrir une attente de réponse, à relancer après 3 jours ouvrés (04/12)'], sent:true, wait:true, hint:'une demande a été détectée' },
+ { id:'i3', kind:'Mail envoyé', ico:'i-send', titre:'Compte rendu de l\'atelier du 30/11', de:'À Thomas Aubry · aero-composites.example', date:'30/11', extrait:'« Veuillez trouver ci-joint le compte rendu de l\'atelier. »', pid:'p6', actions:['Rattacher au projet et archiver la pièce jointe'], sent:true, wait:false, hint:'aucune question détectée' },
+ { id:'i4', kind:'Capture', ico:'i-image', titre:'Capture_2026-11-30_recette.png', de:'Collage depuis le presse-papiers', date:'30/11', extrait:'Texte repéré par OCR : « Test T-14 – Création de commande – Erreur 500 ».', pid:'p2', actions:['Joindre la capture comme preuve du test T-14','Créer la tâche de correction pour le 02/12'], sent:false },
+ { id:'i5', kind:'Export de tickets', ico:'i-table', titre:'export_tickets_portail.csv', de:'Fichier CSV · 42 lignes', date:'01/12', extrait:'Colonnes repérées : numéro, titre, statut, charge estimée.', pid:'p1', actions:['Importer 42 tickets dans le projet','Mettre à jour la ligne budgétaire « Facturation »'], sent:false },
+ { id:'i6', kind:'Mail reçu', ico:'i-mail', titre:'TR: Demande de changement DC-07 – impact budget', de:'Hélène Brun · cordier-logistique.example', date:'30/11', extrait:'« Nous souhaitons ajouter la gestion des acomptes ; pouvez-vous chiffrer ? »', pid:'p1', actions:['Créer la tâche « Chiffrer DC-07 » pour le 03/12','Ajouter la demande de changement DC-07 au registre'], sent:false }
+];
+const TESTS = [
+ ['T-01','Connexion et droits d\'accès','OK'],['T-02','Création d\'un client','OK'],['T-03','Modification d\'un client','OK'],['T-04','Recherche d\'une commande','OK'],['T-05','Création de commande, cas nominal','OK'],['T-06','Création de commande, article indisponible','OK'],
+ ['T-07','Ajout d\'une remise','OK'],['T-08','Calcul des frais de port','OK'],['T-09','Commande multi-adresses','NJ'],['T-10','Export des commandes en CSV','OK'],['T-11','Calcul de la TVA sur remise','KO'],['T-12','Annulation d\'une commande','OK'],
+ ['T-13','Envoi de la confirmation par e-mail','OK'],['T-14','Création de commande, quantité maximale','KO'],['T-15','Suivi de livraison','NJ'],['T-16','Historique des modifications','OK'],['T-17','Droits en lecture seule','OK'],['T-18','Impression du bon de commande','OK']
+];
+const JAL = [
+ ['p2','2026-12-04','Livraison v2.3','liv'],['p2','2026-12-14','Recette de non-régression','j'],
+ ['p1','2026-12-04','Remise du chiffrage DC-07','j'],['p1','2026-12-11','Fin de recette – Facturation','liv'],['p1','2027-01-08','Livraison Facturation','liv'],
+ ['p5','2026-12-07','Spécification lot 3','j'],['p5','2026-12-21','Livraison lot 3','liv'],
+ ['p3','2026-12-10','Comité de pilotage','j'],['p3','2027-01-07','Livraison lot 1','liv'],
+ ['p4','2026-12-11','Livraison lot 2 – Déclaration','liv'],['p4','2027-01-06','Recette lot 2','j'],
+ ['p7','2026-12-15','Démonstration de la recette','j'],['p7','2027-01-05','Livraison v1','liv'],
+ ['p6','2026-12-18','Atelier de cadrage v2','j'],['p8','2026-12-22','Livraison de la migration','liv']
+];
+const FR0 = '2026-11-30', FR_DAYS = 42;
+const frLeft = (d) => dayDiff(FR0, d) / FR_DAYS * 100;
+const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const MEET_DATE = '2026-12-07';
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const ib = {}; INBOX.forEach(i => { ib[i.id] = 'pending'; });
+    const wait = {}; INBOX.forEach(i => { if (i.sent) wait[i.id] = !!i.wait; });
+    this.state = {
+      screen:'today', theme:'light', pf:null, pid:'p2', panel:null, tab:'overview', pal:false, q:'', pi:0,
+      done:{}, snooze:{}, recu:{}, open:{}, copied:null, ib, wait, projSel:{}, focus:'i1', sim:'none', drag:false,
+      filt:'all', sort:'ecart', toast:null, canUndo:false, hasDone:false,
+      mode:'summary', mi:0, run:false, sec:300,
+      notes:{ p2:'Livraison maintenue au 04/12 si T-11 et T-14 sont corrigés le 03/12.', p1:'DC-07 : le client veut ajouter la gestion des acomptes.' },
+      decs:{ p2:['Livrer sans le lot Avoirs si le retest du 03/12 échoue.'], p1:[] },
+      acts:[{ titre:'Demander le retest au client', pid:'p2', date:'2026-12-08' }],
+      decIn:'', actIn:'', actDue:'3'
+    };
+    this.hist = []; this._tt = null; this._focusId = null;
+  }
+  componentDidMount() {
+    this._iv = setInterval(() => { if (this.state.run && this.state.screen === 'meeting' && this.state.mode === 'project') this.setState({ sec: this.state.sec - 1 }); }, 1000);
+  }
+  componentWillUnmount() { clearInterval(this._iv); clearTimeout(this._tt); clearTimeout(this._sim); }
+  componentDidUpdate() {
+    if (this._focusId) { const el = document.querySelector('[data-row="' + this._focusId + '"]'); this._focusId = null; if (el) el.focus(); }
+  }
+
+  /* ---------- actions ---------- */
+  go(id) { this.setState({ screen: id, panel: null, sim: 'none' }); }
+  notify(msg, undo) {
+    clearTimeout(this._tt); this._undo = undo || null;
+    this.setState({ toast: msg, canUndo: !!undo });
+    this._tt = setTimeout(() => this.setState({ toast: null }), 6000);
+  }
+  simulate(kind) {
+    clearTimeout(this._sim);
+    if (kind === 'loading') { this.setState({ sim: 'loading', pal: false }); this._sim = setTimeout(() => this.setState({ sim: 'none' }), 1600); }
+    else this.setState({ sim: kind, pal: false });
+  }
+  importer() { this.setState({ sim: 'loading' }); clearTimeout(this._sim); this._sim = setTimeout(() => { this.setState({ sim: 'none', screen: 'inbox' }); this.notify('Sélecteur de fichiers Windows ouvert (simulation). Aucun fichier choisi.'); }, 900); }
+  copyText(text, done) {
+    try { if (navigator.clipboard) navigator.clipboard.writeText(text); } catch (e) {}
+    done();
+  }
+  snoozeR(r, n) {
+    const until = addBiz(TODAY, n);
+    this.setState({ snooze: Object.assign({}, this.state.snooze, { [r.id]: until }) });
+    this.notify('Relance reportée de ' + n + ' jour' + (n > 1 ? 's' : '') + ', reprise le ' + fmt(until) + '.', () => { const s = Object.assign({}, this.state.snooze); delete s[r.id]; this.setState({ snooze: s }); });
+  }
+  validate(id) {
+    const ib = Object.assign({}, this.state.ib); if (ib[id] !== 'pending') return;
+    const order = INBOX.map(i => i.id), idx = order.indexOf(id), it = INBOX[idx];
+    ib[id] = 'done';
+    const next = order.slice(idx + 1).concat(order.slice(0, idx)).filter(x => ib[x] === 'pending')[0] || null;
+    this.hist = this.hist.concat([id]); this._focusId = next;
+    const pid = this.state.projSel[id] || it.pid;
+    this.setState({ ib, focus: next, hasDone: true });
+    this.notify('Classé dans ' + PM[pid].nom + ' · ' + it.actions.length + ' action' + (it.actions.length > 1 ? 's' : '') + ' ajoutée' + (it.actions.length > 1 ? 's' : '') + '.', () => this.undoLast());
+  }
+  ignore(id) {
+    const ib = Object.assign({}, this.state.ib); if (ib[id] !== 'pending') return;
+    ib[id] = 'ignored'; this.hist = this.hist.concat([id]);
+    const order = INBOX.map(i => i.id), idx = order.indexOf(id);
+    this._focusId = order.slice(idx + 1).concat(order.slice(0, idx)).filter(x => ib[x] === 'pending')[0] || null;
+    this.setState({ ib, hasDone: true });
+    this.notify('Élément ignoré. Il reste dans l\'historique d\'import pendant 30 jours.', () => this.undoLast());
+  }
+  undoLast() {
+    const id = this.hist[this.hist.length - 1];
+    if (!id) { this.notify('Aucun classement à annuler.'); return; }
+    this.hist = this.hist.slice(0, -1);
+    this._focusId = id;
+    this.setState({ ib: Object.assign({}, this.state.ib, { [id]: 'pending' }), hasDone: this.hist.length > 0 });
+  }
+  inboxKey(e) {
+    const t = e.target, k = e.key;
+    const onRow = t && t.classList && t.classList.contains('in-row');
+    if (k === 'Backspace' && (onRow || (t && t.tagName === 'BUTTON'))) { e.preventDefault(); this.undoLast(); return; }
+    if (!onRow) return;
+    const id = t.getAttribute('data-row');
+    if (k === 'Enter') { e.preventDefault(); this.validate(id); }
+    else if (k === 'Tab' && !e.shiftKey) {
+      const rows = Array.prototype.slice.call(e.currentTarget.querySelectorAll('.in-row'));
+      const i = rows.indexOf(t);
+      if (i > -1 && i < rows.length - 1) { e.preventDefault(); rows[i + 1].focus(); }
+    }
+  }
+  resetDemo() { const ib = {}; INBOX.forEach(i => { ib[i.id] = 'pending'; }); this.hist = []; this.setState({ ib, hasDone: false, focus: 'i1', screen: 'inbox', pal: false }); }
+  onRootKey(e) {
+    const k = e.key;
+    if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'k') { e.preventDefault(); this.setState({ pal: true, q: '', pi: 0 }); return; }
+    if (k === 'Escape') { if (this.state.pal) this.setState({ pal: false }); else if (this.state.panel) this.setState({ panel: null }); }
+  }
+  paletteItems() {
+    const s = this.state, q = norm(s.q), self = this;
+    const base = [
+      { label:'Aller à Aujourd\'hui', hint:'Navigation', fn:() => self.go('today') },
+      { label:'Aller au Tableau de bord', hint:'Navigation', fn:() => self.go('dash') },
+      { label:'Aller à la Boîte d\'entrée', hint:'Navigation', fn:() => self.go('inbox') },
+      { label:'Aller à la Réunion du lundi', hint:'Navigation', fn:() => self.go('meeting') },
+      { label:'Aller aux Relances', hint:'Navigation', fn:() => self.go('relances') },
+      { label:'Importer', hint:'Action', fn:() => { self.setState({ pal:false }); self.importer(); } },
+      { label:'Créer une tâche', hint:'Ctrl Alt N', fn:() => { self.setState({ pal:false }); self.notify('Saisie rapide : un titre suffit, le reste se complète plus tard.'); } },
+      { label:'Basculer clair et sombre', hint:'Affichage', fn:() => self.setState({ theme: s.theme === 'dark' ? 'light' : 'dark', pal:false }) },
+      { label:'Simuler un chargement', hint:'État', fn:() => self.simulate('loading') },
+      { label:'Simuler une erreur de lecture', hint:'État', fn:() => self.simulate('error') },
+      { label:'Recharger les éléments de démonstration', hint:'Démonstration', fn:() => self.resetDemo() }
+    ].concat(sortedP().map(p => ({ label:'Ouvrir ' + p.nom, hint:p.client, fn:() => self.setState({ panel:p.id, pal:false }) })));
+    return base.filter(c => !q || norm(c.label + ' ' + c.hint).indexOf(q) >= 0);
+  }
+
+  /* ---------- rendu ---------- */
+  renderVals() {
+    const s = this.state, self = this, scr = s.screen;
+    const mkNav = (id, label, ico, count) => ({ label, ico:'i-' + ico, count:count ? String(count) : '', hasCount:!!count, cls:'nav-item' + (scr === id || (id === 'dash' && scr === 'project') ? ' is-on' : ''), cur:scr === id ? 'page' : 'false', go:() => self.go(id) });
+
+    // Relances visibles
+    const relsAll = RELS.filter(r => !s.snooze[r.id] && !s.recu[r.id]);
+    const relCards = relsAll.filter(r => !s.pf || r.pid === s.pf).map(r => {
+      const p = PM[r.pid], n = bizSince(r.sent, TODAY), score = r.sc.reduce((a, b) => a + b, 0), open = !!s.open[r.id];
+      const draft = mkDraft(r);
+      return { id:r.id, client:p.client, projet:p.nom, contact:r.contact, hcls:HC[p.sante], hlabel:HL[p.sante], htip:healthTip(p),
+        reason:r.reason.replace('{n}', n), dernier:fmt(r.sent) + ' · attente de ' + n + ' jours ouvrés', niveau:NIV[Math.min(r.nb, 2)] + ' (' + r.nb + ' déjà envoyée' + (r.nb > 1 ? 's' : '') + ') · score ' + score,
+        showScore:scr === 'relances', s0:r.sc[0], s1:r.sc[1], s2:r.sc[2], s3:r.sc[3], draft, draftOpen:open || scr === 'relances',
+        draftLabel:(open || scr === 'relances') ? 'Masquer le brouillon' : 'Voir le brouillon',
+        copyLabel:s.copied === r.id ? 'Brouillon copié' : 'Copier le brouillon',
+        toggleDraft:() => self.setState({ open: Object.assign({}, s.open, { [r.id]: !s.open[r.id] }) }),
+        copy:() => self.copyText(draft, () => { self.setState({ copied:r.id }); setTimeout(() => self.setState({ copied:null }), 2000); }),
+        outlook:() => self.notify('Message prérempli ouvert dans Outlook (simulation). Relisez, puis envoyez vous-même.'),
+        s1j:() => self.snoozeR(r, 1), s3j:() => self.snoozeR(r, 3), s7j:() => self.snoozeR(r, 7),
+        received:() => { self.setState({ recu:Object.assign({}, s.recu, { [r.id]: true }) }); self.notify('Marqué comme reçu : l\'attente est clôturée.', () => { const x = Object.assign({}, self.state.recu); delete x[r.id]; self.setState({ recu:x }); }); } };
+    });
+
+    // Actions du jour
+    const acts = ACTIONS.filter(a => !s.pf || a.pid === s.pf).map(a => ({ titre:a.titre, type:a.type, date:fmt(a.date), done:!!s.done[a.id], tcls:s.done[a.id] ? 'done-t' : '', toggle:() => self.setState({ done:Object.assign({}, s.done, { [a.id]: !s.done[a.id] }) }) }));
+    const nAct = ACTIONS.filter(a => !s.done[a.id]).length;
+
+    // Titres
+    let title = 'Aujourd\'hui', subtitle = 'Mardi 01/12 · dernier import : hier 17 h';
+    if (scr === 'dash') { title = 'Tableau de bord'; subtitle = 'Mardi 01/12 · 8 projets · budgets mis à jour le 27/11'; }
+    if (scr === 'inbox') { const n = INBOX.filter(i => s.ib[i.id] === 'pending').length; title = 'Boîte d\'entrée'; subtitle = n + ' élément' + (n > 1 ? 's' : '') + ' à valider'; }
+    if (scr === 'meeting') { title = 'Réunion du lundi'; subtitle = 'Lundi 07/12 · 8 projets · 5 minutes par projet'; }
+    if (scr === 'relances') { title = 'Relances'; subtitle = 'Cinq cartes au maximum, triées par score. Le score n\'est jamais caché.'; }
+    const pr0 = PM[s.pid];
+    if (scr === 'project') { title = pr0.nom; subtitle = pr0.client; }
+
+    // Cartes tableau de bord
+    const cards = sortedP().map(p => ({ id:p.id, nom:p.nom, client:p.client, hcls:HC[p.sante], hlabel:HL[p.sante], tip:healthTip(p), ech:fmt(p.ech[0]), echLabel:p.ech[1], pct:pct(p), pw:Math.min(pct(p), 100),
+      gcls:'gauge' + (pct(p) > 100 ? ' over' : ''), garia:'Budget consommé à ' + pct(p) + ' %', aria:p.nom + ', ' + p.client + ', santé ' + HL[p.sante].toLowerCase() + ', budget à ' + pct(p) + ' %', open:() => self.setState({ panel:p.id }) }));
+
+    // Frise
+    const weeks = [0, 1, 2, 3, 4, 5].map(i => ({ left:i / 6 * 100, label:fmt(ISO(new Date(D(FR0).getTime() + i * 7 * 864e5))) }));
+    const lanes = sortedP().map(p => ({ nom:p.nom, hcls:HC[p.sante], marks:JAL.filter(j => j[0] === p.id && frLeft(j[1]) >= 0 && frLeft(j[1]) <= 100).map(j => ({ left:frLeft(j[1]), cls:'mk' + (j[3] === 'liv' ? ' liv' : ''), tip:fmt(j[1]) + ' · ' + j[2], open:() => self.setState({ panel:p.id }) })) }));
+
+    // Budgets
+    const bud = P.slice().sort((a, b) => s.sort === 'ecart' ? ecartP(b) - ecartP(a) : a.nom.localeCompare(b.nom)).map(p => ({ nom:p.nom, prevu:p.prevu, conso:p.conso, pct:pct(p), raf:p.raf, proj:proj(p), ecart:minus(ecartV(p)) + ' j (' + minus(ecartP(p)) + ' %)', cls:ecartV(p) > 0 ? 'over' : '', open:() => self.setState({ panel:p.id }) }));
+
+    // Inbox
+    const opts = P.slice().sort((a, b) => a.nom.localeCompare(b.nom)).map(p => ({ id:p.id, nom:p.nom }));
+    const inboxItems = INBOX.filter(i => s.ib[i.id] === 'pending').map(i => ({ id:i.id, kind:i.kind, ico:i.ico, titre:i.titre, de:i.de, date:i.date, extrait:i.extrait, isSent:i.sent,
+      cls:'in-row' + (s.focus === i.id ? ' cur' : ''), aria:i.kind + ' : ' + i.titre, proj:s.projSel[i.id] || i.pid, options:opts,
+      actions:i.actions.map(t => ({ t })), wait:!!s.wait[i.id], waitHint:(i.hint || ''),
+      focus:() => { if (self.state.focus !== i.id) self.setState({ focus:i.id }); },
+      setProj:(e) => { const v = e.target.value; self.setState({ projSel:Object.assign({}, s.projSel, { [i.id]: v }) }); self.notify('Règle créée : cet expéditeur sera proposé pour « ' + PM[v].nom + ' ». Vous pourrez la modifier.'); },
+      toggleWait:() => self.setState({ wait:Object.assign({}, s.wait, { [i.id]: !s.wait[i.id] }) }),
+      validate:() => self.validate(i.id), ignore:() => self.ignore(i.id) }));
+    const pendingN = inboxItems.length, doneN = INBOX.length - pendingN;
+
+    // Fiche projet
+    const lst = (arr) => arr.map(t => ({ t }));
+    const mkProj = (p) => {
+      const lv = p.liv;
+      const lines = (() => { const f = [0.35, 0.30]; const a = f.map(x => ({ n:'', prevu:Math.round(p.prevu * x), conso:Math.round(p.conso * x), raf:Math.round(p.raf * x) })); a.push({ n:'', prevu:p.prevu - a[0].prevu - a[1].prevu, conso:p.conso - a[0].conso - a[1].conso, raf:p.raf - a[0].raf - a[1].raf }); ['Spécifications', 'Pilotage et recette', 'Livraisons et support'].forEach((n, i) => { a[i].n = n; }); return a; })();
+      const cl = p.claude;
+      return { id:p.id, nom:p.nom, client:p.client, hcls:HC[p.sante], hlabel:HL[p.sante], raison:p.raison, pct:pct(p), pw:Math.min(pct(p), 100), gcls:'gauge' + (pct(p) > 100 ? ' over' : ''), garia:'Budget consommé à ' + pct(p) + ' %', prevu:p.prevu, conso:p.conso, raf:p.raf, proj:proj(p), ecart:minus(ecartV(p)) + ' j (' + minus(ecartP(p)) + ' %)', maj:fmt(p.maj), avenants:p.avenants,
+        ech:fmt(p.ech[0]), echLabel:p.ech[1], since:p.since, blocage:p.blocage, adecider:p.adecider, attente:p.attente, decisions:lst(p.decisions),
+        livLine:lv ? lv.nom + ' le ' + fmt(lv.date) + ' : ' + lv.ok + ' tests sur ' + lv.total + ' validés.' : 'Aucune livraison suivie.',
+        echanges:p.echanges.map(e => ({ date:fmt(e[0]), sens:e[1], objet:e[2], contact:e[3] })),
+        hasLiv:!!lv, livNom:lv ? lv.nom : '', livDate:lv ? fmt(lv.date) : '', livOk:lv ? lv.ok : 0, livTotal:lv ? lv.total : 0,
+        livStatut:lv ? ((lv.ko || lv.nj) ? 'Pas encore prête' : 'Prête') : '', livDetail:lv ? lv.ko + ' KO · ' + lv.nj + ' non joués' : '',
+        livAria:lv ? lv.ok + ' tests OK, ' + lv.ko + ' KO, ' + lv.nj + ' non joués sur ' + lv.total : '', wOk:lv ? lv.ok / lv.total * 100 : 0, wKo:lv ? lv.ko / lv.total * 100 : 0, wNj:lv ? lv.nj / lv.total * 100 : 0,
+        todos:p.todos.map(t => ({ titre:t[1], date:fmt(t[2]), type:t[3], done:!!s.done[t[0]], tcls:s.done[t[0]] ? 'done-t' : '', toggle:() => self.setState({ done:Object.assign({}, s.done, { [t[0]]: !s.done[t[0]] }) }) })),
+        hasTests:p.id === 'p2', lines,
+        hasClaude:!!cl, noClaude:!cl, cDate:cl ? fmt(cl.date) : '', cFresh:cl ? cl.fresh : '', cDec:cl ? lst(cl.dec) : [], cQ:cl ? lst(cl.q) : [], cR:cl ? lst(cl.r) : [],
+        cAct:cl ? cl.act.map(a => ({ t:a[0], meta:'Échéance ' + fmt(a[1]) + ' · ' + a[2] + ' · proposition', add:() => self.notify('Action ajoutée aux to-dos de ' + p.nom + '.') })) : [] };
+    };
+    const pr = mkProj(pr0);
+    const tabsDef = [['overview', 'Vue d\'ensemble'], ['echanges', 'Échanges'], ['todos', 'To-dos et recette'], ['budget', 'Budget'], ['claude', 'Claude']];
+    const tabs = tabsDef.map(t => ({ label:t[1], cls:'tab' + (s.tab === t[0] ? ' is-on' : ''), sel:s.tab === t[0], go:() => self.setState({ tab:t[0] }) }));
+    const filtDef = [['all', 'Tous (18)'], ['OK', 'OK (14)'], ['KO', 'KO (2)'], ['NJ', 'Non joués (2)']];
+    const chips = filtDef.map(c => ({ label:c[1], cls:'chip' + (s.filt === c[0] ? ' is-on' : ''), on:s.filt === c[0], go:() => self.setState({ filt:c[0] }) }));
+    const tests = TESTS.filter(t => s.filt === 'all' || t[2] === s.filt).map(t => ({ id:t[0], nom:t[1], statut:t[2] === 'OK' ? 'OK' : t[2] === 'KO' ? 'KO' : 'Prêt, non joué', cls:'pill' + (t[2] === 'KO' ? ' ko' : ''), preuve:t[2] === 'KO' ? 'Capture jointe' : t[2] === 'OK' ? 'Preuve archivée' : '' }));
+
+    // Panneau latéral
+    const pp = s.panel ? mkProj(PM[s.panel]) : mkProj(PM.p1);
+    pp.echanges = pp.echanges.slice(0, 2);
+
+    // Réunion
+    const order = sortedP();
+    const mp0 = order[Math.min(s.mi, 7)];
+    const relOf = (pid) => { const r = RELS.filter(x => x.pid === pid)[0]; return r ? '1 en attente depuis ' + bizSince(r.sent, TODAY) + ' jours ouvrés' : 'Aucune'; };
+    const mRows = order.map(p => ({ nom:p.nom, client:p.client, hcls:HC[p.sante], hlabel:HL[p.sante], raison:p.raison, ech:fmt(p.ech[0]) + ' · ' + p.ech[1], pct:pct(p), rel:RELS.filter(x => x.pid === p.id).length ? '1' : '0', open:() => self.openProject(p.id) }));
+    const mpd = mkProj(mp0);
+    const mp = Object.assign({}, mpd, { echLine:fmt(mp0.ech[0]) + ' · ' + mp0.ech[1], budLine:mp0.conso + ' j consommés sur ' + mp0.prevu + ' j (' + pct(mp0) + ' %), reste à faire ' + mp0.raf + ' j, écart ' + mpd.ecart + '.', attente:relOf(mp0.id) });
+    const sec = s.sec, late = sec < 0, abs = Math.abs(sec);
+    const timerText = (late ? '+' : '') + String(Math.floor(abs / 60)).padStart(2, '0') + ':' + String(abs % 60).padStart(2, '0');
+    const mActs = s.acts.filter(a => a.pid === mp0.id).map(a => ({ titre:a.titre, projet:PM[a.pid].nom, date:fmt(a.date) }));
+    const rep = (() => {
+      const L = []; L.push('Compte rendu – Réunion hebdomadaire du ' + fmt(MEET_DATE) + '/2026'); L.push('');
+      const c = { rouge:0, orange:0, vert:0 }; P.forEach(p => { c[p.sante]++; }); L.push('Synthèse : ' + c.rouge + ' projets rouges, ' + c.orange + ' orange, ' + c.vert + ' verts.'); L.push('');
+      const quiet = [];
+      order.forEach(p => { const n = (s.notes[p.id] || '').trim(), d = s.decs[p.id] || []; if (!n && !d.length) { quiet.push(p.nom); return; } L.push(p.nom + ' (' + p.client + ') – ' + HL[p.sante]); if (n) L.push('  Notes : ' + n); d.forEach(x => L.push('  Décision : ' + x)); L.push(''); });
+      if (quiet.length) { L.push('Sans remarque : ' + quiet.join(', ') + '.'); L.push(''); }
+      L.push('Actions');
+      if (!s.acts.length) L.push('- Aucune action créée.'); s.acts.forEach(a => L.push('- ' + a.titre + ' – ' + PM[a.pid].nom + ' – échéance ' + fmt(a.date) + ' – responsable : Léopold'));
+      return L.join('\n');
+    })();
+
+    // Palette
+    const pal = this.paletteItems(); const pi = Math.min(s.pi, Math.max(pal.length - 1, 0));
+    const palItems = pal.map((c, i) => ({ label:c.label, hint:c.hint, cls:'pal-it' + (i === pi ? ' cur' : ''), run:() => c.fn() }));
+
+    // Graphiques de l'accueil
+    const CIRC = 2 * Math.PI * 46;
+    let cum = 0;
+    const donutSegs = ['rouge', 'orange', 'vert'].map(k => { const n = P.filter(p => p.sante === k).length; const len = Math.max(n / P.length * CIRC - 4, 0); const seg = { hcls:HC[k], dash:len.toFixed(1) + ' ' + CIRC.toFixed(1), off:(-cum).toFixed(1) }; cum += n / P.length * CIRC; return seg; });
+    const legendItems = ['rouge', 'orange', 'vert'].map(k => ({ hcls:HC[k], n:P.filter(p => p.sante === k).length, label:HL[k].toLowerCase() + (k === 'vert' ? 's' : '') }));
+    const days = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08'];
+    const loadOf = (d) => ACTIONS.filter(a => a.date === d && (!s.pf || a.pid === s.pf)).length + ECHS.filter(e => e.date === d && (!s.pf || e.pid === s.pf)).length + RELS.filter(r => r.butoir === d && (!s.pf || r.pid === s.pf)).length;
+    const barItems = days.map(d => { const n = loadOf(d); return { n, h:Math.max(4, n * 20), cls:d === TODAY ? 'today' : '', label:fmt(d) }; });
+    const weekAria = 'Charge par jour : ' + barItems.map(b => b.label + ', ' + b.n).join(' ; ');
+    const tileItems = sortedP().map(p => ({ nom:p.nom, sub:HL[p.sante] + ' · budget ' + pct(p) + ' %', hcls:HC[p.sante], dash:(Math.min(pct(p), 100) / 100 * 87.96).toFixed(1) + ' 88', cls:'tile' + (s.pf === p.id ? ' on' : ''), on:s.pf === p.id, aria:p.nom + ', santé ' + HL[p.sante].toLowerCase() + ', budget à ' + pct(p) + ' %', go:() => self.setState({ pf:s.pf === p.id ? null : p.id }) }));
+
+    const isErr = s.sim === 'error', isLoad = s.sim === 'loading', ready = !isLoad;
+    const errTitle = scr === 'inbox' ? 'Ce fichier n\'a pas pu être lu.' : 'Les données n\'ont pas pu être actualisées.';
+    const errText = scr === 'inbox' ? 'Le fichier est resté intact dans le dossier de dépôt. Vous pouvez réessayer la lecture ou l\'ignorer.' : 'Les chiffres affichés datent du 27/11. Vous pouvez réessayer maintenant ou continuer avec ces données.';
+
+    return {
+      theme:s.theme, themeLabel:s.theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre', themeIcon:s.theme === 'dark' ? 'i-sun' : 'i-moon',
+      toggleTheme:() => self.setState({ theme:s.theme === 'dark' ? 'light' : 'dark' }), onRootKey:(e) => self.onRootKey(e),
+      navTop:[mkNav('today', 'Aujourd\'hui', 'today'), mkNav('dash', 'Tableau de bord', 'dash')],
+      navBottom:[mkNav('inbox', 'Boîte d\'entrée', 'inbox', pendingN), mkNav('meeting', 'Réunion', 'meeting'), mkNav('relances', 'Relances', 'bell', relsAll.length)],
+      sideProjects:sortedP().map(p => ({ nom:p.nom, hcls:HC[p.sante], aria:p.nom + ', santé ' + HL[p.sante].toLowerCase(), tip:healthTip(p), cls:'nav-item proj-item' + (s.panel === p.id || (scr === 'project' && s.pid === p.id) ? ' is-on' : ''), open:() => self.setState({ panel:p.id }) })),
+      title, subtitle, isProject:scr === 'project', backToDash:() => self.go('dash'), openPal:() => self.setState({ pal:true, q:'', pi:0 }),
+      isError:isErr, isLoading:isLoad, errTitle, errText, retry:() => { self.simulate('loading'); self.notify('Données actualisées.'); }, dismissErr:() => self.setState({ sim:'none' }),
+
+      showRel:ready && (scr === 'today' || scr === 'relances'), isToday:scr === 'today', actions:acts,
+      donut:donutSegs, legend:legendItems, bars:barItems, weekAria:weekAria, tiles:tileItems,
+      allCls:'tile tile-all' + (s.pf ? '' : ' on'), allOn:!s.pf, clearPf:() => self.setState({ pf:null }),
+      pfOn:!!s.pf, pfName:s.pf ? PM[s.pf].nom : '', openPf:() => self.openProject(s.pf), actCount:nAct + ' à faire',
+      echeances:ECHS.filter(e => !s.pf || e.pid === s.pf).map(e => ({ date:fmt(e.date), label:e.label, projet:PM[e.pid].nom, extra:e.extra, open:() => self.setState({ panel:e.pid }) })), goDash:() => self.go('dash'),
+      rels:relCards, noRel:relCards.length === 0, relCount:relCards.length + ' sur 5 maximum', importer:() => self.importer(), resetRel:() => self.setState({ snooze:{}, recu:{} }),
+
+      showDash:ready && scr === 'dash', nAct, nEch:ECHS.length, nRel:relsAll.length, goToday:() => self.go('today'), goRel:() => self.go('relances'),
+      cards, weeks, lanes, ferieLeft:frLeft('2026-12-25'), todayLeft:frLeft(TODAY),
+      budgets:bud, sortLabel:s.sort === 'ecart' ? 'Trié par écart' : 'Trié par nom', toggleSort:() => self.setState({ sort:s.sort === 'ecart' ? 'nom' : 'ecart' }),
+      exportCsv:() => self.notify('Budgets exportés en CSV dans le dossier Documents (simulation).'),
+
+      showInbox:ready && scr === 'inbox', dropCls:s.drag ? 'on' : '',
+      onDragOver:(e) => { e.preventDefault(); if (!self.state.drag) self.setState({ drag:true }); }, onDragLeave:() => self.setState({ drag:false }),
+      onDrop:(e) => { e.preventDefault(); self.setState({ drag:false, sim:'loading' }); clearTimeout(self._sim); self._sim = setTimeout(() => { self.setState({ sim:'none' }); self.notify('Dépôt simulé : l\'analyse locale prend moins de 2 secondes par mail.'); }, 1200); },
+      inboxEmpty:pendingN === 0, inboxHas:pendingN > 0, inbox:inboxItems, inboxKey:(e) => self.inboxKey(e), resetDemo:() => self.resetDemo(),
+      hasDone:s.hasDone && doneN > 0, doneCount:doneN + ' élément' + (doneN > 1 ? 's' : '') + ' traité' + (doneN > 1 ? 's' : '') + ' dans cet import. Annulable en bloc pendant 30 jours.', undoBtn:() => self.undoLast(),
+
+      showProject:ready && scr === 'project', pr, tabs, tabOverview:s.tab === 'overview', tabEchanges:s.tab === 'echanges', tabTodos:s.tab === 'todos', tabBudget:s.tab === 'budget', tabClaude:s.tab === 'claude',
+      chips, tests, forceLiv:() => self.notify('Forcer une livraison demande un motif, consigné au journal (simulation).'), goInbox:() => self.go('inbox'),
+
+      showMeeting:ready && scr === 'meeting', mSummary:s.mode === 'summary', mProject:s.mode === 'project', mReport:s.mode === 'report', mRows, mp, mPos:(Math.min(s.mi, 7) + 1) + ' sur 8',
+      mProg:order.map((p, i) => ({ cls:i <= s.mi ? 'on' : '' })),
+      mStart:() => self.setState({ mode:'project', mi:0, sec:300, run:true }),
+      timerText, timerCls:'timer' + (late ? ' late' : ''), runIcon:s.run ? 'i-pause' : 'i-play', runLabel:s.run ? 'Mettre en pause' : 'Reprendre',
+      mToggle:() => self.setState({ run:!s.run }), mResetT:() => self.setState({ sec:300 }),
+      mNotes:s.notes[mp0.id] || '', setNotes:(e) => self.setState({ notes:Object.assign({}, s.notes, { [mp0.id]: e.target.value }) }),
+      mDecIn:s.decIn, setDecIn:(e) => self.setState({ decIn:e.target.value }), mDecs:lst(s.decs[mp0.id] || []),
+      decKey:(e) => { if (e.key === 'Enter' && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); const v = self.state.decIn.trim(); if (v) self.setState({ decs:Object.assign({}, s.decs, { [mp0.id]: (s.decs[mp0.id] || []).concat([v]) }), decIn:'' }); } },
+      mActIn:s.actIn, setActIn:(e) => self.setState({ actIn:e.target.value }), mActDue:s.actDue, setActDue:(e) => self.setState({ actDue:e.target.value }), mActs,
+      actKey:(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); const v = self.state.actIn.trim(); if (v) { self.setState({ acts:s.acts.concat([{ titre:v, pid:mp0.id, date:addBiz(MEET_DATE, parseInt(self.state.actDue, 10)) }]), actIn:'' }); self.notify('Action créée : elle rejoint la vue Aujourd\'hui.'); } } },
+      mPrev:() => { if (s.mi > 0) self.setState({ mi:s.mi - 1, sec:300, run:true }); else self.setState({ mode:'summary', run:false }); },
+      mNext:() => { if (s.mi < 7) self.setState({ mi:s.mi + 1, sec:300, run:true }); else self.setState({ mode:'report', run:false }); }, mNextLabel:s.mi < 7 ? 'Projet suivant' : 'Terminer et générer le compte rendu',
+      mBack:() => self.setState({ mode:'project', mi:7 }), reportText:rep, copyReport:() => self.copyText(rep, () => self.notify('Compte rendu copié, prêt à coller dans un e-mail.')),
+
+      hasPanel:!!s.panel, pp, closePanel:() => self.setState({ panel:null }),
+      openFiche:() => self.openProject(s.panel), openFicheClaude:() => self.openProject(s.panel, 'claude'),
+
+      pal:s.pal, q:s.q, setQ:(e) => self.setState({ q:e.target.value, pi:0 }), closePal:() => self.setState({ pal:false }), stop:(e) => e.stopPropagation(),
+      palItems, palEmpty:palItems.length === 0,
+      palKey:(e) => { const n = palItems.length; if (e.key === 'ArrowDown') { e.preventDefault(); self.setState({ pi:Math.min(pi + 1, n - 1) }); } else if (e.key === 'ArrowUp') { e.preventDefault(); self.setState({ pi:Math.max(pi - 1, 0) }); } else if (e.key === 'Enter') { e.preventDefault(); if (pal[pi]) pal[pi].fn(); } },
+
+      hasToast:!!s.toast, toast:s.toast || '', canUndo:s.canUndo, toastUndo:() => { const u = self._undo; self.setState({ toast:null }); if (u) u(); }
+    };
+  }
+  openProject(id, tab) { this.setState({ screen:'project', pid:id, tab:tab || 'overview', panel:null, filt:'all', sim:'none' }); }
+}
+</script>
+
+
+</body></html>
