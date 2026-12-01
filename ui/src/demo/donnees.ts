@@ -179,3 +179,15 @@ export const BOITE: ElementDemo[] = [
     actions: [{ libelle: "Créer la tâche « Traiter : Nous souhaitons ajouter la gestion des acomptes ; pouvez-vous chiffrer ? »" }],
     estEnvoye: false, attenteProposee: false, indiceAttente: "" } },
 ];
+
+/** Clients de démonstration (domaines fictifs en .example). */
+export const CLIENTS = [
+  { id: "c1", nom: "Cordier Logistique", domaines: ["cordier-logistique.example"], poids: 4, delaiRelance: 3 },
+  { id: "c2", nom: "Maison Verdier", domaines: ["maison-verdier.example"], poids: 3, delaiRelance: 3 },
+  { id: "c3", nom: "Bâtir Sud", domaines: ["bati-sud.example"], poids: 3, delaiRelance: 3 },
+  { id: "c4", nom: "Mutuelle Pyrénées", domaines: ["mutuelle-pyrenees.example"], poids: 4, delaiRelance: 3 },
+  { id: "c5", nom: "Laboratoires Sérac", domaines: ["laboratoires-serac.example"], poids: 2, delaiRelance: 3 },
+  { id: "c6", nom: "Aéro Composites Tarn", domaines: ["aero-composites.example"], poids: 3, delaiRelance: 5 },
+  { id: "c7", nom: "Courtage Occitanie", domaines: ["courtage-occitanie.example"], poids: 4, delaiRelance: 3 },
+  { id: "c8", nom: "Cabinet Lavigne", domaines: ["cabinet-lavigne.example"], poids: 2, delaiRelance: 3 },
+];

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Cockpit.Application.Import;
+using Cockpit.Application.Saisie;
 using Cockpit.Application.TableauDeBord;
 
 namespace Cockpit.Application.Tests.TableauDeBord;
@@ -94,5 +95,41 @@ public partial class ContratInterfaceTests
         Assert.Equal(ChampsTs("ElementBoite"), ChampsCs(element));
         Assert.Equal(ChampsTs("VueBoite"), ChampsCs(new VueBoite([], [])));
         Assert.Equal(ChampsTs("ResultatTraitement"), ChampsCs(new ResultatTraitement(Guid.Empty, "", null)).Where(c => c != "elementId").ToHashSet());
+    }
+
+    [Fact]
+    public void Fiche_projet_et_referentiel_ont_les_memes_champs_des_deux_cotes()
+    {
+        var resume = new ProjetResumeVue("id", "n", "c", Sante, null, Budget, "", "", "", "", [], []);
+        var seuils = new SeuilsVue(85, 100, 5, true);
+        Assert.Equal(ChampsTs("Seuils"), ChampsCs(seuils));
+        Assert.Equal(ChampsTs("FicheProjet"), ChampsCs(new FicheProjetVue("", "", "", "Libre", "actif", 0, [], null, seuils, resume, [], [], [], [], [])));
+        Assert.Equal(ChampsTs("JalonFiche"), ChampsCs(new JalonSaisiVue("", "", "", "jalon", false)));
+        Assert.Equal(ChampsTs("Lot"), ChampsCs(new LotVue("", "", 0, 0, 0, "")));
+        Assert.Equal(ChampsTs("AvenantFiche"), ChampsCs(new AvenantVue("", "", 0, false)));
+        Assert.Equal(ChampsTs("TacheFiche"), ChampsCs(new TacheVue("", "", null, "normale", false, null, null)));
+        Assert.Equal(ChampsTs("ClientFiche"), ChampsCs(new ClientVue("", "", [], 3, 3, 0)));
+        Assert.Equal(ChampsTs("RegleFiche"), ChampsCs(new RegleVue("", "expediteur", "", "", "", "")));
+        Assert.Equal(ChampsTs("ImportFiche"), ChampsCs(new ImportVue("", "", "", "", false, true)));
+        Assert.Equal(ChampsTs("AbsenceFiche"), ChampsCs(new AbsenceVue("", "", "", "conge", false, false, "")));
+        Assert.Equal(ChampsTs("Reglages"), ChampsCs(new ReglagesVue("", [], false, false, [])));
+        Assert.Equal(ChampsTs("ProjetListe"), ChampsCs(new ProjetListeVue("", "", "", "actif")));
+        Assert.Equal(ChampsTs("Methode"), ChampsCs(new MethodeVue("Libre", true, "")));
+        Assert.Equal(ChampsTs("Referentiel"), ChampsCs(new ReferentielVue([], [], [], [], new ReglagesVue("", [], false, false, []), [])));
+        Assert.Equal(ChampsTs("ResultatRecherche"), ChampsCs(new ResultatRechercheVue("", "", "", "", "", null)));
+        Assert.Equal(ChampsTs("ResultatSaisie"), ChampsCs(new ResultatSaisie("")));
+    }
+
+    [Fact]
+    public void Saisies_ont_les_memes_champs_des_deux_cotes()
+    {
+        Assert.Equal(ChampsTs("SaisieProjet"), ChampsCs(new SaisieProjet(null, "", Guid.Empty, "Libre", "actif", 0, [], null, 85, 100, 5, true)));
+        Assert.Equal(ChampsTs("SaisieClient"), ChampsCs(new SaisieClient(null, "", [], 3, 3)));
+        Assert.Equal(ChampsTs("SaisieJalon"), ChampsCs(new SaisieJalon(null, Guid.Empty, "", default, "jalon", false, false)));
+        Assert.Equal(ChampsTs("SaisieLot"), ChampsCs(new SaisieLot(null, Guid.Empty, "", 0, 0, 0)));
+        Assert.Equal(ChampsTs("SaisieAvenant"), ChampsCs(new SaisieAvenant(null, Guid.Empty, "", 1, false)));
+        Assert.Equal(ChampsTs("SaisieTache"), ChampsCs(new SaisieTache(null, null, "", null, "normale", false, false)));
+        Assert.Equal(ChampsTs("SaisieReglages"), ChampsCs(new SaisieReglages("", [], false, false)));
+        Assert.Equal(ChampsTs("SaisieAbsence"), ChampsCs(new SaisieAbsence(null, default, default, "conge", false, false)));
     }
 }

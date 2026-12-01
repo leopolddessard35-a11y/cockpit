@@ -162,12 +162,276 @@ export interface FichierDepose {
   contenuBase64: string;
 }
 
+// ---------- Saisie : fiche projet et réglages ----------
+
+export type Priorite = "haute" | "normale" | "basse";
+export type StatutProjet = "actif" | "termine" | "archive";
+
+export interface Seuils {
+  /** Pourcentages du budget prévu (85 et 100 par défaut). */
+  seuilAlerte: number;
+  seuilCritique: number;
+  /** Échéance « proche », en jours ouvrés. */
+  joursEcheanceProche: number;
+  /** Les tâches en retard comptent dans la santé (décision A28). */
+  tachesEnRetard: boolean;
+}
+
+export interface JalonFiche {
+  id: string;
+  libelle: string;
+  date: DateIso;
+  type: "jalon" | "livraison";
+  atteint: boolean;
+}
+
+/** Lot d'évolutions ou ligne budgétaire, en jours. */
+export interface Lot {
+  id: string;
+  libelle: string;
+  prevu: number;
+  consomme: number;
+  resteAFaire: number;
+  majLe: DateIso;
+}
+
+export interface AvenantFiche {
+  id: string;
+  libelle: string;
+  jours: number;
+  signe: boolean;
+}
+
+export interface TacheFiche {
+  id: string;
+  titre: string;
+  echeance: DateIso | null;
+  priorite: Priorite;
+  faite: boolean;
+  /** Référence du ticket d'origine, s'il vient d'un outil de support. */
+  reference: string | null;
+  statut: string | null;
+}
+
+export interface FicheProjet {
+  id: string;
+  nom: string;
+  clientId: string;
+  methode: string;
+  statut: StatutProjet;
+  budgetInitial: number;
+  motsCles: string[];
+  lienClaude: string | null;
+  seuils: Seuils;
+  resume: ProjetResume;
+  jalons: JalonFiche[];
+  lots: Lot[];
+  avenants: AvenantFiche[];
+  taches: TacheFiche[];
+  echanges: Echange[];
+}
+
+export interface ClientFiche {
+  id: string;
+  nom: string;
+  domaines: string[];
+  poids: number;
+  delaiRelance: number;
+  /** Nombre de projets rattachés. */
+  projets: number;
+}
+
+export interface RegleFiche {
+  id: string;
+  type: "expediteur" | "domaine" | "motCle";
+  valeur: string;
+  projetId: string;
+  projet: string;
+  libelle: string;
+}
+
+export interface ImportFiche {
+  id: string;
+  /** Date et heure locales, AAAA-MM-JJTHH:mm. */
+  date: string;
+  nomFichier: string;
+  compteRendu: string;
+  annule: boolean;
+  annulable: boolean;
+}
+
+export interface AbsenceFiche {
+  id: string;
+  debut: DateIso;
+  fin: DateIso;
+  type: "conge" | "rtt" | "autre";
+  debutApresMidi: boolean;
+  finMidi: boolean;
+  libelle: string;
+}
+
+export interface Reglages {
+  nom: string;
+  adresses: string[];
+  lundiPentecoteTravaille: boolean;
+  feriesAlsaceMoselle: boolean;
+  absences: AbsenceFiche[];
+}
+
+export interface ProjetListe {
+  id: string;
+  nom: string;
+  client: string;
+  statut: StatutProjet;
+}
+
+export interface Methode {
+  nom: string;
+  disponible: boolean;
+  precision: string;
+}
+
+export interface Referentiel {
+  projets: ProjetListe[];
+  clients: ClientFiche[];
+  regles: RegleFiche[];
+  imports: ImportFiche[];
+  reglages: Reglages;
+  methodes: Methode[];
+}
+
+export interface ResultatRecherche {
+  id: string;
+  projetId: string;
+  projet: string;
+  titre: string;
+  /** Extrait, mots trouvés entre crochets. */
+  extrait: string;
+  date: DateIso | null;
+}
+
+// Saisies envoyées à l'hôte (id null = création).
+
+export interface SaisieProjet {
+  id: string | null;
+  nom: string;
+  clientId: string;
+  methode: string;
+  statut: StatutProjet;
+  budgetInitial: number;
+  motsCles: string[];
+  lienClaude: string | null;
+  seuilAlerte: number;
+  seuilCritique: number;
+  joursEcheanceProche: number;
+  tachesEnRetard: boolean;
+}
+
+export interface SaisieClient {
+  id: string | null;
+  nom: string;
+  domaines: string[];
+  poids: number;
+  delaiRelance: number;
+}
+
+export interface SaisieJalon {
+  id: string | null;
+  projetId: string;
+  libelle: string;
+  date: DateIso;
+  type: "jalon" | "livraison";
+  atteint: boolean;
+  /** Garder la date même si elle tombe un jour non ouvré (après avertissement, CDC §16). */
+  confirmerJourNonOuvre: boolean;
+}
+
+export interface SaisieLot {
+  id: string | null;
+  projetId: string;
+  libelle: string;
+  prevu: number;
+  consomme: number;
+  resteAFaire: number;
+}
+
+export interface SaisieAvenant {
+  id: string | null;
+  projetId: string;
+  libelle: string;
+  jours: number;
+  signe: boolean;
+}
+
+export interface SaisieTache {
+  id: string | null;
+  projetId: string | null;
+  titre: string;
+  echeance: DateIso | null;
+  priorite: Priorite;
+  faite: boolean;
+  confirmerJourNonOuvre: boolean;
+}
+
+export interface SaisieReglages {
+  nom: string;
+  adresses: string[];
+  lundiPentecoteTravaille: boolean;
+  feriesAlsaceMoselle: boolean;
+}
+
+export interface SaisieAbsence {
+  id: string | null;
+  debut: DateIso;
+  fin: DateIso;
+  type: "conge" | "rtt" | "autre";
+  debutApresMidi: boolean;
+  finMidi: boolean;
+}
+
+export type EntiteSupprimable = "projet" | "client" | "jalon" | "lot" | "avenant" | "tache" | "absence" | "regle";
+
+export type Commande =
+  | { type: "projet.enregistrer"; saisie: SaisieProjet }
+  | { type: "client.enregistrer"; saisie: SaisieClient }
+  | { type: "jalon.enregistrer"; saisie: SaisieJalon }
+  | { type: "lot.enregistrer"; saisie: SaisieLot }
+  | { type: "avenant.enregistrer"; saisie: SaisieAvenant }
+  | { type: "tache.enregistrer"; saisie: SaisieTache }
+  | { type: "reglages.enregistrer"; saisie: SaisieReglages }
+  | { type: "absence.enregistrer"; saisie: SaisieAbsence }
+  | { type: "regle.modifier"; id: string; projetId: string }
+  | { type: "supprimer"; entite: EntiteSupprimable; id: string }
+  | { type: "restaurer"; entite: EntiteSupprimable; id: string }
+  | { type: "import.annuler"; id: string };
+
+/**
+ * Résultat d'une commande : message de confirmation, ou avertissement à confirmer
+ * (date non ouvrée) avec la date proposée à la place ; enregistre = false dans ce cas.
+ */
+export interface ResultatSaisie {
+  message: string;
+  id: string | null;
+  avertissement: string | null;
+  dateProposee: DateIso | null;
+  enregistre: boolean;
+}
+
+/** Saisie refusée par l'hôte : message clair et champ concerné, pour l'afficher à côté. */
+export class ErreurSaisie extends Error {
+  constructor(message: string, public readonly champ: string | null = null) {
+    super(message);
+    this.name = "ErreurSaisie";
+  }
+}
+
 /** Événements poussés par le bus de l'hôte : les vues se rafraîchissent sans rechargement (CDC §8). */
 export type Evenement =
   | { type: "actions.modifiees" }
   | { type: "relances.modifiees" }
   | { type: "import.termine"; nouveaux: number; doublons: number }
-  | { type: "boite.modifiee" };
+  | { type: "boite.modifiee" }
+  | { type: "donnees.modifiees"; projetId: string | null };
 
 export interface Pont {
   /** Nom de la source affiché en pied de barre latérale. */
@@ -187,5 +451,11 @@ export interface Pont {
   ignorerElement(id: string): Promise<ResultatTraitement>;
   /** Annule le dernier classement ou le dernier « Ignorer » ; null s'il n'y a rien à annuler. */
   annulerDernierClassement(): Promise<ResultatTraitement | null>;
+  fiche(projetId: string): Promise<FicheProjet>;
+  referentiel(): Promise<Referentiel>;
+  /** Recherche plein texte dans les échanges classés (mails, captures, textes collés). */
+  rechercher(texte: string): Promise<ResultatRecherche[]>;
+  /** Exécute une saisie ; rejette avec ErreurSaisie si elle est refusée. */
+  executer(commande: Commande): Promise<ResultatSaisie>;
   abonner(ecouteur: (evenement: Evenement) => void): () => void;
 }

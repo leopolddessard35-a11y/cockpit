@@ -1,47 +1,176 @@
-import type { DateIso, Evenement, Instantane, Pont, ResultatTraitement } from "../pont/contrat";
-import { ACTIONS, AUJOURDHUI, BOITE, DEBUT_FRISE, ECHEANCES, FERIES, JALONS, JOURS_OUVRES_A_VENIR, PROJETS, RELANCES } from "./donnees";
+import {
+  ErreurSaisie,
+  type AbsenceFiche, type Action, type AvenantFiche, type ClientFiche, type Commande, type DateIso, type Evenement,
+  type FicheProjet, type ImportFiche, type Instantane, type JalonFiche, type Lot, type Pont, type Priorite,
+  type ProjetResume, type Referentiel, type RegleFiche, type ResultatSaisie, type ResultatTraitement, type StatutProjet,
+} from "../pont/contrat";
+import {
+  ACTIONS, AUJOURDHUI, BOITE, CLIENTS, DEBUT_FRISE, ECHEANCES, FERIES, JALONS, JOURS_OUVRES_A_VENIR, PROJETS, RELANCES,
+} from "./donnees";
 
 /**
- * Pont de démonstration : sert le jeu de données des maquettes, en mémoire, pour l'aperçu
- * dans un navigateur et pour les tests de l'interface. Aucune donnée n'est enregistrée.
+ * Pont de démonstration : sert le jeu de données des maquettes en mémoire, pour l'aperçu dans un navigateur
+ * et pour les tests de l'interface. Les saisies modifient cette mémoire le temps de la visite ; rien n'est enregistré.
+ * Les règles de saisie reprennent celles du moteur C# (messages identiques), en version simplifiée.
  */
 
-// Réplique minimale du calendrier, uniquement pour dater un report dans l'aperçu.
-// L'application utilise Cockpit.Domain.Calendrier.
-const FERIES_DEMO = new Set(["2026-12-25", "2027-01-01"]);
+// ---------- Réplique minimale du calendrier (l'application utilise Cockpit.Domain.Calendrier) ----------
+const FERIES_DEMO = new Map([["2026-12-25", "Noël"], ["2027-01-01", "Jour de l'an"]]);
+const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const date = (iso: DateIso) => new Date(`${iso}T12:00:00Z`);
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const jm = (d: DateIso) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+const jourLong = (d: DateIso) => `${JOURS[date(d).getUTCDay()]} ${jm(d)}`;
+const decaler = (d: DateIso, n: number) => {
+  const x = date(d);
+  x.setUTCDate(x.getUTCDate() + n);
+  return iso(x);
+};
+
 function ajouterJoursOuvres(depart: DateIso, n: number): DateIso {
-  const d = new Date(`${depart}T12:00:00Z`);
+  let d = depart;
   while (n > 0) {
-    d.setUTCDate(d.getUTCDate() + 1);
-    const iso = d.toISOString().slice(0, 10);
-    if (d.getUTCDay() % 6 !== 0 && !FERIES_DEMO.has(iso)) n--;
+    d = decaler(d, 1);
+    if (date(d).getUTCDay() % 6 !== 0 && !FERIES_DEMO.has(d)) n--;
   }
-  return d.toISOString().slice(0, 10);
+  return d;
 }
 
+const nombre = (n: number) => String(n).replace(".", ",");
+const accord = (n: number, s: string, p: string) => (n < 2 ? s : p);
+const normaliser = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+interface ProjetDemo {
+  id: string; nom: string; clientId: string; methode: string; statut: StatutProjet; budgetInitial: number;
+  motsCles: string[]; lienClaude: string | null; seuilAlerte: number; seuilCritique: number; joursEcheanceProche: number;
+  tachesEnRetard: boolean; source: ProjetResume | null;
+}
+interface TacheDemo { id: string; projetId: string | null; titre: string; type: Action["type"]; echeance: DateIso | null; priorite: Priorite; faite: boolean; reference: string | null; statut: string | null }
+
 export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
-  const faites = new Set<string>();
-  const masquees = new Set<string>();
   const ecouteurs = new Set<(e: Evenement) => void>();
-  const traites: string[] = [];
-  const nomProjet = (id: string) => PROJETS.find((p) => p.id === id)?.nom ?? "ce projet";
-  const accord = (n: number) => `${n} action${n > 1 ? "s" : ""} ajoutée${n > 1 ? "s" : ""}`;
-  const apercu = "Aperçu : les fichiers ne sont pas analysés ici. Dans l'application, ils sont lus sur votre poste, sans envoi sur Internet.";
   const attendre = <T>(valeur: T) =>
     new Promise<T>((r) => (options.delaiMs ? setTimeout(() => r(valeur), options.delaiMs) : r(valeur)));
   const emettre = (e: Evenement) => ecouteurs.forEach((f) => f(e));
+  const modifie = (projetId: string | null) => emettre({ type: "donnees.modifiees", projetId });
+  let compteur = 0;
+  const nouvelId = (prefixe: string) => `${prefixe}-${++compteur}`;
+
+  // ---------- État en mémoire ----------
+  const clients: ClientFiche[] = CLIENTS.map((c) => ({ ...c, projets: 0 }));
+  const projets: ProjetDemo[] = PROJETS.map((p) => ({
+    id: p.id, nom: p.nom, clientId: clients.find((c) => c.nom === p.client)!.id, methode: "Libre", statut: "actif",
+    budgetInitial: p.budget.prevu, motsCles: [], lienClaude: null, seuilAlerte: 85, seuilCritique: 100, joursEcheanceProche: 5,
+    tachesEnRetard: true, source: p,
+  }));
+  const jalons: (JalonFiche & { projetId: string })[] = JALONS.map((j, i) => ({ id: `j${i + 1}`, projetId: j.projetId, libelle: j.libelle, date: j.date, type: j.type, atteint: false }));
+  const lots: (Lot & { projetId: string })[] = PROJETS.flatMap((p) => p.budget.lignes.map((l, i) => ({
+    id: `${p.id}-l${i + 1}`, projetId: p.id, libelle: l.libelle, prevu: l.prevu, consomme: l.consomme, resteAFaire: l.resteAFaire, majLe: p.budget.majLe ?? AUJOURDHUI,
+  })));
+  const avenants: (AvenantFiche & { projetId: string })[] = [{ id: "av1", projetId: "p1", libelle: "DC-07 – gestion des acomptes", jours: 12, signe: false }];
+  const taches: TacheDemo[] = ACTIONS.map((a) => ({ id: a.id, projetId: a.projetId, titre: a.titre, type: a.type, echeance: a.echeance, priorite: a.id === "a1" ? "haute" : "normale", faite: false, reference: null, statut: null }));
+  const reglages = { nom: "Léopold", adresses: ["leopold@cabinet-conseil.example"], lundiPentecoteTravaille: false, feriesAlsaceMoselle: false };
+  const absences: AbsenceFiche[] = [{ id: "ab1", debut: "2026-12-28", fin: "2026-12-31", type: "conge", debutApresMidi: false, finMidi: false, libelle: "Congé du 28/12 au 31/12 (4 jours ouvrés)" }];
+  const regles: RegleFiche[] = [{ id: "r-1", type: "expediteur", valeur: "julien.fabre@maison-verdier.example", projetId: "p2", projet: "", libelle: "" }];
+  const imports: ImportFiche[] = [
+    { id: "im1", date: "2026-11-30T17:02", nomFichier: "Éléments reçus du 30-11 (6 mails).msg", compteRendu: "6 nouveaux, 2 doublons", annule: false, annulable: true },
+    { id: "im2", date: "2026-11-27T09:14", nomFichier: "export-tickets-27-11.csv", compteRendu: "1 nouveau, 0 doublon", annule: false, annulable: true },
+    { id: "im3", date: "2026-10-20T08:51", nomFichier: "budget-octobre.xlsx", compteRendu: "1 nouveau, 0 doublon", annule: false, annulable: false },
+  ];
+  const corbeille = new Map<string, () => void>();
+  const faites = new Set<string>();
+  const masquees = new Set<string>();
+  const traites: string[] = [];
+
+  const nomProjet = (id: string) => projets.find((p) => p.id === id)?.nom ?? "ce projet";
+  const projetExistant = (id: string | null) => {
+    const p = projets.find((x) => x.id === id);
+    if (!p) throw new ErreurSaisie("Ce projet n'existe plus. Actualiser la vue.", "projetId");
+    return p;
+  };
+  const requis = (valeur: string, champ: string, message: string) => {
+    const v = valeur.trim();
+    if (!v) throw new ErreurSaisie(message, champ);
+    return v;
+  };
+  const jourNonOuvre = (d: DateIso): ResultatSaisie | null => {
+    const absence = absences.find((a) => a.debut <= d && d <= a.fin);
+    const ferie = FERIES_DEMO.get(d);
+    const jour = date(d).getUTCDay();
+    const motif = jour === 6 ? "samedi" : jour === 0 ? "dimanche" : ferie ? `jour férié : ${ferie}` : absence ? (absence.type === "rtt" ? "RTT" : "congé") : null;
+    if (!motif) return null;
+    let propose = decaler(d, -1);
+    while (date(propose).getUTCDay() % 6 === 0 || FERIES_DEMO.has(propose) || absences.some((a) => a.debut <= propose && propose <= a.fin)) propose = decaler(propose, -1);
+    return { message: "Rien n'a été enregistré.", id: null, avertissement: `Le ${jourLong(d)} n'est pas un jour ouvré (${motif}). Ramener l'échéance au ${jourLong(propose)} ?`, dateProposee: propose, enregistre: false };
+  };
+  const ok = (message: string, id: string | null = null): ResultatSaisie => ({ message, id, avertissement: null, dateProposee: null, enregistre: true });
+
+  function retirer<T extends { id: string }>(liste: T[], id: string, message: (e: T) => string, projetId: (e: T) => string | null): ResultatSaisie {
+    const i = liste.findIndex((e) => e.id === id);
+    if (i < 0) throw new ErreurSaisie("Cet élément n'existe plus. Actualiser la vue.");
+    const [element] = liste.splice(i, 1);
+    corbeille.set(id, () => liste.splice(i, 0, element!));
+    modifie(projetId(element!));
+    return ok(message(element!), id);
+  }
+
+  // ---------- Vues calculées ----------
+  function budget(p: ProjetDemo) {
+    const ls = lots.filter((l) => l.projetId === p.id);
+    const av = avenants.filter((a) => a.projetId === p.id);
+    const signes = av.filter((a) => a.signe);
+    const prevu = (p.budgetInitial || ls.reduce((s, l) => s + l.prevu, 0)) + signes.reduce((s, a) => s + a.jours, 0);
+    const consomme = ls.reduce((s, l) => s + l.consomme, 0);
+    const resteAFaire = ls.reduce((s, l) => s + l.resteAFaire, 0);
+    const projection = consomme + resteAFaire;
+    const ecart = projection - prevu;
+    const nonSignes = av.length - signes.length;
+    const texte = av.length === 0 ? "aucun" : [signes.length ? `${signes.length} ${accord(signes.length, "signé", "signés")} (+${nombre(signes.reduce((s, a) => s + a.jours, 0))} j)` : "", nonSignes ? `${nonSignes} non ${accord(nonSignes, "signé", "signés")}` : ""].filter(Boolean).join(", ");
+    return {
+      prevu, consomme, resteAFaire, projection, ecart,
+      ecartPourcent: prevu ? Math.round((ecart / prevu) * 100) : 0, pourcentage: prevu ? Math.round((consomme / prevu) * 100) : 0,
+      avenants: texte, majLe: ls.length ? ls.map((l) => l.majLe).sort().at(-1)! : null,
+      lignes: ls.map((l) => ({ libelle: l.libelle, prevu: l.prevu, consomme: l.consomme, resteAFaire: l.resteAFaire })),
+    };
+  }
+
+  function resume(p: ProjetDemo): ProjetResume {
+    const prochain = jalons.filter((j) => j.projetId === p.id && !j.atteint && j.date >= AUJOURDHUI).sort((a, b) => a.date.localeCompare(b.date))[0];
+    const base = p.source;
+    return {
+      id: p.id, nom: p.nom, client: clients.find((c) => c.id === p.clientId)?.nom ?? "",
+      // Dans l'aperçu, la santé des projets des maquettes reste celle des maquettes ; un nouveau projet est vert.
+      sante: base?.sante ?? { niveau: "vert", raison: "Aucune condition d'alerte.", infoBulle: "Vert : aucune condition d'alerte." },
+      prochaineEcheance: prochain ? { date: prochain.date, libelle: prochain.libelle } : null,
+      budget: budget(p),
+      depuisLundi: base?.depuisLundi ?? "Aucune activité depuis lundi.", blocage: base?.blocage ?? "Aucun.",
+      aDecider: base?.aDecider ?? "Aucune question ouverte.", attente: base?.attente ?? "Aucune attente client.",
+      decisions: base?.decisions ?? [], echanges: base?.echanges ?? [],
+    };
+  }
+
+  const actifs = () => projets.filter((p) => p.statut === "actif");
+  const RANG = { rouge: 0, orange: 1, vert: 2 } as const;
 
   return {
     source: "demonstration",
     instantane(): Promise<Instantane> {
+      const resumes = actifs().map(resume).sort((a, b) =>
+        RANG[a.sante.niveau] - RANG[b.sante.niveau] || (a.prochaineEcheance?.date ?? "9999").localeCompare(b.prochaineEcheance?.date ?? "9999"));
+      const ids = new Set(resumes.map((r) => r.id));
+      const horizon = JOURS_OUVRES_A_VENIR.at(-1)!;
       return attendre({
         aujourdhui: AUJOURDHUI,
         dernierImport: "hier 17 h",
-        projets: PROJETS,
-        actions: ACTIONS.map((a) => ({ ...a, faite: faites.has(a.id) })),
-        echeances: ECHEANCES,
-        jalons: JALONS,
-        relances: RELANCES.filter((r) => !masquees.has(r.id)).slice(0, 5),
+        projets: resumes,
+        actions: taches
+          .filter((t) => !t.projetId || ids.has(t.projetId))
+          .filter((t) => (!t.faite && !faites.has(t.id) && (!t.echeance || t.echeance <= horizon)) || faites.has(t.id))
+          .sort((a, b) => (a.priorite === "haute" ? 0 : 1) - (b.priorite === "haute" ? 0 : 1) || (a.echeance ?? "9999").localeCompare(b.echeance ?? "9999"))
+          .map((t) => ({ id: t.id, titre: t.reference ? `${t.reference} · ${t.titre}` : t.titre, projetId: t.projetId, type: t.type, echeance: t.echeance, faite: faites.has(t.id) })),
+        echeances: ECHEANCES.filter((e) => ids.has(e.projetId)),
+        jalons: jalons.filter((j) => ids.has(j.projetId) && j.date >= DEBUT_FRISE && j.date <= decaler(DEBUT_FRISE, 41)).map((j) => ({ projetId: j.projetId, date: j.date, libelle: j.libelle, type: j.type })),
+        relances: RELANCES.filter((r) => !masquees.has(r.id) && ids.has(r.projetId)).slice(0, 5),
         joursOuvresAVenir: JOURS_OUVRES_A_VENIR,
         feries: FERIES,
         debutFrise: DEBUT_FRISE,
@@ -66,22 +195,24 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
       emettre({ type: "relances.modifiees" });
     },
     async boite() {
-      const projets = PROJETS.map((p) => ({ id: p.id, nom: p.nom })).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
-      return attendre({ elements: BOITE.filter((b) => !traites.includes(b.element.id)).map((b) => b.element), projets });
+      const liste = actifs().map((p) => ({ id: p.id, nom: p.nom })).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+      return attendre({ elements: BOITE.filter((b) => !traites.includes(b.element.id)).map((b) => b.element), projets: liste });
     },
     async importerFichiers(fichiers) {
+      const apercu = "Aperçu : les fichiers ne sont pas analysés ici. Dans l'application, ils sont lus sur votre poste, sans envoi sur Internet.";
       return { message: `${fichiers.length} fichier${fichiers.length > 1 ? "s" : ""} reçu${fichiers.length > 1 ? "s" : ""}. ${apercu}`, erreurs: [] };
     },
     async importerTexte() {
-      return { message: `Texte reçu. ${apercu}`, erreurs: [] };
+      return { message: "Texte reçu. Aperçu : les fichiers ne sont pas analysés ici. Dans l'application, ils sont lus sur votre poste, sans envoi sur Internet.", erreurs: [] };
     },
     async validerElement(id, projetId): Promise<ResultatTraitement> {
       const b = BOITE.find((x) => x.element.id === id)!;
       traites.push(id);
       emettre({ type: "boite.modifiee" });
+      const n = b.element.actions.length;
       const corrige = b.element.projetPropose !== projetId && b.adresse;
       return {
-        message: `Classé dans ${nomProjet(projetId)} · ${accord(b.element.actions.length)}.`,
+        message: `Classé dans ${nomProjet(projetId)} · ${n} ${accord(n, "action ajoutée", "actions ajoutées")}.`,
         regleCreee: corrige ? `Règle créée : ${b.adresse} sera proposé pour « ${nomProjet(projetId)} ». Vous pourrez la modifier.` : null,
       };
     },
@@ -94,6 +225,210 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
       if (!traites.pop()) return null;
       emettre({ type: "boite.modifiee" });
       return { message: "Classement annulé : l'élément est de retour dans la boîte d'entrée.", regleCreee: null };
+    },
+
+    // ---------- Saisie ----------
+    async fiche(projetId): Promise<FicheProjet> {
+      const p = projetExistant(projetId);
+      return attendre({
+        id: p.id, nom: p.nom, clientId: p.clientId, methode: p.methode, statut: p.statut, budgetInitial: p.budgetInitial,
+        motsCles: p.motsCles, lienClaude: p.lienClaude,
+        seuils: { seuilAlerte: p.seuilAlerte, seuilCritique: p.seuilCritique, joursEcheanceProche: p.joursEcheanceProche, tachesEnRetard: p.tachesEnRetard },
+        resume: resume(p),
+        jalons: jalons.filter((j) => j.projetId === p.id).sort((a, b) => a.date.localeCompare(b.date)).map(({ projetId: _, ...j }) => j),
+        lots: lots.filter((l) => l.projetId === p.id).sort((a, b) => a.libelle.localeCompare(b.libelle, "fr")).map(({ projetId: _, ...l }) => l),
+        avenants: avenants.filter((a) => a.projetId === p.id).map(({ projetId: _, ...a }) => a),
+        taches: taches.filter((t) => t.projetId === p.id)
+          .map((t) => ({ id: t.id, titre: t.titre, echeance: t.echeance, priorite: t.priorite, faite: t.faite || faites.has(t.id), reference: t.reference, statut: t.statut }))
+          .sort((a, b) => Number(a.faite) - Number(b.faite) || (a.echeance ?? "9999").localeCompare(b.echeance ?? "9999")),
+        echanges: resume(p).echanges,
+      });
+    },
+    async referentiel(): Promise<Referentiel> {
+      return attendre({
+        projets: projets.map((p) => ({ id: p.id, nom: p.nom, client: clients.find((c) => c.id === p.clientId)?.nom ?? "", statut: p.statut }))
+          .sort((a, b) => a.statut.localeCompare(b.statut) || a.nom.localeCompare(b.nom, "fr")),
+        clients: clients.map((c) => ({ ...c, projets: projets.filter((p) => p.clientId === c.id).length })).sort((a, b) => a.nom.localeCompare(b.nom, "fr")),
+        regles: regles.map((r) => ({ ...r, projet: nomProjet(r.projetId), libelle: `Expéditeur ${r.valeur} → « ${nomProjet(r.projetId)} »` })),
+        imports: imports.map((i) => ({ ...i })),
+        reglages: { ...reglages, absences: absences.map((a) => ({ ...a })) },
+        methodes: [
+          { nom: "Libre", disponible: true, precision: "" },
+          { nom: "Kanban", disponible: false, precision: "Disponible en phase 2" },
+          { nom: "Cycle en V", disponible: false, precision: "Disponible en phase 2" },
+          { nom: "Agile", disponible: false, precision: "Disponible en phase 2" },
+        ],
+      });
+    },
+    async rechercher(texte) {
+      const mots = normaliser(texte).split(/\s+/).filter(Boolean);
+      if (!mots.length) return [];
+      return projets.flatMap((p) => (p.source?.echanges ?? [])
+        .filter((e) => mots.every((m) => normaliser(`${e.objet} ${e.contact}`).includes(m)))
+        .map((e, i) => ({ id: `${p.id}-e${i}`, projetId: p.id, projet: p.nom, titre: e.objet, extrait: `${e.sens} · ${e.contact}`, date: e.date })));
+    },
+    async executer(commande: Commande): Promise<ResultatSaisie> {
+      switch (commande.type) {
+        case "projet.enregistrer": {
+          const s = commande.saisie;
+          const nom = requis(s.nom, "nom", "Le nom du projet est vide. Saisir un nom, par exemple « Portail Fournisseurs ».");
+          if (!clients.some((c) => c.id === s.clientId)) throw new ErreurSaisie("Choisir le client du projet, ou créer le client d'abord dans Réglages, Clients.", "clientId");
+          if (projets.some((p) => p.id !== s.id && normaliser(p.nom) === normaliser(nom))) throw new ErreurSaisie(`Un projet s'appelle déjà « ${nom} ». Choisir un autre nom.`, "nom");
+          if (s.seuilCritique <= s.seuilAlerte) throw new ErreurSaisie("Le seuil critique doit être supérieur au seuil d'alerte (par défaut 85 % et 100 %).", "seuilCritique");
+          if (s.lienClaude && !/^https:\/\//.test(s.lienClaude)) throw new ErreurSaisie("Le lien vers le projet Claude doit être une adresse https://. Le copier depuis la barre d'adresse de Claude.", "lienClaude");
+          const existant = projets.find((p) => p.id === s.id);
+          const donnees = { nom, clientId: s.clientId, methode: s.methode, statut: s.statut, budgetInitial: s.budgetInitial, motsCles: s.motsCles.filter((m) => m.trim()), lienClaude: s.lienClaude || null, seuilAlerte: s.seuilAlerte, seuilCritique: s.seuilCritique, joursEcheanceProche: s.joursEcheanceProche, tachesEnRetard: s.tachesEnRetard };
+          if (existant) Object.assign(existant, donnees);
+          else projets.push({ id: nouvelId("p"), source: null, ...donnees });
+          const id = existant?.id ?? projets.at(-1)!.id;
+          modifie(id);
+          return ok(existant ? `Projet « ${nom} » enregistré.` : `Projet « ${nom} » créé.`, id);
+        }
+        case "client.enregistrer": {
+          const s = commande.saisie;
+          const nom = requis(s.nom, "nom", "Le nom du client est vide. Saisir le nom de l'entreprise cliente.");
+          const domaines = s.domaines.map((d) => d.trim().toLowerCase().replace(/^.*@/, "")).filter(Boolean);
+          const invalide = domaines.find((d) => !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d));
+          if (invalide) throw new ErreurSaisie(`« ${invalide} » n'est pas un domaine de messagerie. Saisir la partie après @, par exemple « cordier-logistique.fr ».`, "domaines");
+          const existant = clients.find((c) => c.id === s.id);
+          const donnees = { nom, domaines: [...new Set(domaines)], poids: s.poids, delaiRelance: s.delaiRelance };
+          if (existant) Object.assign(existant, donnees);
+          else clients.push({ id: nouvelId("c"), projets: 0, ...donnees });
+          modifie(null);
+          return ok(existant ? `Client « ${nom} » enregistré.` : `Client « ${nom} » créé.`, existant?.id ?? clients.at(-1)!.id);
+        }
+        case "jalon.enregistrer": {
+          const s = commande.saisie;
+          projetExistant(s.projetId);
+          const libelle = requis(s.libelle, "libelle", "Le libellé du jalon est vide. Saisir par exemple « Comité de pilotage » ou « Livraison lot 2 ».");
+          if (!s.date) throw new ErreurSaisie("Choisir la date du jalon.", "date");
+          if (!s.confirmerJourNonOuvre && !s.atteint) {
+            const avertissement = jourNonOuvre(s.date);
+            if (avertissement) return avertissement;
+          }
+          const existant = jalons.find((j) => j.id === s.id);
+          const donnees = { projetId: s.projetId, libelle, date: s.date, type: s.type, atteint: s.atteint };
+          if (existant) Object.assign(existant, donnees);
+          else jalons.push({ id: nouvelId("j"), ...donnees });
+          modifie(s.projetId);
+          const livraison = s.type === "livraison";
+          return ok(`${livraison ? "Livraison" : "Jalon"} « ${libelle} » enregistré${livraison ? "e" : ""} au ${jourLong(s.date)}.`, existant?.id ?? jalons.at(-1)!.id);
+        }
+        case "lot.enregistrer": {
+          const s = commande.saisie;
+          projetExistant(s.projetId);
+          const libelle = requis(s.libelle, "libelle", "Le libellé est vide. Saisir par exemple « Lot d'évolutions 12 » ou « Spécifications ».");
+          for (const [champ, valeur, nom] of [["prevu", s.prevu, "Le prévu"], ["consomme", s.consomme, "Le consommé"], ["resteAFaire", s.resteAFaire, "Le reste à faire"]] as const) {
+            if (valeur < 0) throw new ErreurSaisie(`${nom} ne peut pas être négatif. Saisir un nombre de jours, 0 compris.`, champ);
+          }
+          if (lots.some((l) => l.projetId === s.projetId && l.id !== s.id && normaliser(l.libelle) === normaliser(libelle))) {
+            throw new ErreurSaisie(`Une ligne « ${libelle} » existe déjà dans ce projet. La modifier, ou choisir un autre libellé.`, "libelle");
+          }
+          const existant = lots.find((l) => l.id === s.id);
+          const donnees = { projetId: s.projetId, libelle, prevu: s.prevu, consomme: s.consomme, resteAFaire: s.resteAFaire, majLe: AUJOURDHUI };
+          if (existant) Object.assign(existant, donnees);
+          else lots.push({ id: nouvelId("l"), ...donnees });
+          modifie(s.projetId);
+          return ok(`« ${libelle} » enregistré : ${nombre(s.consomme)} j consommés sur ${nombre(s.prevu)} j.`, existant?.id ?? lots.at(-1)!.id);
+        }
+        case "avenant.enregistrer": {
+          const s = commande.saisie;
+          projetExistant(s.projetId);
+          const libelle = requis(s.libelle, "libelle", "Le libellé de l'avenant est vide. Saisir par exemple « DC-07 – gestion des acomptes ».");
+          if (s.jours <= 0) throw new ErreurSaisie("Le nombre de jours de l'avenant doit être supérieur à zéro.", "jours");
+          const existant = avenants.find((a) => a.id === s.id);
+          const donnees = { projetId: s.projetId, libelle, jours: s.jours, signe: s.signe };
+          if (existant) Object.assign(existant, donnees);
+          else avenants.push({ id: nouvelId("av"), ...donnees });
+          modifie(s.projetId);
+          return ok(`Avenant « ${libelle} » (${nombre(s.jours)} j) enregistré, ${s.signe ? "compté dans le budget prévu" : "non signé : pas encore compté dans le budget prévu"}.`, existant?.id ?? avenants.at(-1)!.id);
+        }
+        case "tache.enregistrer": {
+          const s = commande.saisie;
+          const titre = requis(s.titre, "titre", "Le titre est vide. Saisir quelques mots pour décrire la tâche.");
+          if (s.projetId) projetExistant(s.projetId);
+          if (!s.confirmerJourNonOuvre && !s.faite && s.echeance) {
+            const avertissement = jourNonOuvre(s.echeance);
+            if (avertissement) return avertissement;
+          }
+          const existante = taches.find((t) => t.id === s.id);
+          const donnees = { projetId: s.projetId, titre, echeance: s.echeance, priorite: s.priorite, faite: s.faite };
+          if (existante) Object.assign(existante, donnees);
+          else taches.push({ id: nouvelId("t"), type: "Tâche", reference: null, statut: null, ...donnees });
+          if (s.faite) faites.add(existante?.id ?? taches.at(-1)!.id);
+          else faites.delete(existante?.id ?? "");
+          modifie(s.projetId);
+          return ok(existante ? `Tâche « ${titre} » enregistrée.` : `Tâche « ${titre} » créée.`, existante?.id ?? taches.at(-1)!.id);
+        }
+        case "reglages.enregistrer": {
+          const s = commande.saisie;
+          const adresses = s.adresses.map((a) => a.trim().toLowerCase()).filter(Boolean);
+          const invalide = adresses.find((a) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a));
+          if (invalide) throw new ErreurSaisie(`« ${invalide} » n'est pas une adresse de messagerie complète. Saisir par exemple « prenom.nom@entreprise.fr ».`, "adresses");
+          Object.assign(reglages, { nom: s.nom.trim(), adresses: [...new Set(adresses)], lundiPentecoteTravaille: s.lundiPentecoteTravaille, feriesAlsaceMoselle: s.feriesAlsaceMoselle });
+          modifie(null);
+          return ok("Réglages enregistrés.");
+        }
+        case "absence.enregistrer": {
+          const s = commande.saisie;
+          if (!s.debut || !s.fin) throw new ErreurSaisie("Choisir les dates de début et de fin.", s.debut ? "fin" : "debut");
+          if (s.fin < s.debut) throw new ErreurSaisie(`La période d'absence se termine le ${s.fin.split("-").reverse().join("/")}, avant son début le ${s.debut.split("-").reverse().join("/")}. Corriger la date de fin.`, "fin");
+          let jours = 0;
+          for (let d = s.debut; d <= s.fin; d = decaler(d, 1)) {
+            if (date(d).getUTCDay() % 6 !== 0 && !FERIES_DEMO.has(d)) jours += (d === s.debut && s.debutApresMidi) || (d === s.fin && s.finMidi) ? 0.5 : 1;
+          }
+          const nom = s.type === "conge" ? "Congé" : s.type === "rtt" ? "RTT" : "Absence";
+          const periode = s.debut === s.fin ? `le ${jm(s.debut)}${s.debutApresMidi ? " après-midi" : s.finMidi ? " matin" : ""}` : `du ${jm(s.debut)}${s.debutApresMidi ? " après-midi" : ""} au ${jm(s.fin)}${s.finMidi ? " midi" : ""}`;
+          const libelle = `${nom} ${periode} (${nombre(jours)} ${accord(jours, "jour ouvré", "jours ouvrés")})`;
+          const existante = absences.find((a) => a.id === s.id);
+          const donnees = { debut: s.debut, fin: s.fin, type: s.type, debutApresMidi: s.debutApresMidi, finMidi: s.finMidi, libelle };
+          if (existante) Object.assign(existante, donnees);
+          else absences.push({ id: nouvelId("ab"), ...donnees });
+          absences.sort((a, b) => a.debut.localeCompare(b.debut));
+          modifie(null);
+          return ok(`${nom} du ${jourLong(s.debut)} au ${jourLong(s.fin)} enregistré : ${nombre(jours)} ${accord(jours, "jour ouvré", "jours ouvrés")} d'absence.`, existante?.id ?? absences.at(-1)!.id);
+        }
+        case "regle.modifier": {
+          const regle = regles.find((r) => r.id === commande.id);
+          if (!regle) throw new ErreurSaisie("Cette règle n'existe plus. Actualiser la liste des règles.");
+          regle.projetId = projetExistant(commande.projetId).id;
+          modifie(null);
+          return ok(`Règle modifiée : ${regle.valeur} sera proposé pour « ${nomProjet(regle.projetId)} ».`);
+        }
+        case "supprimer": {
+          const id = commande.id;
+          switch (commande.entite) {
+            case "projet": return retirer(projets, id, (p) => `Projet « ${p.nom} » supprimé. Il reste récupérable pendant 30 jours.`, (p) => p.id);
+            case "client": {
+              const c = clients.find((x) => x.id === id);
+              const n = projets.filter((p) => p.clientId === id).length;
+              if (c && n) throw new ErreurSaisie(`« ${c.nom} » a ${n} ${accord(n, "projet", "projets")}. Rattacher ces projets à un autre client avant de supprimer celui-ci.`);
+              return retirer(clients, id, (x) => `Client « ${x.nom} » supprimé.`, () => null);
+            }
+            case "jalon": return retirer(jalons, id, (j) => `« ${j.libelle} » supprimé.`, (j) => j.projetId);
+            case "lot": return retirer(lots, id, (l) => `« ${l.libelle} » supprimé.`, (l) => l.projetId);
+            case "avenant": return retirer(avenants, id, (a) => `Avenant « ${a.libelle} » supprimé.`, (a) => a.projetId);
+            case "tache": return retirer(taches, id, (t) => `Tâche « ${t.titre} » supprimée.`, (t) => t.projetId);
+            case "absence": return retirer(absences, id, (a) => `${a.type === "conge" ? "Congé" : a.type === "rtt" ? "RTT" : "Absence"} du ${jourLong(a.debut)} supprimé.`, () => null);
+            case "regle": return retirer(regles, id, (r) => `Règle « ${r.valeur} » supprimée.`, () => null);
+          }
+          break;
+        }
+        case "restaurer": {
+          corbeille.get(commande.id)?.();
+          corbeille.delete(commande.id);
+          modifie(null);
+          return ok("Suppression annulée.", commande.id);
+        }
+        case "import.annuler": {
+          const i = imports.find((x) => x.id === commande.id);
+          if (!i?.annulable) throw new ErreurSaisie("Cet import date de plus de 30 jours : il ne peut plus être annulé en bloc. Supprimer les éléments concernés un par un depuis leur projet.");
+          Object.assign(i, { annule: true, annulable: false });
+          modifie(null);
+          return ok("Import annulé : ses éléments sont retirés. Les fichiers pourront être réimportés.");
+        }
+      }
+      throw new ErreurSaisie("Cette action n'est pas disponible dans l'aperçu.");
     },
     abonner(ecouteur) {
       ecouteurs.add(ecouteur);

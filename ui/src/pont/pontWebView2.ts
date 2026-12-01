@@ -1,4 +1,4 @@
-import type { Evenement, Instantane, Pont, ResultatTraitement, VueBoite } from "./contrat";
+import { ErreurSaisie, type Commande, type Evenement, type FicheProjet, type Instantane, type Pont, type Referentiel, type ResultatRecherche, type ResultatSaisie, type ResultatTraitement, type VueBoite } from "./contrat";
 
 /**
  * Pont vers l'hôte .NET, par la messagerie de WebView2 (JSON-RPC simplifié).
@@ -15,6 +15,8 @@ interface Reponse {
   id?: number;
   resultat?: unknown;
   erreur?: string;
+  /** Champ concerné par une saisie refusée. */
+  champ?: string;
   evenement?: Evenement;
 }
 
@@ -38,7 +40,7 @@ export function creerPontWebView2(canal: CanalWebView): Pont {
     const attente = enAttente.get(message.id);
     if (!attente) return;
     enAttente.delete(message.id);
-    if (message.erreur) attente.rejeter(new Error(message.erreur));
+    if (message.erreur) attente.rejeter(message.champ !== undefined ? new ErreurSaisie(message.erreur, message.champ) : new Error(message.erreur));
     else attente.resoudre(message.resultat);
   });
 
@@ -63,6 +65,10 @@ export function creerPontWebView2(canal: CanalWebView): Pont {
     validerElement: (id, projetId, attente) => appeler<ResultatTraitement>("validerElement", { id, projetId, attente }),
     ignorerElement: (id) => appeler<ResultatTraitement>("ignorerElement", { id }),
     annulerDernierClassement: () => appeler<ResultatTraitement | null>("annulerDernierClassement"),
+    fiche: (projetId) => appeler<FicheProjet>("fiche", { projetId }),
+    referentiel: () => appeler<Referentiel>("referentiel"),
+    rechercher: (texte) => appeler<ResultatRecherche[]>("rechercher", { texte }),
+    executer: (commande: Commande) => appeler<ResultatSaisie>("executer", { commande }),
     abonner(ecouteur) {
       ecouteurs.add(ecouteur);
       return () => ecouteurs.delete(ecouteur);
