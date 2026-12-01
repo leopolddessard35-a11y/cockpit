@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     Infrastructure locale : base SQLite chiffrée (SQLCipher, AES-256), recherche plein texte FTS5,
-    journal d'opérations. Aucun accès réseau.
+    journal d'opérations, lecture des fichiers importés. Aucun accès réseau.
   -->
   <PropertyGroup>
     <RootNamespace>Cockpit.Infrastructure</RootNamespace>
@@ -11,9 +11,15 @@
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.15" />
     <!-- Dernière version communautaire de SQLCipher (gelée en 2.1.11) : voir docs/decisions/0001-sqlcipher.md -->
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlcipher" Version="2.1.11" />
+    <!-- Lecture locale des fichiers importés (licences MIT) -->
+    <PackageReference Include="MimeKit" Version="4.18.2" />
+    <PackageReference Include="MsgReader" Version="6.2.1" />
+    <PackageReference Include="Ical.Net" Version="5.2.4" />
+    <PackageReference Include="ExcelDataReader" Version="3.9.0" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Cockpit.Domain\Cockpit.Domain.csproj" />
+    <ProjectReference Include="..\Cockpit.Application\Cockpit.Application.csproj" />
   </ItemGroup>
 </Project>

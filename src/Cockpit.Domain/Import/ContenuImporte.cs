@@ -32,6 +32,12 @@ public sealed record Adresse(string Nom, string Email)
 /// <summary>Pièce jointe lue, identifiée par l'empreinte de son contenu (stockée une seule fois, CDC §8).</summary>
 public sealed record PieceJointe(string Nom, long Taille, string Empreinte);
 
+/// <summary>Réunion lue dans une invitation .ics (CDC §3).</summary>
+public sealed record Reunion(DateTimeOffset Debut, DateTimeOffset? Fin, string? Lieu);
+
+/// <summary>Données tabulaires lues dans un .csv ou un .xlsx (budgets, plannings).</summary>
+public sealed record Tableau(IReadOnlyList<string> Colonnes, IReadOnlyList<IReadOnlyList<string>> Lignes);
+
 /// <summary>
 /// Contenu lu par un lecteur de fichier (mail, invitation, capture, tableur, texte collé), avant classement.
 /// L'original reste intact ; ceci n'en est que la lecture (CDC §3, §9).
@@ -53,6 +59,9 @@ public sealed record ContenuImporte
 
     /// <summary>Empreinte des octets du fichier, pour les contenus sans identifiant de message (captures, tableurs).</summary>
     public string? EmpreinteFichier { get; init; }
+
+    public Reunion? Reunion { get; init; }
+    public Tableau? Tableau { get; init; }
 
     /// <summary>Réponse automatique d'absence, à ignorer pour la clôture d'une attente (CDC §7).</summary>
     public bool ReponseAutomatique { get; init; }

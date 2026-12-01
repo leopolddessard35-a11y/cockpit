@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Services d'application : cas d'usage (import, boîte d'entrée, tableau de bord), bus d'événements
+    et ports (interfaces) implémentés par l'infrastructure et l'hôte Windows. Sans interface graphique.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Cockpit.Application</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Cockpit.Domain\Cockpit.Domain.csproj" />
+  </ItemGroup>
+</Project>
