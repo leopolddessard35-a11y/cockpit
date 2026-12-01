@@ -1,0 +1,349 @@
+using Cockpit.Application.Evenements;
+using Cockpit.Application.Ports;
+using Cockpit.Domain.Commun;
+using Cockpit.Domain.Import;
+using Cockpit.Domain.Projets;
+
+namespace Cockpit.Application.Import;
+
+/// <summary>Choix de l'utilisateur à la validation : actions gardées et case « J'attends une réponse ».</summary>
+/// <param name="ActionsRetenues">Index des actions suggérées à appliquer ; toutes si <c>null</c>.</param>
+/// <param name="Attente">Case « J'attends une réponse » ; la proposition de l'application si <c>null</c>.</param>
+public sealed record ChoixValidation(IReadOnlySet<int>? ActionsRetenues = null, bool? Attente = null);
+
+/// <summary>Résultat affiché à l'utilisateur après un traitement, avec un message prêt à afficher.</summary>
+public sealed record ResultatTraitement(Guid ElementId, string Message, string? RegleCreee = null);
+
+/// <summary>
+/// Boîte d'entrée (CDC §3, §10) : valider d'un geste (Entrée), corriger le projet (ce qui crée une règle visible),
+/// ignorer, annuler le dernier classement (Retour arrière), annuler un import en bloc pendant 30 jours.
+/// </summary>
+public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, BusEvenements bus)
+{
+    /// <summary>Durée pendant laquelle un import reste annulable en bloc (CDC §3).</summary>
+    public static readonly TimeSpan DureeAnnulationImport = TimeSpan.FromDays(30);
+
+    private readonly Stack<Guid> _historique = new();
+
+    /// <summary>Éléments à valider, du plus récent au plus ancien.</summary>
+    public IReadOnlyList<ElementBoite> AValider() =>
+        entrepot.Lister<ElementBoite>()
+            .Where(e => e.Etat == EtatElement.AValider)
+            .OrderByDescending(e => e.Contenu.Date ?? DateTimeOffset.MinValue)
+            .ToList();
+
+    public ResultatTraitement Valider(Guid elementId, Guid projetId, ChoixValidation? choix = null)
+    {
+        choix ??= new ChoixValidation();
+        ResultatTraitement? resultat = null;
+
+        entrepot.EnTransaction(() =>
+        {
+            var element = ElementATraiter(elementId);
+            var projet = entrepot.Lire<Projet>(projetId)
+                ?? throw new InvalidOperationException("Ce projet n'existe plus. Choisir un autre projet dans la liste.");
+            var effets = new List<Effet>();
+            var aujourdhui = horloge.Aujourdhui;
+            var contenu = element.Contenu;
+
+            var echange = new Echange
+            {
+                ProjetId = projetId,
+                Type = contenu.Source switch
+                {
+                    TypeSource.Calendrier => TypeEchange.Reunion,
+                    TypeSource.Capture => TypeEchange.Capture,
+                    TypeSource.Tableur => TypeEchange.Tableur,
+                    TypeSource.TexteColle => TypeEchange.TexteColle,
+                    _ => TypeEchange.Mail,
+                },
+                Sens = element.Sens,
+                Date = contenu.Date ?? horloge.Maintenant,
+                Expediteur = contenu.De,
+                Destinataires = [.. contenu.A, .. contenu.Cc],
+                Objet = contenu.Objet,
+                Texte = contenu.Corps,
+                Empreinte = element.Empreinte,
+                FilId = element.FilId,
+                MessageId = contenu.MessageId,
+                ImportId = element.ImportId,
+                EmpreinteOriginal = element.EmpreinteOriginal,
+                NomFichier = contenu.NomFichier,
+                PiecesJointes = contenu.PiecesJointes,
+            };
+            Creer(echange, effets);
+            entrepot.IndexerTexte("echange", echange.Id,
+                $"{contenu.Objet}\n{contenu.De}\n{contenu.Corps}\n{string.Join(' ', contenu.PiecesJointes.Select(p => p.Nom))}");
+
+            var appliquees = 0;
+            for (var i = 0; i < element.Actions.Count; i++)
+            {
+                if (choix.ActionsRetenues is { } retenues && !retenues.Contains(i))
+                {
+                    continue;
+                }
+
+                appliquees += Appliquer(element.Actions[i], element, projetId, echange, aujourdhui, effets);
+            }
+
+            var avecAttente = element.Sens == Sens.Envoye && (choix.Attente ?? element.AttenteProposee);
+            if (avecAttente)
+            {
+                var ouverture = element.Actions.FirstOrDefault(a => a.Type == TypeAction.OuvrirAttente);
+                Creer(new Attente
+                {
+                    ProjetId = projetId,
+                    EchangeId = echange.Id,
+                    Attendu = ouverture?.Titre ?? Objet.Nettoyer(contenu.Objet),
+                    EnvoyeLe = DateOnly.FromDateTime((contenu.Date ?? horloge.Maintenant).ToLocalTime().DateTime),
+                    Contact = contenu.A.FirstOrDefault(),
+                    Butoir = ouverture?.Echeance,
+                }, effets);
+                appliquees++;
+            }
+
+            var regle = ApprendreRegle(element, projet, effets);
+
+            entrepot.Enregistrer(element with
+            {
+                Etat = EtatElement.Valide,
+                ProjetRetenu = projetId,
+                TraiteLe = horloge.Maintenant,
+                Effets = effets,
+            });
+
+            var message = $"Classé dans {projet.Nom} · {appliquees} {Formats.Accorder(appliquees, "action ajoutée", "actions ajoutées")}.";
+            resultat = new ResultatTraitement(elementId, message, regle);
+        });
+
+        _historique.Push(elementId);
+        bus.Publier(new ElementTraite(elementId));
+        bus.Publier(new DonneesProjetModifiees(projetId));
+        return resultat!;
+    }
+
+    public ResultatTraitement Ignorer(Guid elementId)
+    {
+        entrepot.EnTransaction(() =>
+        {
+            var element = ElementATraiter(elementId);
+            entrepot.Enregistrer(element with { Etat = EtatElement.Ignore, TraiteLe = horloge.Maintenant, Effets = [] });
+        });
+
+        _historique.Push(elementId);
+        bus.Publier(new ElementTraite(elementId));
+        return new ResultatTraitement(elementId, "Élément ignoré. Il reste dans l'historique d'import pendant 30 jours.");
+    }
+
+    /// <summary>Annule le dernier classement ou le dernier « Ignorer » (Retour arrière, Ctrl+Z).</summary>
+    public ResultatTraitement? AnnulerDernier()
+    {
+        while (_historique.Count > 0)
+        {
+            var id = _historique.Pop();
+            var element = entrepot.Lire<ElementBoite>(id);
+            if (element is null || element.Etat == EtatElement.AValider)
+            {
+                continue;
+            }
+
+            entrepot.EnTransaction(() => Defaire(element));
+            bus.Publier(new ClassementAnnule(id));
+            bus.Publier(new DonneesProjetModifiees(element.ProjetRetenu));
+            return new ResultatTraitement(id, "Classement annulé : l'élément est de retour dans la boîte d'entrée.");
+        }
+
+        return null;
+    }
+
+    /// <summary>Annule un import en bloc : tout ce qu'il a créé est retiré, il pourra être réimporté (CDC §3).</summary>
+    public ResultatTraitement AnnulerImport(Guid importId)
+    {
+        var retires = 0;
+        entrepot.EnTransaction(() =>
+        {
+            var import = entrepot.Lire<Domain.Import.Import>(importId)
+                ?? throw new InvalidOperationException("Cet import est introuvable. Actualiser le journal des imports.");
+            if (import.Etat == EtatImport.Annule)
+            {
+                throw new InvalidOperationException("Cet import a déjà été annulé.");
+            }
+
+            if (horloge.Maintenant - import.Date > DureeAnnulationImport)
+            {
+                throw new InvalidOperationException(
+                    $"L'import du {import.Date.LocalDateTime:dd/MM/yyyy} date de plus de 30 jours : il ne peut plus être annulé en bloc. " +
+                    "Supprimer les éléments concernés un par un depuis leur projet.");
+            }
+
+            foreach (var element in entrepot.Lister<ElementBoite>().Where(e => e.ImportId == importId))
+            {
+                if (element.Etat == EtatElement.Valide)
+                {
+                    Defaire(element);
+                }
+
+                entrepot.RetirerEmpreinte(element.Empreinte);
+                entrepot.Supprimer<ElementBoite>(element.Id);
+                retires++;
+            }
+
+            entrepot.Enregistrer(import with { Etat = EtatImport.Annule });
+        });
+
+        bus.Publier(new ImportAnnule(importId));
+        bus.Publier(new DonneesProjetModifiees(null));
+        return new ResultatTraitement(importId,
+            $"Import annulé : {retires} {Formats.Accorder(retires, "élément retiré", "éléments retirés")}. Les fichiers pourront être réimportés.");
+    }
+
+    private ElementBoite ElementATraiter(Guid elementId)
+    {
+        var element = entrepot.Lire<ElementBoite>(elementId)
+            ?? throw new InvalidOperationException("Cet élément n'est plus dans la boîte d'entrée. Actualiser la boîte d'entrée.");
+        return element.Etat == EtatElement.AValider
+            ? element
+            : throw new InvalidOperationException("Cet élément a déjà été traité. Actualiser la boîte d'entrée.");
+    }
+
+    private int Appliquer(ActionSuggeree action, ElementBoite element, Guid projetId, Echange echange, DateOnly aujourdhui, List<Effet> effets)
+    {
+        switch (action.Type)
+        {
+            case TypeAction.CreerTache:
+                Creer(new Tache { ProjetId = projetId, Titre = action.Titre ?? action.Libelle, Echeance = action.Echeance, EchangeSourceId = echange.Id }, effets);
+                return 1;
+
+            case TypeAction.AjouterJalon when element.Contenu.Tableau is { } t:
+                var jalons = InterpretationTableau.Interpreter(t, aujourdhui).Jalons;
+                foreach (var j in jalons)
+                {
+                    Creer(new Jalon { ProjetId = projetId, Libelle = j.Libelle, Date = j.Date }, effets);
+                }
+
+                return jalons.Count;
+
+            case TypeAction.AjouterJalon when action.Echeance is { } date:
+                Creer(new Jalon { ProjetId = projetId, Libelle = action.Titre ?? element.Contenu.Objet, Date = date }, effets);
+                return 1;
+
+            case TypeAction.MettreAJourBudget when element.Contenu.Tableau is { } tableau:
+                var lignes = InterpretationTableau.Interpreter(tableau, aujourdhui).LignesBudgetaires;
+                var existantes = entrepot.ListerParProjet<LigneBudgetaire>(projetId);
+                foreach (var lue in lignes)
+                {
+                    var existante = existantes.FirstOrDefault(l => Texte.Normaliser(l.Libelle) == Texte.Normaliser(lue.Libelle));
+                    if (existante is null)
+                    {
+                        Creer(new LigneBudgetaire
+                        {
+                            ProjetId = projetId,
+                            Libelle = lue.Libelle,
+                            Prevu = lue.Prevu ?? 0,
+                            Consomme = lue.Consomme ?? 0,
+                            ResteAFaire = lue.ResteAFaire ?? 0,
+                            MajLe = aujourdhui,
+                        }, effets);
+                    }
+                    else
+                    {
+                        Modifier(existante, existante with
+                        {
+                            Prevu = lue.Prevu ?? existante.Prevu,
+                            Consomme = lue.Consomme ?? existante.Consomme,
+                            ResteAFaire = lue.ResteAFaire ?? existante.ResteAFaire,
+                            MajLe = aujourdhui,
+                        }, effets);
+                    }
+                }
+
+                return lignes.Count;
+
+            case TypeAction.CloreAttente when action.CibleId is { } attenteId && entrepot.Lire<Attente>(attenteId) is { Close: false } attente:
+                Modifier(attente, attente with { Close = true }, effets);
+                return 1;
+
+            default:
+                // Archiver, ouvrir une attente (gérée par la case) : rien d'autre à créer.
+                return 0;
+        }
+    }
+
+    private string? ApprendreRegle(ElementBoite element, Projet projet, List<Effet> effets)
+    {
+        if (element.Proposition.ProjetId == projet.Id)
+        {
+            return null;
+        }
+
+        var correspondant = element.Sens == Sens.Envoye ? element.Contenu.A.FirstOrDefault() : element.Contenu.De;
+        var adresse = correspondant?.EmailNormalise;
+        if (string.IsNullOrWhiteSpace(adresse) || !adresse.Contains('@', StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var existante = entrepot.Lister<RegleClassement>().FirstOrDefault(r => r.Type == TypeCondition.Expediteur && r.Valeur == adresse);
+        if (existante is null)
+        {
+            Creer(new RegleClassement(Guid.NewGuid(), TypeCondition.Expediteur, adresse, projet.Id), effets);
+        }
+        else if (existante.ProjetId != projet.Id)
+        {
+            Modifier(existante, existante with { ProjetId = projet.Id }, effets);
+        }
+        else
+        {
+            return null;
+        }
+
+        return $"Règle créée : {adresse} sera proposé pour « {projet.Nom} ». Vous pourrez la modifier.";
+    }
+
+    private void Creer<T>(T entite, List<Effet> effets) where T : class, IEntite
+    {
+        entrepot.Enregistrer(entite);
+        effets.Add(new Effet(typeof(T).Name, entite.Id, null));
+    }
+
+    private void Modifier<T>(T avant, T apres, List<Effet> effets) where T : class, IEntite
+    {
+        effets.Add(new Effet(typeof(T).Name, avant.Id, entrepot.Serialiser(avant)));
+        entrepot.Enregistrer(apres);
+    }
+
+    /// <summary>Défait les effets d'une validation, du dernier au premier, et remet l'élément à valider.</summary>
+    private void Defaire(ElementBoite element)
+    {
+        foreach (var effet in element.Effets.Reverse())
+        {
+            switch (effet.TypeEntite)
+            {
+                case nameof(Echange): Revenir<Echange>(effet); break;
+                case nameof(Tache): Revenir<Tache>(effet); break;
+                case nameof(Jalon): Revenir<Jalon>(effet); break;
+                case nameof(LigneBudgetaire): Revenir<LigneBudgetaire>(effet); break;
+                case nameof(Attente): Revenir<Attente>(effet); break;
+                case nameof(RegleClassement): Revenir<RegleClassement>(effet); break;
+                default: throw new InvalidOperationException($"Effet inconnu : {effet.TypeEntite}.");
+            }
+        }
+
+        entrepot.Enregistrer(element with { Etat = EtatElement.AValider, ProjetRetenu = null, TraiteLe = null, Effets = [] });
+    }
+
+    private void Revenir<T>(Effet effet) where T : class, IEntite
+    {
+        if (effet.AvantJson is null)
+        {
+            if (entrepot.Lire<T>(effet.Id) is not null)
+            {
+                entrepot.Supprimer<T>(effet.Id);
+            }
+        }
+        else
+        {
+            entrepot.Enregistrer(entrepot.Deserialiser<T>(effet.AvantJson));
+        }
+    }
+}

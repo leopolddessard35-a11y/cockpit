@@ -13,6 +13,10 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Base chiffrée temporaire partagée avec les tests d'infrastructure -->
+    <Compile Include="..\Cockpit.Infrastructure.Tests\Outils\BaseTemporaire.cs" Link="Outils\BaseTemporaire.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Cockpit.Application\Cockpit.Application.csproj" />
     <ProjectReference Include="..\..\src\Cockpit.Infrastructure\Cockpit.Infrastructure.csproj" />
   </ItemGroup>

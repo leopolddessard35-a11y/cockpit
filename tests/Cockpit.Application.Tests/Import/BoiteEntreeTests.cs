@@ -1,0 +1,274 @@
+using System.Text;
+using Cockpit.Application.Evenements;
+using Cockpit.Application.Import;
+using Cockpit.Domain.Import;
+using Cockpit.Domain.Projets;
+
+namespace Cockpit.Application.Tests.Import;
+
+/// <summary>
+/// Import et boîte d'entrée de bout en bout (CDC §3, §7, §15) : dédoublonnage, classement, validation,
+/// règles apprises, attentes, annulations.
+/// </summary>
+public sealed class BoiteEntreeTests : IDisposable
+{
+    private readonly Banc _banc = new();
+
+    public void Dispose() => _banc.Dispose();
+
+    private static readonly string Dc07 = Banc.Mail("dc07@cordier-logistique.example", "Hélène Brun <helene.brun@cordier-logistique.example>", Banc.Moi,
+        "TR: Demande de changement DC-07", "Nous souhaitons ajouter la gestion des acomptes. Pouvez-vous chiffrer avant le 03/12 ?");
+
+    [Fact]
+    public async Task Importe_un_mail_et_propose_le_projet_du_client_avec_une_tache()
+    {
+        var compteRendu = await _banc.ImporterEml("dc07.eml", Dc07);
+
+        Assert.Equal("1 nouveau, 0 doublon", compteRendu.Message);
+        var element = Assert.Single(_banc.Boite.AValider());
+        Assert.Equal(_banc.Portail.Id, element.Proposition.ProjetId);
+        Assert.Equal(Sens.Recu, element.Sens);
+        var tache = Assert.Single(element.Actions, a => a.Type == TypeAction.CreerTache);
+        Assert.Equal(new DateOnly(2026, 12, 3), tache.Echeance);
+        Assert.Contains(_banc.Recus, e => e is ImportTermine { Nouveaux: 1, Doublons: 0 });
+        Assert.True(_banc.Base.Coffre.Contient(element.EmpreinteOriginal));
+    }
+
+    [Fact]
+    public async Task Ne_cree_jamais_deux_fois_le_meme_mail()
+    {
+        await _banc.ImporterEml("dc07.eml", Dc07);
+
+        var second = await _banc.ImporterEml("dc07-copie.eml", Dc07);
+
+        Assert.Equal("0 nouveau, 1 doublon", second.Message);
+        Assert.Single(_banc.Boite.AValider());
+    }
+
+    [Fact]
+    public async Task Valide_un_element_en_creant_l_echange_et_les_taches()
+    {
+        await _banc.ImporterEml("dc07.eml", Dc07);
+        var element = _banc.Boite.AValider()[0];
+
+        var resultat = _banc.Boite.Valider(element.Id, _banc.Portail.Id);
+
+        Assert.Equal("Classé dans Portail Fournisseurs · 1 action ajoutée.", resultat.Message);
+        Assert.Null(resultat.RegleCreee);
+        Assert.Empty(_banc.Boite.AValider());
+        var echange = Assert.Single(_banc.Base.Entrepot.ListerParProjet<Echange>(_banc.Portail.Id));
+        Assert.Equal("helene.brun@cordier-logistique.example", echange.Expediteur?.Email);
+        var tache = Assert.Single(_banc.Base.Entrepot.ListerParProjet<Tache>(_banc.Portail.Id));
+        Assert.Equal(echange.Id, tache.EchangeSourceId);
+        Assert.Single(_banc.Base.Base.Recherche.Chercher("acomptes"));
+    }
+
+    [Fact]
+    public async Task Apprend_une_regle_quand_l_utilisateur_corrige_le_projet()
+    {
+        await _banc.ImporterEml("dc07.eml", Dc07);
+
+        var resultat = _banc.Boite.Valider(_banc.Boite.AValider()[0].Id, _banc.Commandes.Id);
+
+        Assert.Equal("Règle créée : helene.brun@cordier-logistique.example sera proposé pour « Gestion des commandes ». Vous pourrez la modifier.", resultat.RegleCreee);
+        var suivant = Banc.Mail("autre@cordier-logistique.example", "helene.brun@cordier-logistique.example", Banc.Moi, "Nouveau sujet", "Bonjour.");
+        await _banc.ImporterEml("autre.eml", suivant);
+        var propose = _banc.Boite.AValider()[0].Proposition;
+        Assert.Equal(_banc.Commandes.Id, propose.ProjetId);
+        Assert.Equal(OrigineProposition.Regle, propose.Origine);
+    }
+
+    [Fact]
+    public async Task Propose_le_projet_du_fil_pour_une_reponse()
+    {
+        await _banc.ImporterEml("dc07.eml", Dc07);
+        _banc.Boite.Valider(_banc.Boite.AValider()[0].Id, _banc.Commandes.Id);
+        var reponse = Banc.Mail("dc07-suite@x.example", "inconnu@ailleurs.example", Banc.Moi, "RE: Demande de changement DC-07", "Voici le détail.",
+            inReplyTo: "dc07@cordier-logistique.example");
+
+        await _banc.ImporterEml("suite.eml", reponse);
+
+        var proposition = _banc.Boite.AValider()[0].Proposition;
+        Assert.Equal(_banc.Commandes.Id, proposition.ProjetId);
+        Assert.Equal(OrigineProposition.Fil, proposition.Origine);
+    }
+
+    [Fact]
+    public async Task Ouvre_une_attente_pour_une_demande_envoyee_puis_la_clot_a_la_reponse_du_client()
+    {
+        var envoye = Banc.Mail("demande-lot3@cabinet-conseil.example", Banc.Moi, "julien.fabre@maison-verdier.example",
+            "Validation de la recette", "Merci de confirmer avant le 07/12 la date de retest.");
+        await _banc.ImporterEml("envoye.eml", envoye);
+        var element = _banc.Boite.AValider()[0];
+        Assert.Equal(Sens.Envoye, element.Sens);
+        Assert.True(element.AttenteProposee);
+        Assert.Contains(element.Actions, a => a.Libelle == "Ouvrir une attente de réponse, à relancer après 3 jours ouvrés (03/12)");
+
+        _banc.Boite.Valider(element.Id, _banc.Commandes.Id);
+        var attente = Assert.Single(_banc.Base.Entrepot.Lister<Attente>());
+        Assert.False(attente.Close);
+        Assert.Equal(new DateOnly(2026, 12, 7), attente.Butoir);
+
+        var reponse = Banc.Mail("reponse@maison-verdier.example", "julien.fabre@maison-verdier.example", Banc.Moi,
+            "RE: Validation de la recette", "Retest confirmé.", inReplyTo: "demande-lot3@cabinet-conseil.example");
+        await _banc.ImporterEml("reponse.eml", reponse);
+        var aClore = _banc.Boite.AValider()[0];
+        Assert.Contains(aClore.Actions, a => a.Type == TypeAction.CloreAttente);
+
+        _banc.Boite.Valider(aClore.Id, _banc.Commandes.Id);
+        Assert.True(_banc.Base.Entrepot.Lister<Attente>()[0].Close);
+    }
+
+    [Fact]
+    public async Task Ne_clot_pas_l_attente_sur_une_reponse_automatique_ni_sur_une_reponse_interne()
+    {
+        var envoye = Banc.Mail("demande@cabinet-conseil.example", Banc.Moi, "julien.fabre@maison-verdier.example", "Retest", "Pouvez-vous confirmer ?");
+        await _banc.ImporterEml("envoye.eml", envoye);
+        _banc.Boite.Valider(_banc.Boite.AValider()[0].Id, _banc.Commandes.Id);
+
+        var absence = Banc.Mail("absence@maison-verdier.example", "julien.fabre@maison-verdier.example", Banc.Moi, "Réponse automatique : Retest",
+            "Je suis absent.", inReplyTo: "demande@cabinet-conseil.example", enTetes: "Auto-Submitted: auto-replied\n");
+        var collegue = Banc.Mail("collegue@cabinet-conseil.example", "marie@cabinet-conseil.example", Banc.Moi, "RE: Retest",
+            "Je relance de mon côté.", inReplyTo: "demande@cabinet-conseil.example");
+        await _banc.ImporterEml("absence.eml", absence);
+        await _banc.ImporterEml("collegue.eml", collegue);
+
+        Assert.All(_banc.Boite.AValider(), e => Assert.DoesNotContain(e.Actions, a => a.Type == TypeAction.CloreAttente));
+    }
+
+    [Fact]
+    public async Task Annule_le_dernier_classement()
+    {
+        await _banc.ImporterEml("dc07.eml", Dc07);
+        var element = _banc.Boite.AValider()[0];
+        _banc.Boite.Valider(element.Id, _banc.Commandes.Id);
+
+        var annulation = _banc.Boite.AnnulerDernier();
+
+        Assert.Equal("Classement annulé : l'élément est de retour dans la boîte d'entrée.", annulation?.Message);
+        Assert.Single(_banc.Boite.AValider());
+        Assert.Empty(_banc.Base.Entrepot.Lister<Echange>());
+        Assert.Empty(_banc.Base.Entrepot.Lister<Tache>());
+        Assert.Empty(_banc.Base.Entrepot.Lister<RegleClassement>());
+        Assert.Empty(_banc.Base.Base.Recherche.Chercher("acomptes"));
+        Assert.Null(_banc.Boite.AnnulerDernier());
+    }
+
+    [Fact]
+    public async Task Ignore_un_element_et_permet_de_revenir_en_arriere()
+    {
+        await _banc.ImporterEml("dc07.eml", Dc07);
+        var element = _banc.Boite.AValider()[0];
+
+        Assert.Equal("Élément ignoré. Il reste dans l'historique d'import pendant 30 jours.", _banc.Boite.Ignorer(element.Id).Message);
+        Assert.Empty(_banc.Boite.AValider());
+
+        _banc.Boite.AnnulerDernier();
+        Assert.Single(_banc.Boite.AValider());
+    }
+
+    [Fact]
+    public async Task Refuse_de_traiter_deux_fois_un_element()
+    {
+        await _banc.ImporterEml("dc07.eml", Dc07);
+        var element = _banc.Boite.AValider()[0];
+        _banc.Boite.Valider(element.Id, _banc.Portail.Id);
+
+        var erreur = Assert.Throws<InvalidOperationException>(() => _banc.Boite.Valider(element.Id, _banc.Portail.Id));
+
+        Assert.Equal("Cet élément a déjà été traité. Actualiser la boîte d'entrée.", erreur.Message);
+    }
+
+    [Fact]
+    public async Task Annule_un_import_en_bloc_et_permet_de_le_reimporter()
+    {
+        var compteRendu = await _banc.ImporterEml("dc07.eml", Dc07);
+        _banc.Boite.Valider(_banc.Boite.AValider()[0].Id, _banc.Portail.Id);
+
+        var resultat = _banc.Boite.AnnulerImport(compteRendu.ImportId);
+
+        Assert.Equal("Import annulé : 1 élément retiré. Les fichiers pourront être réimportés.", resultat.Message);
+        Assert.Empty(_banc.Base.Entrepot.Lister<Echange>());
+        Assert.Empty(_banc.Base.Entrepot.Lister<Tache>());
+        Assert.Empty(_banc.Boite.AValider());
+        Assert.Equal("1 nouveau, 0 doublon", (await _banc.ImporterEml("dc07.eml", Dc07)).Message);
+    }
+
+    [Fact]
+    public async Task Refuse_d_annuler_un_import_de_plus_de_30_jours()
+    {
+        var compteRendu = await _banc.ImporterEml("dc07.eml", Dc07);
+        _banc.Base.Horloge.Avancer(TimeSpan.FromDays(31));
+
+        var erreur = Assert.Throws<InvalidOperationException>(() => _banc.Boite.AnnulerImport(compteRendu.ImportId));
+
+        Assert.StartsWith("L'import du 01/12/2026 date de plus de 30 jours", erreur.Message);
+    }
+
+    [Fact]
+    public async Task Met_a_jour_le_budget_depuis_un_csv_et_sait_revenir_a_l_ancienne_valeur()
+    {
+        _banc.Base.Entrepot.Enregistrer(new LigneBudgetaire
+        {
+            ProjetId = _banc.Portail.Id, Libelle = "Spécifications", Prevu = 42, Consomme = 30, ResteAFaire = 12, MajLe = new DateOnly(2026, 11, 20),
+        });
+        var csv = Encoding.UTF8.GetBytes("Ligne budgétaire;Prévu;Consommé;Reste à faire\nSpécifications;42;44;5\nRecette;36;10;20\n");
+
+        await _banc.Import.ImporterFichierAsync("budget-portail.csv", csv);
+        var element = _banc.Boite.AValider()[0];
+        Assert.Equal("Mettre à jour 2 lignes budgétaires", Assert.Single(element.Actions).Libelle);
+
+        _banc.Boite.Valider(element.Id, _banc.Portail.Id);
+        var lignes = _banc.Base.Entrepot.ListerParProjet<LigneBudgetaire>(_banc.Portail.Id).OrderBy(l => l.Libelle).ToList();
+        Assert.Equal(2, lignes.Count);
+        Assert.Equal(44m, lignes.Single(l => l.Libelle == "Spécifications").Consomme);
+        Assert.Equal(new DateOnly(2026, 12, 1), lignes[0].MajLe);
+
+        _banc.Boite.AnnulerDernier();
+        var restaurees = _banc.Base.Entrepot.ListerParProjet<LigneBudgetaire>(_banc.Portail.Id);
+        Assert.Equal(30m, Assert.Single(restaurees).Consomme);
+    }
+
+    [Fact]
+    public async Task Ajoute_une_reunion_aux_jalons()
+    {
+        const string ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//x//FR\r\nBEGIN:VEVENT\r\nUID:copil@cordier\r\nDTSTAMP:20261125T090000Z\r\nDTSTART:20261210T130000Z\r\nSUMMARY:Comité de pilotage DC-07\r\nORGANIZER:mailto:helene.brun@cordier-logistique.example\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+
+        await _banc.Import.ImporterFichierAsync("copil.ics", Encoding.UTF8.GetBytes(ics));
+        var element = _banc.Boite.AValider()[0];
+        _banc.Boite.Valider(element.Id, element.Proposition.ProjetId!.Value);
+
+        var jalon = Assert.Single(_banc.Base.Entrepot.ListerParProjet<Jalon>(_banc.Portail.Id));
+        Assert.Equal(new DateOnly(2026, 12, 10), jalon.Date);
+        Assert.Equal("Comité de pilotage DC-07", jalon.Libelle);
+    }
+
+    [Fact]
+    public async Task Garde_seulement_les_actions_retenues_et_respecte_la_case_decochee()
+    {
+        var envoye = Banc.Mail("x@cabinet-conseil.example", Banc.Moi, "julien.fabre@maison-verdier.example", "Retest", "Pouvez-vous confirmer ?");
+        await _banc.ImporterEml("envoye.eml", envoye);
+
+        _banc.Boite.Valider(_banc.Boite.AValider()[0].Id, _banc.Commandes.Id, new ChoixValidation(Attente: false));
+
+        Assert.Empty(_banc.Base.Entrepot.Lister<Attente>());
+    }
+
+    [Fact]
+    public void Decoupe_un_fil_Teams_colle_en_elements_distincts()
+    {
+        var compteRendu = _banc.Import.ImporterTexte("[30/11 10:42] Hélène Brun\nPouvez-vous chiffrer la DC-07 ?\n[30/11 11:05] Léopold\nOui, demain.");
+
+        Assert.Equal("2 nouveaux, 0 doublon", compteRendu.Message);
+        Assert.Contains(_banc.Boite.AValider(), e => e.Proposition.ProjetId == _banc.Portail.Id);
+    }
+
+    [Fact]
+    public async Task Signale_clairement_un_fichier_illisible_sans_rien_enregistrer()
+    {
+        var erreur = await Assert.ThrowsAsync<Ports.LectureImpossibleException>(() => _banc.Import.ImporterFichierAsync("abime.xlsx", [1, 2, 3]));
+
+        Assert.Contains("Réessayer, ou l'ignorer.", erreur.Message);
+        Assert.Empty(_banc.Base.Entrepot.Lister<Domain.Import.Import>());
+    }
+}

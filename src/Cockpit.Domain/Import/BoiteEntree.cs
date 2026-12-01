@@ -30,11 +30,17 @@ public enum TypeAction
     OuvrirAttente,
     AjouterJalon,
     MettreAJourBudget,
+    CloreAttente,
     Archiver,
 }
 
 /// <summary>Action proposée à la validation d'un élément ; l'utilisateur la garde ou la retire.</summary>
-public sealed record ActionSuggeree(TypeAction Type, string Libelle, DateOnly? Echeance = null);
+/// <param name="Type">Nature de l'action.</param>
+/// <param name="Libelle">Texte affiché (« Créer la tâche … pour le 03/12 »).</param>
+/// <param name="Echeance">Échéance proposée, s'il y en a une.</param>
+/// <param name="Titre">Titre de la tâche ou du jalon à créer.</param>
+/// <param name="CibleId">Entité visée (attente à clore).</param>
+public sealed record ActionSuggeree(TypeAction Type, string Libelle, DateOnly? Echeance = null, string? Titre = null, Guid? CibleId = null);
 
 public enum EtatElement
 {
