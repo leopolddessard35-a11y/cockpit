@@ -11,6 +11,7 @@ coverage*.xml
 # Node / interface
 node_modules/
 dist/
+dist-apercu/
 *.log
 
 # Données locales : ne jamais versionner une base ou une sauvegarde

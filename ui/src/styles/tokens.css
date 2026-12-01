@@ -1,0 +1,113 @@
+/*
+ * Cockpit – jetons de design (tokens.css)
+ *
+ * SOURCE UNIQUE des variables visuelles de l'application (CDC §10).
+ * Valeurs reprises des maquettes v1 (copie d'archive : maquettes/src/styles/tokens.css).
+ * Seul ajout : --line-strong, contour des champs et des marques de graphique,
+ * pour atteindre le contraste 3:1 des éléments non textuels (WCAG 1.4.11, écart M12).
+ *
+ * Règle non négociable : --ok / --warn / --bad (vert, orange, rouge) sont
+ * réservés à l'état de santé des projets.
+ */
+
+:root {
+  /* Surfaces et texte */
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f6f5f4;
+  --side: #faf9f8;
+  --text: #201c19;
+  --text-2: #615a54;
+  --line: #e9e6e3;
+  --line-strong: #8d857e; /* 3,6:1 sur blanc */
+
+  /* Couleur d'accent unique */
+  --accent: #8a5a43;
+  --accent-fill: #e6c9b3;
+  --accent-ink: #3a2216;
+  --accent-soft: #f4e5d9;
+
+  /* Santé des projets — usage exclusif */
+  --ok: #2d6a45;
+  --ok-soft: #e4efe3;
+  --warn: #98500a;
+  --warn-soft: #fbe8cf;
+  --bad: #b3261e;
+  --bad-soft: #f9e1db;
+
+  /* Élévation, rayons, mouvement */
+  --shadow: 0 1px 2px rgba(58, 34, 22, .06), 0 8px 24px rgba(58, 34, 22, .08);
+  --r1: 8px;
+  --r2: 12px;
+  --t-fast: .15s;
+  --t-mid: .2s;
+
+  /* Typographie : 4 tailles, 2 graisses (400 / 600) */
+  --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, monospace;
+  --fs-title: 24px;     /* .t1 */
+  --fs-subtitle: 16px;  /* .t2 */
+  --fs-body: 14px;      /* corps */
+  --fs-note: 12px;      /* .t4 annotation */
+  --fw-regular: 400;
+  --fw-strong: 600;
+
+  color-scheme: light;
+}
+
+/* Thème sombre : suit le réglage de Windows, sauf choix explicite */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #171615;
+    --surface: #1f1d1c;
+    --surface-2: #2a2827;
+    --side: #1b1a19;
+    --text: #f3efeb;
+    --text-2: #b4aca5;
+    --line: #34312f;
+  --line-strong: #7d7670;
+    --line-strong: #7d7670;
+    --accent: #e2bc9f;
+    --accent-fill: #dcb593;
+    --accent-ink: #2a1a10;
+    --accent-soft: #3b2d23;
+    --ok: #6fcf98;
+    --ok-soft: #1f3023;
+    --warn: #f2a64f;
+    --warn-soft: #3a2a14;
+    --bad: #ff8c82;
+    --bad-soft: #40201c;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .4);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #171615;
+  --surface: #1f1d1c;
+  --surface-2: #2a2827;
+  --side: #1b1a19;
+  --text: #f3efeb;
+  --text-2: #b4aca5;
+  --line: #34312f;
+  --line-strong: #7d7670;
+  --accent: #e2bc9f;
+  --accent-fill: #dcb593;
+  --accent-ink: #2a1a10;
+  --accent-soft: #3b2d23;
+  --ok: #6fcf98;
+  --ok-soft: #1f3023;
+  --warn: #f2a64f;
+  --warn-soft: #3a2a14;
+  --bad: #ff8c82;
+  --bad-soft: #40201c;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .4);
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast: 0s;
+    --t-mid: 0s;
+  }
+}

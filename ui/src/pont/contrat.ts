@@ -1,0 +1,140 @@
+/**
+ * Contrat entre l'interface et l'hôte .NET.
+ *
+ * L'interface ne contient AUCUNE règle métier : santé, tri par urgence, jours ouvrés, budgets et
+ * relances sont calculés par le domaine C# et arrivent ici déjà prêts à afficher.
+ * Deux implémentations : le pont WebView2 (application Windows) et le pont de démonstration (aperçu).
+ */
+
+export type NiveauSante = "rouge" | "orange" | "vert";
+
+/** Date au format ISO AAAA-MM-JJ. */
+export type DateIso = string;
+
+export interface Sante {
+  niveau: NiveauSante;
+  /** Raison principale (« Budget consommé à 104 % du prévu (125 j sur 120 j). »). */
+  raison: string;
+  /** Texte de l'info-bulle, toutes causes comprises. */
+  infoBulle: string;
+}
+
+export interface Budget {
+  /** En jours (décision n° 5). Prévu = initial + avenants signés. */
+  prevu: number;
+  consomme: number;
+  resteAFaire: number;
+  projection: number;
+  ecart: number;
+  ecartPourcent: number;
+  pourcentage: number;
+  avenants: string;
+  majLe: DateIso;
+  lignes: { libelle: string; prevu: number; consomme: number; resteAFaire: number }[];
+}
+
+export interface Echange {
+  date: DateIso;
+  sens: "Reçu" | "Envoyé";
+  objet: string;
+  contact: string;
+}
+
+export interface ProjetResume {
+  id: string;
+  nom: string;
+  client: string;
+  sante: Sante;
+  prochaineEcheance: { date: DateIso; libelle: string } | null;
+  budget: Budget;
+  depuisLundi: string;
+  blocage: string;
+  aDecider: string;
+  attente: string;
+  decisions: string[];
+  echanges: Echange[];
+}
+
+export type TypeElement = "Tâche" | "Test" | "Livraison";
+
+export interface Action {
+  id: string;
+  titre: string;
+  projetId: string;
+  type: TypeElement;
+  echeance: DateIso;
+  faite: boolean;
+}
+
+export interface EcheanceProche {
+  date: DateIso;
+  libelle: string;
+  projetId: string;
+  precision: string;
+}
+
+export interface Jalon {
+  projetId: string;
+  date: DateIso;
+  libelle: string;
+  type: "jalon" | "livraison";
+}
+
+export interface Relance {
+  id: string;
+  projetId: string;
+  contact: string;
+  /** Phrase d'explication (« Livraison du 11/12 dépend de cette validation, sans réponse depuis 6 jours ouvrés. »). */
+  raison: string;
+  envoyeLe: DateIso;
+  joursAttente: number;
+  niveau: "Rappel courtois" | "Relance ferme" | "Escalade vers un responsable";
+  relancesFaites: number;
+  /** Détail du score : échéance /40, ancienneté /25, santé /20, poids client /15. */
+  score: { echeance: number; anciennete: number; sante: number; client: number };
+  brouillon: string;
+  butoir: DateIso;
+}
+
+export interface JourFerie {
+  date: DateIso;
+  libelle: string;
+}
+
+/** Tout ce qu'affichent Aujourd'hui et le tableau de bord, à un instant donné. */
+export interface Instantane {
+  aujourdhui: DateIso;
+  /** Fraîcheur des données (« hier 17 h »). */
+  dernierImport: string;
+  /** Projets triés du plus urgent au plus serein (ordre calculé par le domaine). */
+  projets: ProjetResume[];
+  actions: Action[];
+  echeances: EcheanceProche[];
+  jalons: Jalon[];
+  /** Relances du jour, triées par score, 5 au maximum. */
+  relances: Relance[];
+  /** Jours ouvrés à venir pour l'histogramme de charge (aujourd'hui compris). */
+  joursOuvresAVenir: DateIso[];
+  /** Jours fériés de la période affichée par la frise. */
+  feries: JourFerie[];
+  /** Premier jour (lundi) de la frise de 6 semaines. */
+  debutFrise: DateIso;
+}
+
+/** Événements poussés par le bus de l'hôte : les vues se rafraîchissent sans rechargement (CDC §8). */
+export type Evenement =
+  | { type: "actions.modifiees" }
+  | { type: "relances.modifiees" }
+  | { type: "import.termine"; nouveaux: number; doublons: number };
+
+export interface Pont {
+  /** Nom de la source affiché en pied de barre latérale. */
+  readonly source: "application" | "demonstration";
+  instantane(): Promise<Instantane>;
+  marquerAction(id: string, faite: boolean): Promise<void>;
+  reporterRelance(id: string, joursOuvres: 1 | 3 | 7): Promise<{ reprise: DateIso }>;
+  marquerRelanceRecue(id: string): Promise<void>;
+  /** Annule la dernière modification de relance (report ou réception). */
+  annulerRelance(id: string): Promise<void>;
+  abonner(ecouteur: (evenement: Evenement) => void): () => void;
+}
