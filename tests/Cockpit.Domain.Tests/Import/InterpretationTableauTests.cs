@@ -52,11 +52,11 @@ public class InterpretationTableauTests
     [Fact]
     public void Laisse_l_utilisateur_choisir_quand_les_colonnes_ne_sont_pas_reconnues()
     {
-        var tableau = T(["numéro", "titre", "statut"], ["1", "Ticket", "ouvert"]);
+        var tableau = T(["Nom", "Adresse", "Ville"], ["Bâtir Sud", "12 rue Haute", "Albi"]);
 
         var resultat = InterpretationTableau.Interpreter(tableau, Reference);
 
         Assert.Equal(GenreTableau.NonReconnu, resultat.Genre);
-        Assert.Equal("Colonnes non reconnues (numéro, titre, statut) : choisir à quoi correspond ce fichier.", resultat.Resume);
+        Assert.Equal("Colonnes non reconnues (Nom, Adresse, Ville) : choisir à quoi correspond ce fichier.", resultat.Resume);
     }
 }

@@ -259,6 +259,9 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
 
                 return lignes.Count;
 
+            case TypeAction.ImporterTickets when element.Contenu.Tableau is { } export:
+                return AppliquerTickets(InterpretationTableau.Interpreter(export, aujourdhui).Tickets, projetId, echange, aujourdhui, effets);
+
             case TypeAction.CloreAttente when action.CibleId is { } attenteId && entrepot.Lire<Attente>(attenteId) is { Close: false } attente:
                 Modifier(attente, attente with { Close = true }, effets);
                 return 1;
@@ -267,6 +270,55 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
                 // Archiver, ouvrir une attente (gérée par la case) : rien d'autre à créer.
                 return 0;
         }
+    }
+
+    /// <summary>
+    /// Tickets d'un outil de support (décision A29) : un ticket ouvert inconnu crée une tâche, un ticket connu
+    /// (même référence dans le projet) met sa tâche à jour, un ticket fermé inconnu est ignoré.
+    /// </summary>
+    private int AppliquerTickets(IReadOnlyList<TicketLu> tickets, Guid projetId, Echange echange, DateOnly aujourdhui, List<Effet> effets)
+    {
+        var parReference = entrepot.ListerParProjet<Tache>(projetId)
+            .Where(t => t.ReferenceExterne is not null)
+            .GroupBy(t => t.ReferenceExterne!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var touchees = 0;
+        foreach (var ticket in tickets)
+        {
+            if (parReference.TryGetValue(ticket.Reference, out var existante))
+            {
+                var miseAJour = existante with
+                {
+                    Titre = ticket.Titre,
+                    Echeance = ticket.Echeance ?? existante.Echeance,
+                    Priorite = ticket.Priorite,
+                    StatutExterne = ticket.Statut,
+                    Faite = ticket.Termine,
+                    FaiteLe = ticket.Termine ? existante.FaiteLe ?? aujourdhui : null,
+                };
+                if (miseAJour != existante)
+                {
+                    Modifier(existante, miseAJour, effets);
+                    touchees++;
+                }
+            }
+            else if (!ticket.Termine)
+            {
+                Creer(new Tache
+                {
+                    ProjetId = projetId,
+                    Titre = ticket.Titre,
+                    Echeance = ticket.Echeance,
+                    Priorite = ticket.Priorite,
+                    ReferenceExterne = ticket.Reference,
+                    StatutExterne = ticket.Statut,
+                    EchangeSourceId = echange.Id,
+                }, effets);
+                touchees++;
+            }
+        }
+
+        return touchees;
     }
 
     private string? ApprendreRegle(ElementBoite element, Projet projet, List<Effet> effets)

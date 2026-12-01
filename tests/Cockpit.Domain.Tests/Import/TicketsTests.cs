@@ -1,0 +1,85 @@
+using Cockpit.Domain.Import;
+using Cockpit.Domain.Projets;
+
+namespace Cockpit.Domain.Tests.Import;
+
+/// <summary>
+/// Export d'un outil de tickets (support et évolutions des projets en run, décision A29) :
+/// chaque ticket devient une tâche du projet.
+/// </summary>
+public class TicketsTests
+{
+    private static readonly DateOnly Reference = new(2026, 12, 1);
+
+    private static Tableau T(string[] colonnes, params string[][] lignes) =>
+        new(colonnes, lignes.Select(l => (IReadOnlyList<string>)l).ToList());
+
+    [Fact]
+    public void Reconnait_un_export_en_francais()
+    {
+        var tableau = T(["ID", "Titre", "Statut", "Priorité", "Date d'échéance"],
+            ["4512", "Erreur à l'export CSV", "En cours", "Haute", "27/11/2026"],
+            ["4518", "Ajouter un filtre par date", "Nouveau", "Moyenne", ""],
+            ["4490", "Lenteur écran Commandes", "Résolu", "Urgente", "20/11/2026"]);
+
+        var resultat = InterpretationTableau.Interpreter(tableau, Reference);
+
+        Assert.Equal(GenreTableau.Tickets, resultat.Genre);
+        Assert.Equal(3, resultat.Tickets.Count);
+        Assert.Equal(new TicketLu("4512", "Erreur à l'export CSV", "En cours", Priorite.Haute, new DateOnly(2026, 11, 27), Termine: false), resultat.Tickets[0]);
+        Assert.Equal(Priorite.Normale, resultat.Tickets[1].Priorite);
+        Assert.Null(resultat.Tickets[1].Echeance);
+        Assert.True(resultat.Tickets[2].Termine);
+        Assert.Equal("3 tickets repérés, dont 2 ouverts (colonnes : ID, Titre, Statut, Priorité, Date d'échéance).", resultat.Resume);
+    }
+
+    [Fact]
+    public void Reconnait_un_export_en_anglais()
+    {
+        var tableau = T(["Issue key", "Summary", "Status", "Priority", "Due date"],
+            ["SUP-12", "Login fails on Edge", "Done", "Low", "2026-11-30"],
+            ["SUP-15", "Add CSV export", "To Do", "Highest", "2026-12-10"]);
+
+        var tickets = InterpretationTableau.Interpreter(tableau, Reference).Tickets;
+
+        Assert.Equal(["SUP-12", "SUP-15"], tickets.Select(t => t.Reference));
+        Assert.True(tickets[0].Termine);
+        Assert.Equal(Priorite.Basse, tickets[0].Priorite);
+        Assert.Equal(Priorite.Haute, tickets[1].Priorite);
+    }
+
+    [Theory]
+    [InlineData("Fermé", true)]
+    [InlineData("Clos", true)]
+    [InlineData("Closed", true)]
+    [InlineData("Résolue", true)]
+    [InlineData("Livré", true)]
+    [InlineData("Annulé", true)]
+    [InlineData("En attente", false)]
+    [InlineData("", false)]
+    public void Reconnait_les_statuts_termines(string statut, bool termine)
+    {
+        var tableau = T(["Numéro", "Sujet", "État"], ["1", "Demande", statut]);
+
+        Assert.Equal(termine, Assert.Single(InterpretationTableau.Interpreter(tableau, Reference).Tickets).Termine);
+    }
+
+    [Fact]
+    public void Signale_une_ligne_sans_reference_ou_sans_titre()
+    {
+        var tableau = T(["Référence", "Résumé"], ["", "Sans référence"], ["T-3", ""], ["T-4", "Valide"]);
+
+        var resultat = InterpretationTableau.Interpreter(tableau, Reference);
+
+        Assert.Equal("T-4", Assert.Single(resultat.Tickets).Reference);
+        Assert.Equal(["Ligne 1 ignorée : référence absente.", "Ligne 2 ignorée : titre absent."], resultat.Avertissements);
+    }
+
+    [Fact]
+    public void Prefere_les_lignes_budgetaires_quand_les_colonnes_de_chiffres_sont_presentes()
+    {
+        var tableau = T(["Lot", "Prévu", "Consommé"], ["Lot d'évolutions 12", "15", "9"]);
+
+        Assert.Equal(GenreTableau.LignesBudgetaires, InterpretationTableau.Interpreter(tableau, Reference).Genre);
+    }
+}

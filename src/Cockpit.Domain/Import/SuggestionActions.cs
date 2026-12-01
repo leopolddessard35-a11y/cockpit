@@ -53,6 +53,8 @@ public static class SuggestionActions
                         $"Mettre à jour {tableau.LignesBudgetaires.Count} {Formats.Accorder(tableau.LignesBudgetaires.Count, "ligne budgétaire", "lignes budgétaires")}"),
                     GenreTableau.Jalons => new ActionSuggeree(TypeAction.AjouterJalon,
                         $"Ajouter {tableau.Jalons.Count} {Formats.Accorder(tableau.Jalons.Count, "jalon", "jalons")}"),
+                    GenreTableau.Tickets => new ActionSuggeree(TypeAction.ImporterTickets,
+                        "Créer ou mettre à jour les tâches des tickets (les tickets fermés et inconnus sont ignorés)"),
                     _ => new ActionSuggeree(TypeAction.Archiver, "Archiver le fichier dans le projet"),
                 });
                 break;

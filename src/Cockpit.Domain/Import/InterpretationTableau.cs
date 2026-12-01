@@ -1,4 +1,5 @@
 using System.Globalization;
+using Cockpit.Domain.Projets;
 
 namespace Cockpit.Domain.Import;
 
@@ -6,6 +7,7 @@ public enum GenreTableau
 {
     LignesBudgetaires,
     Jalons,
+    Tickets,
     NonReconnu,
 }
 
@@ -14,12 +16,18 @@ public sealed record LigneBudgetaireLue(string Libelle, decimal? Prevu, decimal?
 
 public sealed record JalonLu(string Libelle, DateOnly Date);
 
+/// <summary>Ticket d'un outil de support, qui deviendra une tâche du projet (décision A29).</summary>
+public sealed record TicketLu(string Reference, string Titre, string? Statut, Priorite Priorite, DateOnly? Echeance, bool Termine);
+
 public sealed record TableauInterprete(
     GenreTableau Genre,
     IReadOnlyList<LigneBudgetaireLue> LignesBudgetaires,
     IReadOnlyList<JalonLu> Jalons,
     IReadOnlyList<string> Avertissements,
-    string Resume);
+    string Resume)
+{
+    public IReadOnlyList<TicketLu> Tickets { get; init; } = [];
+}
 
 /// <summary>
 /// Reconnaît le contenu d'un budget ou d'un planning importé d'après ses en-têtes de colonnes (CDC §3).
@@ -32,6 +40,14 @@ public static class InterpretationTableau
     private static readonly string[] Consommes = ["consomme", "conso", "realise", "depense"];
     private static readonly string[] Restes = ["reste a faire", "raf", "reste"];
     private static readonly string[] Dates = ["date", "echeance", "date prevue", "jour"];
+
+    // En-têtes courants des exports de tickets (GLPI, Jira, ServiceNow…), en français et en anglais.
+    private static readonly string[] References = ["id", "identifiant", "numero", "n°", "no", "reference", "ref", "cle", "key", "issue key", "number", "ticket", "n° ticket", "ticket id"];
+    private static readonly string[] Titres = ["titre", "resume", "sujet", "objet", "summary", "title", "short description", "description courte"];
+    private static readonly string[] Statuts = ["statut", "etat", "status", "state"];
+    private static readonly string[] Priorites = ["priorite", "priority", "urgence", "urgency"];
+    private static readonly string[] Echeances = ["date d'echeance", "echeance", "date limite", "due date", "due", "date butoir", "date de resolution prevue"];
+    private static readonly string[] StatutsTermines = ["ferme", "clos", "close", "closed", "resolu", "resolved", "termine", "done", "livre", "annule", "cancelled", "canceled", "rejete"];
 
     public static TableauInterprete Interpreter(Tableau tableau, DateOnly reference)
     {
@@ -74,6 +90,13 @@ public static class InterpretationTableau
             return new TableauInterprete(GenreTableau.LignesBudgetaires, lignes, [], avertissements, resume);
         }
 
+        var colReference = Trouver(References);
+        var colTitre = Trouver(Titres);
+        if (colReference >= 0 && colTitre >= 0)
+        {
+            return InterpreterTickets(tableau, reference, colReference, colTitre, Trouver(Statuts), Trouver(Priorites), Trouver(Echeances), liste);
+        }
+
         if (libelle >= 0 && date >= 0)
         {
             var jalons = new List<JalonLu>();
@@ -103,6 +126,63 @@ public static class InterpretationTableau
 
         return new TableauInterprete(GenreTableau.NonReconnu, [], [], [],
             $"Colonnes non reconnues ({liste}) : choisir à quoi correspond ce fichier.");
+    }
+
+    private static TableauInterprete InterpreterTickets(
+        Tableau tableau, DateOnly dateReference, int colReference, int colTitre, int colStatut, int colPriorite, int colEcheance, string liste)
+    {
+        var tickets = new List<TicketLu>();
+        var avertissements = new List<string>();
+        for (var i = 0; i < tableau.Lignes.Count; i++)
+        {
+            var ligne = tableau.Lignes[i];
+            var reference = Cellule(ligne, colReference).Trim();
+            var titre = Cellule(ligne, colTitre).Trim();
+            if (reference.Length == 0 && titre.Length == 0)
+            {
+                continue;
+            }
+
+            if (reference.Length == 0 || titre.Length == 0)
+            {
+                avertissements.Add($"Ligne {i + 1} ignorée : {(reference.Length == 0 ? "référence" : "titre")} absent{(reference.Length == 0 ? "e" : "")}.");
+                continue;
+            }
+
+            var statut = colStatut >= 0 ? Cellule(ligne, colStatut).Trim() : "";
+            var echeance = colEcheance >= 0 && Cellule(ligne, colEcheance).Trim().Length > 0 ? LireDate(Cellule(ligne, colEcheance), dateReference) : null;
+            tickets.Add(new TicketLu(reference, titre, statut.Length == 0 ? null : statut,
+                LirePriorite(colPriorite >= 0 ? Cellule(ligne, colPriorite) : ""), echeance, EstTermine(statut)));
+        }
+
+        var ouverts = tickets.Count(t => !t.Termine);
+        var resume = $"{tickets.Count} {(tickets.Count > 1 ? "tickets repérés" : "ticket repéré")}, dont {ouverts} {(ouverts > 1 ? "ouverts" : "ouvert")} (colonnes : {liste}).";
+        return new TableauInterprete(GenreTableau.Tickets, [], [], avertissements, resume) { Tickets = tickets };
+    }
+
+    private static bool EstTermine(string statut)
+    {
+        var s = Texte.Normaliser(statut);
+        return s.Length > 0 && StatutsTermines.Any(t => s == t || s.StartsWith(t, StringComparison.Ordinal));
+    }
+
+    /// <summary>Haute : urgent, critique, bloquant, haute, P1, P2, highest, high. Basse : basse, faible, low, lowest, P4, P5.</summary>
+    private static Priorite LirePriorite(string valeur)
+    {
+        var v = Texte.Normaliser(valeur);
+        if (v.Length == 0)
+        {
+            return Priorite.Normale;
+        }
+
+        string[] hautes = ["urgent", "critique", "bloquant", "tres haute", "haute", "elevee", "highest", "high", "critical", "blocker", "p1", "p2", "1 -", "2 -"];
+        string[] basses = ["tres basse", "basse", "faible", "lowest", "low", "minor", "p4", "p5", "4 -", "5 -"];
+        if (hautes.Any(h => v.StartsWith(h, StringComparison.Ordinal)))
+        {
+            return Priorite.Haute;
+        }
+
+        return basses.Any(b => v.StartsWith(b, StringComparison.Ordinal)) ? Priorite.Basse : Priorite.Normale;
     }
 
     private static string NormaliserEnTete(string entete)

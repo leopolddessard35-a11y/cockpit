@@ -47,7 +47,7 @@ public sealed class VueBoiteEntreeTests : IDisposable
     }
 
     [Fact]
-    public async Task Resume_un_tableur_par_ses_colonnes()
+    public async Task Resume_un_export_de_tickets()
     {
         await _banc.Import.ImporterFichierAsync("export_tickets_portail.csv", Encoding.UTF8.GetBytes("numéro;titre;statut\n1;Ticket;ouvert\n2;Autre;fermé\n"));
 
@@ -55,7 +55,7 @@ public sealed class VueBoiteEntreeTests : IDisposable
 
         Assert.Equal("Tableur", e.Type);
         Assert.Equal("Fichier CSV · 2 lignes", e.De);
-        Assert.Equal("Colonnes non reconnues (numéro, titre, statut) : choisir à quoi correspond ce fichier.", e.Extrait);
+        Assert.Equal("2 tickets repérés, dont 1 ouvert (colonnes : numéro, titre, statut).", e.Extrait);
         Assert.Null(e.ProjetPropose);
     }
 }

@@ -272,3 +272,61 @@ public sealed class BoiteEntreeTests : IDisposable
         Assert.Empty(_banc.Base.Entrepot.Lister<Domain.Import.Import>());
     }
 }
+
+/// <summary>Tickets d'un outil de support importés en tâches, mis à jour au réimport (décision A29).</summary>
+public sealed class TicketsSupportTests : IDisposable
+{
+    private readonly Banc _banc = new();
+
+    public void Dispose() => _banc.Dispose();
+
+    private async Task<string> ImporterEtValider(string nom, string csv)
+    {
+        await _banc.Import.ImporterFichierAsync(nom, Encoding.UTF8.GetBytes(csv));
+        var element = Assert.Single(_banc.Boite.AValider());
+        return _banc.Boite.Valider(element.Id, _banc.Commandes.Id).Message;
+    }
+
+    private List<Tache> Taches() => _banc.Base.Entrepot.ListerParProjet<Tache>(_banc.Commandes.Id).OrderBy(t => t.ReferenceExterne).ToList();
+
+    [Fact]
+    public async Task Cree_une_tache_par_ticket_ouvert()
+    {
+        var message = await ImporterEtValider("export-1.csv",
+            "ID;Titre;Statut;Priorité;Date d'échéance\n4512;Erreur à l'export CSV;En cours;Haute;27/11/2026\n4518;Filtre par date;Nouveau;Moyenne;\n4490;Lenteur;Résolu;Urgente;20/11/2026\n");
+
+        Assert.Equal("Classé dans Gestion des commandes · 2 actions ajoutées.", message);
+        var taches = Taches();
+        Assert.Equal(["4512", "4518"], taches.Select(t => t.ReferenceExterne));
+        Assert.Equal(Priorite.Haute, taches[0].Priorite);
+        Assert.Equal("En cours", taches[0].StatutExterne);
+    }
+
+    [Fact]
+    public async Task Met_a_jour_les_taches_au_reimport_d_un_export_plus_recent()
+    {
+        await ImporterEtValider("export-lundi.csv", "ID;Titre;Statut;Date d'échéance\n4512;Erreur à l'export CSV;En cours;27/11/2026\n4518;Filtre par date;Nouveau;\n");
+
+        await ImporterEtValider("export-mardi.csv", "ID;Titre;Statut;Date d'échéance\n4512;Erreur à l'export CSV;Résolu;27/11/2026\n4518;Filtre par date et par client;Nouveau;10/12/2026\n4530;Nouveau ticket;Nouveau;\n");
+
+        var taches = Taches();
+        Assert.Equal(["4512", "4518", "4530"], taches.Select(t => t.ReferenceExterne));
+        Assert.True(taches[0].Faite);
+        Assert.Equal(new DateOnly(2026, 12, 1), taches[0].FaiteLe);
+        Assert.Equal("Filtre par date et par client", taches[1].Titre);
+        Assert.Equal(new DateOnly(2026, 12, 10), taches[1].Echeance);
+    }
+
+    [Fact]
+    public async Task Annule_la_mise_a_jour_des_tickets()
+    {
+        await ImporterEtValider("export-lundi.csv", "ID;Titre;Statut\n4512;Erreur à l'export CSV;En cours\n");
+        await ImporterEtValider("export-mardi.csv", "ID;Titre;Statut\n4512;Erreur à l'export CSV;Résolu\n4530;Nouveau ticket;Nouveau\n");
+
+        _banc.Boite.AnnulerDernier();
+
+        var tache = Assert.Single(Taches());
+        Assert.False(tache.Faite);
+        Assert.Equal("En cours", tache.StatutExterne);
+    }
+}

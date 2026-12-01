@@ -30,6 +30,7 @@ public enum TypeAction
     OuvrirAttente,
     AjouterJalon,
     MettreAJourBudget,
+    ImporterTickets,
     CloreAttente,
     Archiver,
 }

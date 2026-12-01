@@ -100,7 +100,7 @@ public sealed class ServiceTableauDeBord(IEntrepot entrepot, IHorloge horloge, F
             .Where(t => (!t.Faite && (t.Echeance is null || t.Echeance <= horizon)) || (t.Faite && t.FaiteLe == aujourdhui))
             .OrderBy(t => t.Priorite)
             .ThenBy(t => t.Echeance ?? DateOnly.MaxValue)
-            .Select(t => new ActionVue(t.Id.ToString(), t.Titre, t.ProjetId?.ToString(), Libelle(t.Type),
+            .Select(t => new ActionVue(t.Id.ToString(), t.ReferenceExterne is null ? t.Titre : $"{t.ReferenceExterne} · {t.Titre}", t.ProjetId?.ToString(), Libelle(t.Type),
                 t.Echeance is { } e ? Iso(e) : null, t.Faite))
             .ToList();
 

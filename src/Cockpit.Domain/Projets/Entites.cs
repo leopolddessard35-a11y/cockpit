@@ -117,6 +117,12 @@ public sealed record Tache : IEntite
     public DateOnly? FaiteLe { get; init; }
     public Guid? EchangeSourceId { get; init; }
     public string? Responsable { get; init; }
+
+    /// <summary>Référence du ticket d'origine (« SUP-15 », « 4512 ») : un réimport met la tâche à jour (décision A29).</summary>
+    public string? ReferenceExterne { get; init; }
+
+    /// <summary>Statut lu dans l'outil de tickets, affiché tel quel.</summary>
+    public string? StatutExterne { get; init; }
 }
 
 public enum TypeEchange
