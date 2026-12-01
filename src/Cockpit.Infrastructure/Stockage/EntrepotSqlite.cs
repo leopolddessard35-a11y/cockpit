@@ -151,6 +151,9 @@ public sealed class EntrepotSqlite(BaseLocale @base, HorlogeHybride horlogeJourn
 
     public void IndexerTexte(string entite, Guid id, string texte) => _base.Recherche.Indexer(entite, id, texte);
 
+    public IReadOnlyList<TrouveRecherche> Rechercher(string saisie, int limite = 30) =>
+        _base.Recherche.Chercher(saisie, limite).Select(r => new TrouveRecherche(r.Entite, r.EntiteId, r.Extrait)).ToList();
+
     /// <summary>Nom stable du type dans la base et le journal (« echange », « tache »…).</summary>
     public static string NomType<T>() => typeof(T).Name.ToLowerInvariant();
 

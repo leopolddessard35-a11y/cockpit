@@ -1,0 +1,424 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Cockpit.Application.Evenements;
+using Cockpit.Application.Ports;
+using Cockpit.Domain.Calendrier;
+using Cockpit.Domain.Commun;
+using Cockpit.Domain.Import;
+using Cockpit.Domain.Projets;
+using Cockpit.Domain.Sante;
+
+namespace Cockpit.Application.Saisie;
+
+/// <summary>
+/// Saisie des projets, clients, jalons, lots, avenants, tâches, réglages et congés. Chaque enregistrement passe
+/// par le journal d'opérations ; chaque suppression est logique et récupérable 30 jours (CDC §9).
+/// </summary>
+public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, BusEvenements bus)
+{
+    private static readonly CultureInfo Francais = CultureInfo.GetCultureInfo("fr-FR");
+
+    [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
+    private static partial Regex Email();
+
+    [GeneratedRegex(@"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")]
+    private static partial Regex Domaine();
+
+    // ---------- Projets et clients ----------
+
+    public ResultatSaisie EnregistrerProjet(SaisieProjet s)
+    {
+        var nom = Requis(s.Nom, "nom", "Le nom du projet est vide. Saisir un nom, par exemple « Portail Fournisseurs ».");
+        if (entrepot.Lire<Client>(s.ClientId) is null)
+        {
+            throw new SaisieInvalideException("Choisir le client du projet, ou créer le client d'abord dans Réglages, Clients.", "clientId");
+        }
+
+        if (entrepot.Lister<Projet>().Any(p => p.Id != s.Id && string.Equals(p.Nom.Trim(), nom, StringComparison.CurrentCultureIgnoreCase)))
+        {
+            throw new SaisieInvalideException($"Un projet s'appelle déjà « {nom} ». Choisir un autre nom.", "nom");
+        }
+
+        if (!Methodes.Toutes.Any(m => m.Nom == s.Methode))
+        {
+            throw new SaisieInvalideException("Choisir une méthode dans la liste.", "methode");
+        }
+
+        if (Methodes.Toutes.First(m => m.Nom == s.Methode).Phase > 1 && entrepot.Lire<Projet>(s.Id ?? Guid.Empty)?.Methode != s.Methode)
+        {
+            throw new SaisieInvalideException($"La méthode « {s.Methode} » arrive en phase 2. Choisir « Libre » pour l'instant.", "methode");
+        }
+
+        if (!Enum.TryParse<StatutProjet>(s.Statut, ignoreCase: true, out var statut))
+        {
+            throw new SaisieInvalideException("Choisir un statut dans la liste.", "statut");
+        }
+
+        Positif(s.BudgetInitial, "budgetInitial", "Le budget initial");
+        if (s.SeuilAlerte is < 1 or > 200)
+        {
+            throw new SaisieInvalideException("Le seuil d'alerte budgétaire doit être compris entre 1 % et 200 %.", "seuilAlerte");
+        }
+
+        if (s.SeuilCritique <= s.SeuilAlerte || s.SeuilCritique > 300)
+        {
+            throw new SaisieInvalideException("Le seuil critique doit être supérieur au seuil d'alerte (par défaut 85 % et 100 %).", "seuilCritique");
+        }
+
+        if (s.JoursEcheanceProche is < 1 or > 20)
+        {
+            throw new SaisieInvalideException("Une échéance « proche » se compte entre 1 et 20 jours ouvrés (5 par défaut).", "joursEcheanceProche");
+        }
+
+        var lien = string.IsNullOrWhiteSpace(s.LienClaude) ? null : s.LienClaude.Trim();
+        if (lien is not null && (!Uri.TryCreate(lien, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps))
+        {
+            throw new SaisieInvalideException("Le lien vers le projet Claude doit être une adresse https://. Le copier depuis la barre d'adresse de Claude.", "lienClaude");
+        }
+
+        var existant = s.Id is { } id ? entrepot.Lire<Projet>(id) : null;
+        var projet = (existant ?? new Projet { Nom = nom, ClientId = s.ClientId }) with
+        {
+            Nom = nom,
+            ClientId = s.ClientId,
+            Methode = s.Methode,
+            Statut = statut,
+            BudgetInitial = s.BudgetInitial,
+            MotsCles = s.MotsCles.Select(m => m.Trim()).Where(m => m.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase).ToList(),
+            LienClaude = lien,
+            Seuils = new SeuilsSante(s.SeuilAlerte / 100m, s.SeuilCritique / 100m, s.JoursEcheanceProche, s.TachesEnRetard),
+        };
+        entrepot.Enregistrer(projet);
+        Modifie(projet.Id);
+        return new ResultatSaisie(existant is null ? $"Projet « {nom} » créé." : $"Projet « {nom} » enregistré.", projet.Id.ToString());
+    }
+
+    public ResultatSaisie EnregistrerClient(SaisieClient s)
+    {
+        var nom = Requis(s.Nom, "nom", "Le nom du client est vide. Saisir le nom de l'entreprise cliente.");
+        if (entrepot.Lister<Client>().Any(c => c.Id != s.Id && string.Equals(c.Nom.Trim(), nom, StringComparison.CurrentCultureIgnoreCase)))
+        {
+            throw new SaisieInvalideException($"Un client s'appelle déjà « {nom} ». Choisir un autre nom, ou modifier le client existant.", "nom");
+        }
+
+        var domaines = new List<string>();
+        foreach (var brut in s.Domaines.Select(d => d.Trim().ToLowerInvariant()).Where(d => d.Length > 0))
+        {
+            var domaine = brut.Contains('@', StringComparison.Ordinal) ? brut[(brut.LastIndexOf('@') + 1)..] : brut;
+            if (!Domaine().IsMatch(domaine))
+            {
+                throw new SaisieInvalideException($"« {brut} » n'est pas un domaine de messagerie. Saisir la partie après @, par exemple « cordier-logistique.fr ».", "domaines");
+            }
+
+            if (!domaines.Contains(domaine))
+            {
+                domaines.Add(domaine);
+            }
+        }
+
+        if (s.Poids is < 1 or > 5)
+        {
+            throw new SaisieInvalideException("Le poids du client va de 1 (faible) à 5 (stratégique).", "poids");
+        }
+
+        if (s.DelaiRelance is < 1 or > 20)
+        {
+            throw new SaisieInvalideException("Le délai de relance se compte entre 1 et 20 jours ouvrés (3 par défaut).", "delaiRelance");
+        }
+
+        var existant = s.Id is { } id ? entrepot.Lire<Client>(id) : null;
+        var client = (existant ?? new Client { Nom = nom }) with { Nom = nom, Domaines = domaines, Poids = s.Poids, DelaiRelanceJoursOuvres = s.DelaiRelance };
+        entrepot.Enregistrer(client);
+        Modifie(null);
+        return new ResultatSaisie(existant is null ? $"Client « {nom} » créé." : $"Client « {nom} » enregistré.", client.Id.ToString());
+    }
+
+    // ---------- Planning et budget ----------
+
+    public ResultatSaisie EnregistrerJalon(SaisieJalon s)
+    {
+        var projet = ProjetExistant(s.ProjetId);
+        var libelle = Requis(s.Libelle, "libelle", "Le libellé du jalon est vide. Saisir par exemple « Comité de pilotage » ou « Livraison lot 2 ».");
+        var type = s.Type switch
+        {
+            "jalon" => TypeEcheance.Jalon,
+            "livraison" => TypeEcheance.Livraison,
+            _ => throw new SaisieInvalideException("Choisir « Jalon » ou « Livraison ».", "type"),
+        };
+        if (!s.ConfirmerJourNonOuvre && !s.Atteint && JourNonOuvre(s.Date, "date") is { } avertissement)
+        {
+            return avertissement;
+        }
+
+        var existant = s.Id is { } id ? entrepot.Lire<Jalon>(id) : null;
+        var jalon = (existant ?? new Jalon { ProjetId = projet.Id, Libelle = libelle, Date = s.Date }) with
+        {
+            Libelle = libelle,
+            Date = s.Date,
+            Type = type,
+            Atteint = s.Atteint,
+        };
+        entrepot.Enregistrer(jalon);
+        Modifie(projet.Id);
+        var nature = type == TypeEcheance.Livraison ? "Livraison" : "Jalon";
+        return new ResultatSaisie($"{nature} « {libelle} » enregistré{(type == TypeEcheance.Livraison ? "e" : "")} au {Jour(s.Date)}.", jalon.Id.ToString());
+    }
+
+    public ResultatSaisie EnregistrerLot(SaisieLot s)
+    {
+        var projet = ProjetExistant(s.ProjetId);
+        var libelle = Requis(s.Libelle, "libelle", "Le libellé est vide. Saisir par exemple « Lot d'évolutions 12 » ou « Spécifications ».");
+        Positif(s.Prevu, "prevu", "Le prévu");
+        Positif(s.Consomme, "consomme", "Le consommé");
+        Positif(s.ResteAFaire, "resteAFaire", "Le reste à faire");
+        if (entrepot.ListerParProjet<LigneBudgetaire>(projet.Id).Any(l => l.Id != s.Id && Texte.Normaliser(l.Libelle) == Texte.Normaliser(libelle)))
+        {
+            throw new SaisieInvalideException($"Une ligne « {libelle} » existe déjà dans ce projet. La modifier, ou choisir un autre libellé.", "libelle");
+        }
+
+        var existant = s.Id is { } id ? entrepot.Lire<LigneBudgetaire>(id) : null;
+        var ligne = (existant ?? new LigneBudgetaire { ProjetId = projet.Id, Libelle = libelle, MajLe = horloge.Aujourdhui }) with
+        {
+            Libelle = libelle,
+            Prevu = s.Prevu,
+            Consomme = s.Consomme,
+            ResteAFaire = s.ResteAFaire,
+            MajLe = horloge.Aujourdhui,
+        };
+        entrepot.Enregistrer(ligne);
+        Modifie(projet.Id);
+        return new ResultatSaisie($"« {libelle} » enregistré : {Formats.Nombre(s.Consomme)} j consommés sur {Formats.Nombre(s.Prevu)} j.", ligne.Id.ToString());
+    }
+
+    public ResultatSaisie EnregistrerAvenant(SaisieAvenant s)
+    {
+        var projet = ProjetExistant(s.ProjetId);
+        var libelle = Requis(s.Libelle, "libelle", "Le libellé de l'avenant est vide. Saisir par exemple « DC-07 – gestion des acomptes ».");
+        if (s.Jours <= 0)
+        {
+            throw new SaisieInvalideException("Le nombre de jours de l'avenant doit être supérieur à zéro.", "jours");
+        }
+
+        var existant = s.Id is { } id ? entrepot.Lire<Avenant>(id) : null;
+        var avenant = (existant ?? new Avenant { ProjetId = projet.Id, Libelle = libelle }) with { Libelle = libelle, Jours = s.Jours, Signe = s.Signe };
+        entrepot.Enregistrer(avenant);
+        Modifie(projet.Id);
+        var effet = s.Signe ? "compté dans le budget prévu" : "non signé : pas encore compté dans le budget prévu";
+        return new ResultatSaisie($"Avenant « {libelle} » ({Formats.Nombre(s.Jours)} j) enregistré, {effet}.", avenant.Id.ToString());
+    }
+
+    public ResultatSaisie EnregistrerTache(SaisieTache s)
+    {
+        var titre = Requis(s.Titre, "titre", "Le titre est vide. Saisir quelques mots pour décrire la tâche.");
+        if (s.ProjetId is { } pid)
+        {
+            ProjetExistant(pid);
+        }
+
+        var priorite = s.Priorite switch
+        {
+            "haute" => Priorite.Haute,
+            "basse" => Priorite.Basse,
+            "normale" => Priorite.Normale,
+            _ => throw new SaisieInvalideException("Choisir une priorité : haute, normale ou basse.", "priorite"),
+        };
+        if (!s.ConfirmerJourNonOuvre && !s.Faite && s.Echeance is { } echeance && JourNonOuvre(echeance, "echeance") is { } avertissement)
+        {
+            return avertissement;
+        }
+
+        var existante = s.Id is { } id ? entrepot.Lire<Tache>(id) : null;
+        var tache = (existante ?? new Tache { Titre = titre }) with
+        {
+            ProjetId = s.ProjetId,
+            Titre = titre,
+            Echeance = s.Echeance,
+            Priorite = priorite,
+            Faite = s.Faite,
+            FaiteLe = s.Faite ? existante?.FaiteLe ?? horloge.Aujourdhui : null,
+        };
+        entrepot.Enregistrer(tache);
+        Modifie(s.ProjetId);
+        return new ResultatSaisie(existante is null ? $"Tâche « {titre} » créée." : $"Tâche « {titre} » enregistrée.", tache.Id.ToString());
+    }
+
+    // ---------- Réglages, congés, règles ----------
+
+    public ResultatSaisie EnregistrerReglages(SaisieReglages s)
+    {
+        var adresses = new List<string>();
+        foreach (var a in s.Adresses.Select(a => a.Trim().ToLowerInvariant()).Where(a => a.Length > 0))
+        {
+            if (!Email().IsMatch(a))
+            {
+                throw new SaisieInvalideException($"« {a} » n'est pas une adresse de messagerie complète. Saisir par exemple « prenom.nom@entreprise.fr ».", "adresses");
+            }
+
+            if (!adresses.Contains(a))
+            {
+                adresses.Add(a);
+            }
+        }
+
+        var profil = (entrepot.Lire<Profil>(Profil.IdUnique) ?? new Profil()) with
+        {
+            Nom = (s.Nom ?? "").Trim(),
+            Adresses = adresses,
+            LundiPentecoteTravaille = s.LundiPentecoteTravaille,
+            FeriesAlsaceMoselle = s.FeriesAlsaceMoselle,
+        };
+        entrepot.Enregistrer(profil);
+        Modifie(null);
+        return new ResultatSaisie("Réglages enregistrés.");
+    }
+
+    public ResultatSaisie EnregistrerAbsence(SaisieAbsence s)
+    {
+        var type = s.Type switch
+        {
+            "conge" => TypeAbsence.Conge,
+            "rtt" => TypeAbsence.Rtt,
+            "autre" => TypeAbsence.AutreAbsence,
+            _ => throw new SaisieInvalideException("Choisir le type d'absence : congé, RTT ou autre absence.", "type"),
+        };
+        Absence absence;
+        try
+        {
+            absence = new Absence(s.Debut, s.Fin, type, s.DebutApresMidi, s.FinMidi) { Id = s.Id ?? Guid.NewGuid() };
+        }
+        catch (ArgumentException ex)
+        {
+            throw new SaisieInvalideException(ex.Message, s.Fin < s.Debut ? "fin" : "finMidi");
+        }
+
+        entrepot.Enregistrer(absence);
+        Modifie(null);
+        var jours = new CalendrierTravail().Capacite(s.Debut, s.Fin);
+        var absent = jours.JoursOuvres - new CalendrierTravail(absences: [absence]).Capacite(s.Debut, s.Fin).Disponible;
+        return new ResultatSaisie($"{LibelleAbsence(type)} du {Jour(s.Debut)} au {Jour(s.Fin)} enregistré : {Formats.Nombre(absent)} {Formats.Accorder(absent, "jour ouvré", "jours ouvrés")} d'absence.", absence.Id.ToString());
+    }
+
+    public ResultatSaisie ModifierRegle(Guid regleId, Guid projetId)
+    {
+        var regle = entrepot.Lire<RegleClassement>(regleId)
+            ?? throw new SaisieInvalideException("Cette règle n'existe plus. Actualiser la liste des règles.");
+        var projet = ProjetExistant(projetId);
+        entrepot.Enregistrer(regle with { ProjetId = projetId });
+        Modifie(null);
+        return new ResultatSaisie($"Règle modifiée : {regle.Valeur} sera proposé pour « {projet.Nom} ».");
+    }
+
+    // ---------- Suppression et restauration ----------
+
+    /// <summary>Supprime un élément ; il reste récupérable 30 jours (bouton Annuler, CDC §9).</summary>
+    public ResultatSaisie Supprimer(string entite, Guid id)
+    {
+        switch (entite)
+        {
+            case "projet":
+                var projet = entrepot.Lire<Projet>(id) ?? throw Introuvable();
+                entrepot.Supprimer<Projet>(id);
+                Modifie(id);
+                return new ResultatSaisie($"Projet « {projet.Nom} » supprimé. Il reste récupérable pendant 30 jours.", id.ToString());
+            case "client":
+                var client = entrepot.Lire<Client>(id) ?? throw Introuvable();
+                var rattaches = entrepot.Lister<Projet>().Count(p => p.ClientId == id);
+                if (rattaches > 0)
+                {
+                    throw new SaisieInvalideException(
+                        $"« {client.Nom} » a {rattaches} {Formats.Accorder(rattaches, "projet", "projets")}. Rattacher ces projets à un autre client avant de supprimer celui-ci.");
+                }
+
+                entrepot.Supprimer<Client>(id);
+                return Supprime($"Client « {client.Nom} » supprimé.", id, null);
+            case "jalon": return SupprimerDeProjet<Jalon>(id, j => $"« {j.Libelle} » supprimé.", j => j.ProjetId);
+            case "lot": return SupprimerDeProjet<LigneBudgetaire>(id, l => $"« {l.Libelle} » supprimé.", l => l.ProjetId);
+            case "avenant": return SupprimerDeProjet<Avenant>(id, a => $"Avenant « {a.Libelle} » supprimé.", a => a.ProjetId);
+            case "tache": return SupprimerDeProjet<Tache>(id, t => $"Tâche « {t.Titre} » supprimée.", t => t.ProjetId);
+            case "absence": return SupprimerDeProjet<Absence>(id, a => $"{LibelleAbsence(a.Type)} du {Jour(a.Debut)} supprimé.", _ => null);
+            case "regle": return SupprimerDeProjet<RegleClassement>(id, r => $"Règle « {r.Valeur} » supprimée.", _ => null);
+            default: throw new SaisieInvalideException("Ce type d'élément ne peut pas être supprimé ici.");
+        }
+    }
+
+    public ResultatSaisie Restaurer(string entite, Guid id)
+    {
+        switch (entite)
+        {
+            case "projet": entrepot.Restaurer<Projet>(id); break;
+            case "client": entrepot.Restaurer<Client>(id); break;
+            case "jalon": entrepot.Restaurer<Jalon>(id); break;
+            case "lot": entrepot.Restaurer<LigneBudgetaire>(id); break;
+            case "avenant": entrepot.Restaurer<Avenant>(id); break;
+            case "tache": entrepot.Restaurer<Tache>(id); break;
+            case "absence": entrepot.Restaurer<Absence>(id); break;
+            case "regle": entrepot.Restaurer<RegleClassement>(id); break;
+            default: throw new SaisieInvalideException("Ce type d'élément ne peut pas être restauré ici.");
+        }
+
+        Modifie(null);
+        return new ResultatSaisie("Suppression annulée.", id.ToString());
+    }
+
+    // ---------- Outils ----------
+
+    private ResultatSaisie SupprimerDeProjet<T>(Guid id, Func<T, string> message, Func<T, Guid?> projet) where T : class, IEntite
+    {
+        var entite = entrepot.Lire<T>(id) ?? throw Introuvable();
+        entrepot.Supprimer<T>(id);
+        return Supprime(message(entite), id, projet(entite));
+    }
+
+    private ResultatSaisie Supprime(string message, Guid id, Guid? projetId)
+    {
+        Modifie(projetId);
+        return new ResultatSaisie(message, id.ToString());
+    }
+
+    /// <summary>Avertissement si la date tombe un jour non ouvré, avec le dernier jour ouvré précédent (CDC §16).</summary>
+    private ResultatSaisie? JourNonOuvre(DateOnly date, string champ)
+    {
+        var calendrier = FournisseurCalendrier.Construire(entrepot);
+        if (calendrier.EstOuvre(date))
+        {
+            return null;
+        }
+
+        var motif = Formats.MinusculeInitiale(calendrier.MotifNonOuvre(date) ?? "jour non ouvré");
+        var proposee = calendrier.RamenerAuJourOuvrePrecedent(date);
+        return new ResultatSaisie(
+            "Rien n'a été enregistré.",
+            Avertissement: $"Le {Jour(date)} n'est pas un jour ouvré ({motif}). Ramener l'échéance au {Jour(proposee)} ?",
+            DateProposee: proposee.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+    }
+
+    private Projet ProjetExistant(Guid id) =>
+        entrepot.Lire<Projet>(id) ?? throw new SaisieInvalideException("Ce projet n'existe plus. Actualiser la vue.", "projetId");
+
+    private static string Requis(string? valeur, string champ, string message)
+    {
+        var v = (valeur ?? "").Trim();
+        return v.Length > 0 ? v : throw new SaisieInvalideException(message, champ);
+    }
+
+    private static void Positif(decimal valeur, string champ, string libelle)
+    {
+        if (valeur < 0)
+        {
+            throw new SaisieInvalideException($"{libelle} ne peut pas être négatif. Saisir un nombre de jours, 0 compris.", champ);
+        }
+    }
+
+    private static SaisieInvalideException Introuvable() => new("Cet élément n'existe plus. Actualiser la vue.");
+
+    private static string Jour(DateOnly date) => date.ToString("dddd dd/MM", Francais);
+
+    private static string LibelleAbsence(TypeAbsence type) => type switch
+    {
+        TypeAbsence.Conge => "Congé",
+        TypeAbsence.Rtt => "RTT",
+        _ => "Absence",
+    };
+
+    private void Modifie(Guid? projetId) => bus.Publier(new DonneesProjetModifiees(projetId));
+}

@@ -7,8 +7,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- Pas de documentation XML obligatoire sur chaque membre public -->
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- Pas de documentation XML obligatoire sur chaque membre ni sur chaque paramètre -->
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
 </Project>

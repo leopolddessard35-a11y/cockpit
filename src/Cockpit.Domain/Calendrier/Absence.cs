@@ -1,3 +1,5 @@
+using Cockpit.Domain.Projets;
+
 namespace Cockpit.Domain.Calendrier;
 
 /// <summary>Nature d'une absence de l'utilisateur (CDC §16).</summary>
@@ -21,7 +23,7 @@ public sealed record Absence(
     DateOnly Fin,
     TypeAbsence Type,
     bool DebutApresMidi = false,
-    bool FinMidi = false)
+    bool FinMidi = false) : IEntite
 {
     /// <summary>Identifiant global, pour la synchronisation entre appareils (CDC §9).</summary>
     public Guid Id { get; init; } = Guid.NewGuid();

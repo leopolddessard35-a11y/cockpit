@@ -170,7 +170,10 @@ public sealed record Attente : IEntite
     public DateOnly? RepousseeJusquAu { get; init; }
 }
 
-/// <summary>Profil de l'utilisateur : adresses d'expédition, nom pour la signature des brouillons.</summary>
+/// <summary>
+/// Profil et réglages de l'utilisateur : nom (signature des brouillons), adresses d'expédition
+/// (envoyé ou reçu, domaine interne), options du calendrier (CDC §7, §16).
+/// </summary>
 public sealed record Profil : IEntite
 {
     public static readonly Guid IdUnique = new("00000000-0000-0000-0000-000000000001");
@@ -178,4 +181,19 @@ public sealed record Profil : IEntite
     public Guid Id { get; init; } = IdUnique;
     public string Nom { get; init; } = "";
     public IReadOnlyList<string> Adresses { get; init; } = [];
+    public bool LundiPentecoteTravaille { get; init; }
+    public bool FeriesAlsaceMoselle { get; init; }
+}
+
+/// <summary>Préréglages de méthode (CDC §17). En phase 1, seul « Libre » est actif.</summary>
+public static class Methodes
+{
+    public const string Libre = "Libre";
+    public const string CycleEnV = "Cycle en V";
+    public const string Agile = "Agile";
+    public const string Kanban = "Kanban";
+
+    /// <summary>Méthodes proposées, dans l'ordre d'affichage, avec la phase où elles deviennent actives.</summary>
+    public static readonly IReadOnlyList<(string Nom, int Phase)> Toutes =
+        [(Libre, 1), (Kanban, 2), (CycleEnV, 2), (Agile, 2)];
 }

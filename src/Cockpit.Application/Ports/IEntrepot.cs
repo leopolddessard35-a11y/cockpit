@@ -43,7 +43,13 @@ public interface IEntrepot
 
     /// <summary>Indexe un texte pour la recherche plein texte.</summary>
     void IndexerTexte(string entite, Guid id, string texte);
+
+    /// <summary>Recherche plein texte, insensible aux accents et à la casse.</summary>
+    IReadOnlyList<TrouveRecherche> Rechercher(string saisie, int limite = 30);
 }
+
+/// <summary>Résultat de recherche : entité trouvée et extrait, mots trouvés entre crochets.</summary>
+public sealed record TrouveRecherche(string Entite, Guid Id, string Extrait);
 
 /// <summary>Coffre des originaux et pièces jointes, stockés chiffrés une seule fois par empreinte (CDC §8).</summary>
 public interface ICoffreFichiers

@@ -20,13 +20,14 @@ public sealed class ServiceTableauDeBord(IEntrepot entrepot, IHorloge horloge, F
     private const int JoursEcheancesProches = 7;
     private const int EchangesAffiches = 5;
 
-    public InstantaneVue Construire()
+    /// <param name="inclureProjet">Projet à inclure même s'il n'est pas actif (fiche d'un projet terminé ou archivé).</param>
+    public InstantaneVue Construire(Guid? inclureProjet = null)
     {
         var aujourdhui = horloge.Aujourdhui;
         var cal = calendrier();
         var calcul = new CalculSante(cal);
         var clients = entrepot.Lister<Client>().ToDictionary(c => c.Id);
-        var projets = entrepot.Lister<Projet>().Where(p => p.Statut == StatutProjet.Actif).ToList();
+        var projets = entrepot.Lister<Projet>().Where(p => p.Statut == StatutProjet.Actif || p.Id == inclureProjet).ToList();
         var taches = entrepot.Lister<Tache>();
         var lundi = aujourdhui.AddDays(-(((int)aujourdhui.DayOfWeek + 6) % 7));
         var debutFrise = lundi;

@@ -1,0 +1,48 @@
+namespace Cockpit.Application.Saisie;
+
+// Données saisies dans les formulaires (miroir de ui/src/pont/contrat.ts). Id null = création.
+
+public sealed record SaisieProjet(
+    Guid? Id,
+    string Nom,
+    Guid ClientId,
+    string Methode,
+    string Statut,
+    decimal BudgetInitial,
+    IReadOnlyList<string> MotsCles,
+    string? LienClaude,
+    int SeuilAlerte,
+    int SeuilCritique,
+    int JoursEcheanceProche,
+    bool TachesEnRetard);
+
+public sealed record SaisieClient(Guid? Id, string Nom, IReadOnlyList<string> Domaines, int Poids, int DelaiRelance);
+
+/// <param name="ConfirmerJourNonOuvre">Garder une date tombant un jour non ouvré, après l'avertissement (CDC §16).</param>
+public sealed record SaisieJalon(Guid? Id, Guid ProjetId, string Libelle, DateOnly Date, string Type, bool Atteint, bool ConfirmerJourNonOuvre);
+
+/// <summary>Lot d'évolutions ou ligne budgétaire, en jours (décisions n° 5 et A31).</summary>
+public sealed record SaisieLot(Guid? Id, Guid ProjetId, string Libelle, decimal Prevu, decimal Consomme, decimal ResteAFaire);
+
+public sealed record SaisieAvenant(Guid? Id, Guid ProjetId, string Libelle, decimal Jours, bool Signe);
+
+public sealed record SaisieTache(Guid? Id, Guid? ProjetId, string Titre, DateOnly? Echeance, string Priorite, bool Faite, bool ConfirmerJourNonOuvre);
+
+public sealed record SaisieReglages(string Nom, IReadOnlyList<string> Adresses, bool LundiPentecoteTravaille, bool FeriesAlsaceMoselle);
+
+public sealed record SaisieAbsence(Guid? Id, DateOnly Debut, DateOnly Fin, string Type, bool DebutApresMidi, bool FinMidi);
+
+/// <summary>
+/// Résultat d'une saisie : message de confirmation, ou avertissement à confirmer (date non ouvrée),
+/// avec la date proposée à la place.
+/// </summary>
+public sealed record ResultatSaisie(string Message, string? Id = null, string? Avertissement = null, string? DateProposee = null)
+{
+    public bool Enregistre => Avertissement is null;
+}
+
+/// <summary>Saisie refusée : message clair, sans reproche, avec l'action à faire ; champ concerné pour l'afficher à côté.</summary>
+public sealed class SaisieInvalideException(string message, string? champ = null) : Exception(message)
+{
+    public string? Champ { get; } = champ;
+}
