@@ -107,7 +107,8 @@ Chaque phase se termine par un critère d'usage réel (§12). Tests automatisés
 ### Phase 2 : recette, livraisons, dossier du lundi et intégration Claude (ordre du CDC)
 - Tâches, tests, livraisons et exigences ; **cycle de vie des tests** (KO crée une tâche de correction, puis Revalidation) ; **verrouillage de livraison** (forçage avec motif consigné) ; jauge de préparation.
 - Vues Recette (filtres, preuves) et Livraisons (calendrier, taux) ; création d'un test KO depuis une capture ; brouillon de message client à la date de livraison.
-- Préréglages Cycle en V (phases, niveaux de recette, critères de sortie) et Agile (sprints en jours ouvrés, report des éléments non terminés).
+- Préréglages Cycle en V (phases, niveaux de recette, critères de sortie) et Agile (sprints en jours ouvrés, report des éléments non terminés), pour les projets en build.
+- **Préréglage Kanban, avancé de la phase 3 (A30)** pour les projets en run : backlog, colonnes réglables, limite d'éléments en cours, tickets importés rangés dans les colonnes ; chaque lot d'évolutions relié à sa livraison et à sa recette (A31).
 - Dossier du lundi (vendredi 16 h, lundi 7 h 30, ou premier jour ouvré suivant), mode réunion (chronomètre, notes, décisions, Ctrl+Entrée), compte rendu en texte brut, PDF et Word ; registre des décisions, risques et questions.
 - Intégration Claude : bloc `[COCKPIT]` (détection dans le presse-papiers ou collage), archive d'export (.zip), onglet Claude, étiquette « source : Claude », fraîcheur, bloc « Travail fait avec Claude cette semaine » dans le dossier du lundi.
 - **Tests** : toutes les transitions d'état des tests et livraisons, transitions interdites, santé « livraison bloquée », capacité d'un sprint, analyse du bloc COCKPIT, déduplication des conversations, génération du dossier.
@@ -117,7 +118,7 @@ Chaque phase se termine par un critère d'usage réel (§12). Tests automatisés
 - Mails envoyés importés, attentes de réponse (case pré-cochée si une demande est détectée), clôture par réponse du client (hors réponses internes et automatiques), fraîcheur « à vérifier ».
 - **Score de relance** visible, file de 5 cartes au maximum, 3 niveaux d'insistance, brouillons en français, report de 1, 3 ou 7 jours ouvrés, « Marquer comme reçu », ouverture dans Outlook.
 - Notifications Windows (récapitulatif de 9 h, rappel d'import de 8 h 45, alerte critique) reportées au premier jour ouvré.
-- Bilan « avant départ » et vue « Depuis mon départ » ; Kanban et préréglages personnalisés ; import .pst par lot en tâche de fond.
+- Bilan « avant départ » et vue « Depuis mon départ » ; préréglages personnalisés ; import .pst par lot en tâche de fond.
 - **Tests** : déclenchement, score, niveaux, limite de 5 cartes, report, clôture, pas de relance un jour non ouvré.
 - *Sortie* : aucune relance client oubliée.
 
@@ -146,3 +147,16 @@ Chaque phase se termine par un critère d'usage réel (§12). Tests automatisés
 - **A25. Données de démonstration de la boîte d'entrée.** Deux éléments de la maquette relèvent d'autres phases : l'import de « tickets » (écarté, M8) et la capture « preuve du test T-14 » (phase 2). Dans l'aperçu, ils sont remplacés par un CSV de budget sans projet reconnu et par une capture rattachée au projet, ce que produit réellement le moteur en phase 1.
 - **A26. Règle de classement créée à la validation** (M15 appliqué). Changer le projet dans la liste annonce seulement qu'une règle sera créée ; elle l'est quand l'utilisateur valide, et disparaît si le classement est annulé.
 - **A27. Fuseau horaire.** Toutes les dates (import, envoi, réunion) sont ramenées au fuseau de l'utilisateur fourni par l'horloge de l'application, jamais à celui de la machine qui exécute le code.
+
+### Projets en run et en build (décisions du 01/12/2026)
+
+La plupart des projets sont **en run** (support et évolutions, sans planning fourni : c'est le chef de projet qui le construit), quelques-uns **en build**. Conséquences retenues :
+
+- **A28. Les tâches en retard comptent dans la santé.** Une tâche ouverte dont l'échéance est passée fait passer le projet en orange ; une tâche de priorité haute en retard, en rouge. Cela complète A6 (jalons et livraisons), réglable projet par projet (`SeuilsSante.TachesEnRetard`, activé par défaut). Sans cela, un projet en run sans jalon resterait vert malgré des demandes en retard.
+- **A29. Les tickets d'un outil de support deviennent des tâches** (révise M8). Un export CSV ou Excel est reconnu à ses en-têtes (référence et titre, puis statut, priorité, échéance ; libellés courants de GLPI, Jira et ServiceNow, en français et en anglais). Un ticket ouvert crée une tâche ; un réimport met à jour la tâche de même référence ; un ticket fermé jamais vu est ignoré. Aucune connexion à l'outil : seulement l'export, comme pour Outlook.
+- **A30. Le préréglage Kanban passe en phase 2**, avec le cycle en V et les sprints. Les projets en run restent en méthode « Libre » d'ici là.
+- **A31. Budget du run suivi par lot d'évolutions** (à confirmer). Chaque lot d'évolutions est une ligne budgétaire en jours (prévu = chiffrage du lot) ; le support n'est pas budgété. L'import CSV de budget reconnaît déjà une colonne « Lot ». En phase 2, chaque lot sera relié à sa livraison et à sa recette.
+
+**Questions ouvertes**
+- Quel outil de tickets, et quelles colonnes contient son export ? Un exemple d'export anonymisé permettra de vérifier la reconnaissance.
+- Faut-il une alerte de santé quand **un lot** dépasse son chiffrage, même si le total du projet reste sous le prévu ? Le CDC ne juge que le budget global du projet.
