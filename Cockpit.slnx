@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Cockpit.Domain/Cockpit.Domain.csproj" />
+    <Project Path="src/Cockpit.Infrastructure/Cockpit.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Cockpit.Domain.Tests/Cockpit.Domain.Tests.csproj" />
+    <Project Path="tests/Cockpit.Infrastructure.Tests/Cockpit.Infrastructure.Tests.csproj" />
   </Folder>
 </Solution>
