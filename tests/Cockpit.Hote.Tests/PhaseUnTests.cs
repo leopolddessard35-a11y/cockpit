@@ -93,7 +93,7 @@ public sealed class PhaseUnTests : IDisposable
         var passage = await new DepotSurveille(_p.Contexte).PasserAsync();
 
         Assert.Equal((1, 1), (passage.Importes, passage.Illisibles));
-        Assert.Contains("1 fichier importé", passage.Message);
+        Assert.Contains("1 fichier reçu", passage.Message);
         Assert.True(File.Exists(Path.Combine(_p.Emplacements.Depot, "Importés", "point.eml")));
         Assert.True(File.Exists(Path.Combine(_p.Emplacements.Depot, "Illisibles", "abime.xlsx")));
         Assert.True(File.Exists(autre));
@@ -115,5 +115,64 @@ public sealed class PhaseUnTests : IDisposable
 
         Assert.Contains(_p.Evenements, e => e["evenement"]?["type"]?.GetValue<string>() == "depot.importe");
         Assert.False(await _p.Pont.ScannerDepotAsync());
+    }
+
+    private static byte[] Eml(string id, string objet, string corps = "Bonjour.", string de = "contact@rsf.example") =>
+        System.Text.Encoding.UTF8.GetBytes($"From: Contact <{de}>\r\nTo: moi@aidimpact.example\r\nSubject: {objet}\r\nMessage-ID: <{id}@x.example>\r\nDate: Mon, 30 Nov 2026 09:00:00 +0100\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{corps}\r\n");
+
+    [Fact]
+    public async Task Un_passage_du_depot_est_un_seul_import_annulable_et_garde_l_original_dans_le_coffre()
+    {
+        Deposer("a.eml", Eml("l1", "[RSF] Point"));
+        Deposer("b.eml", Eml("l2", "[RSF] Planning"));
+
+        var passage = await new DepotSurveille(_p.Contexte).PasserAsync();
+
+        Assert.Equal(2, passage.Importes);
+        var imports = _p.Contexte.Entrepot.Lister<Cockpit.Domain.Import.Import>();
+        var import = Assert.Single(imports);
+        Assert.StartsWith("Outlook (2 fichiers)", import.NomFichier);
+        Assert.Equal(2, import.Nouveaux);
+        Assert.True(_p.Contexte.Coffre.Lister().Count() >= 2);       // un original par mail, dans le coffre chiffré
+    }
+
+    [Fact]
+    public async Task La_synchronisation_forcee_prend_un_fichier_ecrit_a_l_instant_et_reclasse_les_mails_en_attente()
+    {
+        var client = (await _p.Executer(new { type = "client.enregistrer", saisie = new { id = (string?)null, nom = "RSF", domaines = Array.Empty<string>(), poids = 3, delaiRelance = 3 } }))["resultat"]!["id"]!.GetValue<string>();
+        await _p.Executer(new { type = "projet.enregistrer", saisie = new { id = (string?)null, nom = "RSF", clientId = client, methode = "Libre", mode = "run", modules = Array.Empty<string>(), statut = "actif", budgetInitial = 0, motsCles = Array.Empty<string>(), lienClaude = (string?)null, seuilAlerte = 85, seuilCritique = 100, joursEcheanceProche = 5, tachesEnRetard = true } });
+        await _p.Executer(new { type = "reglages.enregistrer", saisie = new { nom = "Léopold", adresses = new[] { "moi@aidimpact.example" }, lundiPentecoteTravaille = false, feriesAlsaceMoselle = false, nomFacturation = "", rangementAuto = "probables", ignorerReponsesAutomatiques = true } });
+        Deposer("recent.eml", Eml("s1", "[RSF] Point", de: "a@rsf-asso.example"), ancien: false);
+
+        var attente = await _p.Appeler("etatOutlook");
+        Assert.Equal(1, attente["resultat"]!["enAttente"]!.GetValue<int>());
+        Assert.False(attente["resultat"]!["macroDetectee"]!.GetValue<bool>());
+        Assert.False(await _p.Pont.ScannerDepotAsync());                   // passage normal : trop récent
+        var synchro = (await _p.Appeler("synchroniser"))["resultat"]!;
+
+        Assert.Equal(1, synchro["recus"]!.GetValue<int>());
+        Assert.Equal(1, synchro["ranges"]!.GetValue<int>());
+        Assert.Contains("Synchronisé", synchro["message"]!.GetValue<string>(), StringComparison.Ordinal);
+        var apres = (await _p.Appeler("etatOutlook"))["resultat"]!;
+        Assert.Equal(0, apres["enAttente"]!.GetValue<int>());
+        Assert.True(apres["macroDetectee"]!.GetValue<bool>());
+        Assert.NotNull(apres["dernierRecu"]);
+        Assert.Contains("rsf-asso.example", _p.Contexte.Entrepot.Lister<Cockpit.Domain.Projets.Client>().Single().Domaines);   // domaine appris
+    }
+
+    [Fact]
+    public async Task La_macro_depose_les_mails_recus_et_envoyes_sans_chemin_fige_ni_acces_reseau()
+    {
+        var macro = (await _p.Appeler("macroOutlook"))["resultat"]!["texte"]!.GetValue<string>();
+
+        Assert.Contains("Application_NewMailEx", macro, StringComparison.Ordinal);
+        Assert.Contains("EnvoyesItems_ItemAdd", macro, StringComparison.Ordinal);
+        Assert.Contains("Environ(\"USERPROFILE\") & \"\\Cockpit\\\"", macro, StringComparison.Ordinal);
+        Assert.Contains("ChrW(244)", macro, StringComparison.Ordinal);          // « Dépôt » écrit sans dépendre de l'encodage
+        Assert.Contains("CockpitRattraper", macro, StringComparison.Ordinal);
+        Assert.Contains(".part", macro, StringComparison.Ordinal);               // écrit sous un nom provisoire, renommé une fois complet
+        Assert.DoesNotContain("http", macro, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("CreateObject", macro, StringComparison.OrdinalIgnoreCase);
+        Assert.All(macro.Split("\r\n"), l => Assert.True(l.Length < 200));
     }
 }

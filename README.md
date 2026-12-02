@@ -64,16 +64,15 @@ Où sont les données (aucune ne quitte le poste) :
 
 **Si Windows ou l'antivirus bloque l'exécutable** (il n'est pas signé numériquement) : demander au support informatique d'autoriser `Cockpit.exe`, ou de le signer. **Ne perdez pas `cle.bin`** : sans elle, la base est illisible. Elle n'est lisible que par votre compte Windows ; pour changer de PC, restaurer une sauvegarde n'est donc possible qu'avec la clé de l'ancien poste (la synchronisation entre postes arrive en phase 4).
 
-### Reprendre vos mails depuis Outlook
+### Brancher vos mails Outlook (macro)
 
-**Une archive complète (.pst)** : dans Outlook classique, *Fichier, Ouvrir et exporter, Importer/Exporter, Exporter vers un fichier, Fichier de données Outlook (.pst)*, en cochant les dossiers voulus. Puis dans Cockpit, *Boîte d'entrée, Importer une archive Outlook (.pst)* : choisir le fichier, **cocher les dossiers d'un client**, fixer la date de départ (3 mois par défaut), importer. L'archive est lue sur votre PC, sans envoi ni copie ; l'import est annulable en bloc pendant 30 jours (Réglages, Imports). Le nouvel Outlook n'exporte pas de .pst : utiliser la méthode suivante.
+Les mails n'ont plus à être importés à la main : une petite macro Outlook enregistre chaque mail **reçu ou envoyé** dans le dossier `%USERPROFILE%\Cockpit\Dépôt`, et Cockpit le trie.
+1. Dans Cockpit : *Réglages, Outlook*, puis *Copier la macro*.
+2. Dans **Outlook classique** : Alt+F11, développer *Microsoft Outlook Objects*, double-cliquer sur *ThisOutlookSession*, coller, enregistrer, fermer.
+3. Relancer Outlook et **accepter les macros**. Pour reprendre le mois dernier et le mois en cours : Alt+F8, *CockpitRattraper*.
+4. *Synchroniser maintenant* (boîte d'entrée ou Réglages, Outlook) force la prise des mails, le reclassement et le rangement.
 
-**Des mails choisis** (`.msg` pour Outlook classique, `.eml` pour le nouvel Outlook) :
-1. Dans Outlook, sélectionner les mails voulus (Ctrl+A pour tous les mails d'un dossier).
-2. Les **glisser vers un dossier de l'Explorateur Windows** (pas directement dans Cockpit) : Outlook y crée un fichier par mail.
-3. Dans Cockpit, *Boîte d'entrée, Importer un dossier*. Les gros dossiers partent par lots, avec la progression.
-
-Dans les deux cas, importer **client par client et par période** : chaque mail reste à valider dans la boîte d'entrée (Entrée accepte la proposition de projet), et 1 000 mails s'importent en quelques secondes.
+La macro n'ouvre aucune connexion et ne contient aucun mot de passe. Elle demande Outlook classique et que votre DSI autorise les macros. Rien n'arrive quand Outlook est fermé ; le rattrapage comble l'écart. Le nouvel Outlook n'a pas de macros : dans ce cas, déposer les mails (.eml) dans le dossier de dépôt.
 
 ### Logo et icône
 
@@ -197,7 +196,7 @@ Lancer l'application Windows depuis les sources (sur Windows, après `npm run bu
 - **Design en verre façon macOS 27** (décision A36) : tuiles translucides, barre latérale flottante, onglets segmentés, thèmes clair et sombre, replis opaques (réglage « moins de transparence », contraste élevé), contraste AA vérifié par test. Vocabulaire de l'utilisateur : MEP, PV, devis, avenant ; exports Jira reconnus (A34).
 - **Modules et mode** (décision A32) : un projet par client, découpé en modules (AMS et PIFI pour ACF), mode Run ou Build ; filtre par module dans la fiche ; données de démonstration sur les 8 clients AidPortfolio (A33, A40).
 - **Projets en run** (décisions A28 à A31) : tâches en retard prises en compte dans la santé (orange, rouge si prioritaire, réglable par projet) ; export de tickets (GLPI, Jira, ServiceNow…) importé en tâches, mises à jour au réimport.
-- **Tests** : 531 tests .NET (302 domaine, 53 infrastructure, 136 application, 40 hôte) et 128 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
+- **Tests** : 534 tests .NET (302 domaine, 53 infrastructure, 136 application, 43 hôte) et 126 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
 
 - **Écrans de saisie** : fiche projet (vue d'ensemble, planning des jalons et livraisons, to-dos avec saisie rapide, budget par lot d'évolutions et avenants, échanges), création et modification de projet (méthode, statut, seuils de santé, mots-clés d'import, lien Claude), réglages (profil et adresses, calendrier et congés avec demi-journées, clients, projets terminés ou archivés, règles de classement, journal des imports annulables), recherche plein texte dans la palette Ctrl+K. Une échéance posée un jour non ouvré est signalée avec le jour ouvré précédent à proposer (CDC §16). Les erreurs s'affichent sous le champ concerné ; les suppressions sont annulables.
 
@@ -208,6 +207,8 @@ Lancer l'application Windows depuis les sources (sur Windows, après `npm run bu
 - **Pré-filtrage automatique des mails** (A54) : réglage « Rangement automatique à l'import » (sûrs et probables par défaut) ; réponses automatiques ignorées ; taux de corrections affiché.
 
 - **Tri intelligent des mails** (A57) : domaines des clients lus dans le fichier de suivi et appris, nom du client dans l'objet, tickets Jira rattachés par préfixe, nature des mails (demande, question, réponse…), mois en cours et mois dernier actifs, archives rangées sans action.
+
+- **Mails par une macro Outlook** (A58) : Réglages > Outlook donne la macro à coller dans Outlook classique ; chaque mail reçu ou envoyé arrive seul, est trié (A57) et rangé. « Synchroniser maintenant » force la prise, le reclassement et le rangement. L'import manuel de mails et de .pst n'est plus proposé.
 
 ### Phase 1 : terminée (reste à essayer sur le PC)
 Tout ce que le cahier des charges demande pour la phase 1 est codé et testé, y compris les ajouts de l'utilisateur (rangement automatique, devis et PV).

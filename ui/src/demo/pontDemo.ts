@@ -289,6 +289,19 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
     async annulerInitialisationSuivi(): Promise<ResultatTraitement> {
       return { message: "Aucune initialisation à annuler.", regleCreee: null };
     },
+    async synchroniser() {
+      emettre({ type: "boite.modifiee" });
+      return { message: "Aperçu : rien n'est synchronisé ici. Dans l'application, Cockpit prend les mails enregistrés par la macro Outlook, refait les propositions et range ce qui est sûr.", recus: 0, illisibles: 0, reclasses: 0, ranges: 0, aValider: 7 };
+    },
+    async etatOutlook() {
+      return { dossier: "C:\\Users\\vous\\Cockpit\\Dépôt", enAttente: 0, illisibles: 0, dernierRecu: "2026-12-02T09:41", macroDetectee: true };
+    },
+    async macroOutlook() {
+      return { texte: "' Aperçu : la macro réelle est fournie par l'application.\r\nOption Explicit\r\nPrivate Sub Application_Startup()\r\nEnd Sub" };
+    },
+    async enregistrerMacro() {
+      return { chemin: "C:\\Users\\vous\\Documents\\Cockpit\\CockpitOutlook.bas.txt", message: "Aperçu : macro non écrite ici." };
+    },
     async sauvegardes() {
       return { sauvegardes: [{ nom: "20261202-0905", libelle: "Sauvegarde du 02/12/2026 à 09:05", tailleMo: 4 }, { nom: "20261201-0900", libelle: "Sauvegarde du 01/12/2026 à 09:00", tailleMo: 4 }], restaurationProgrammee: false };
     },

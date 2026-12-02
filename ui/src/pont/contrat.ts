@@ -221,6 +221,27 @@ export interface ApercuSuivi {
   message: string;
 }
 
+/** État du branchement Outlook (macro) et du dossier de dépôt surveillé. */
+export interface EtatOutlook {
+  dossier: string;
+  /** Fichiers qui attendent d'être pris par Cockpit. */
+  enAttente: number;
+  /** Fichiers que Cockpit n'a pas pu lire (dossier « Illisibles »). */
+  illisibles: number;
+  /** Dernier envoi de la macro, en heure locale (AAAA-MM-JJTHH:MM) ; null si jamais. */
+  dernierRecu: string | null;
+  macroDetectee: boolean;
+}
+
+export interface ResultatSynchro {
+  message: string;
+  recus: number;
+  illisibles: number;
+  reclasses: number;
+  ranges: number;
+  aValider: number;
+}
+
 /** Sauvegardes chiffrées disponibles pour une restauration guidée. */
 export interface SauvegardeDispo {
   nom: string;
@@ -746,6 +767,13 @@ export interface Pont {
   /** Crée les projets manquants, les devis et les PV du fichier analysé. */
   initialiserSuivi(depuis: DateIso): Promise<ResultatSuivi>;
   annulerInitialisationSuivi(): Promise<ResultatTraitement>;
+  /** Synchroniser maintenant : prend ce qui attend dans le dossier de dépôt, refait les propositions, range ce qui est sûr ou probable. */
+  synchroniser(): Promise<ResultatSynchro>;
+  etatOutlook(): Promise<EtatOutlook>;
+  /** Code VBA de la macro Outlook, à coller dans ThisOutlookSession. */
+  macroOutlook(): Promise<{ texte: string }>;
+  /** Enregistre la macro dans Documents\\Cockpit. */
+  enregistrerMacro(): Promise<{ chemin: string; message: string }>;
   sauvegardes(): Promise<ListeSauvegardes>;
   /** Programme la restauration d'une sauvegarde à la prochaine ouverture de Cockpit ; la base actuelle est conservée à côté. */
   restaurerSauvegarde(nom: string): Promise<{ message: string }>;

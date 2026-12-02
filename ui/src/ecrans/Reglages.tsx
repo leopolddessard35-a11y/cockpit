@@ -1,3 +1,4 @@
+import { BrancherOutlook } from "../composants/BrancherOutlook";
 import { Sauvegardes } from "../composants/Sauvegardes";
 import { useCallback, useEffect, useState } from "react";
 import type { EntiteSupprimable, Pont, Referentiel, ResultatSaisie } from "../pont/contrat";
@@ -5,15 +6,15 @@ import { jourMois } from "../format";
 import { useNotifier } from "../composants/Notifications";
 import { FormulaireAbsence, FormulaireClient, FormulaireProfil } from "../composants/Formulaires";
 
-type Onglet = "profil" | "calendrier" | "clients" | "projets" | "regles" | "imports" | "sauvegardes";
+type Onglet = "profil" | "calendrier" | "clients" | "projets" | "regles" | "imports" | "outlook" | "sauvegardes";
 const ONGLETS: [Onglet, string][] = [
-  ["profil", "Profil"], ["calendrier", "Calendrier et congés"], ["clients", "Clients"], ["projets", "Projets"], ["regles", "Règles de classement"], ["imports", "Imports"], ["sauvegardes", "Sauvegardes"],
+  ["profil", "Profil"], ["calendrier", "Calendrier et congés"], ["clients", "Clients"], ["projets", "Projets"], ["regles", "Règles de classement"], ["imports", "Imports"], ["outlook", "Outlook"], ["sauvegardes", "Sauvegardes"],
 ];
 const STATUTS = { actif: "Actif", termine: "Terminé", archive: "Archivé" } as const;
 
 /** Réglages : profil, calendrier et congés, clients, projets, règles de classement, journal des imports. */
-export function Reglages({ pont, aujourdhui, ouvrirFiche, ongletInitial = "profil" }: {
-  pont: Pont; aujourdhui: string; ouvrirFiche: (id: string) => void; ongletInitial?: Onglet;
+export function Reglages({ pont, aujourdhui, ouvrirFiche, synchroniser, ongletInitial = "profil" }: {
+  pont: Pont; aujourdhui: string; ouvrirFiche: (id: string) => void; synchroniser: () => Promise<void>; ongletInitial?: Onglet;
 }) {
   const notifier = useNotifier();
   const [ref, setRef] = useState<Referentiel | null>(null);
@@ -179,6 +180,7 @@ export function Reglages({ pont, aujourdhui, ouvrirFiche, ongletInitial = "profi
         </section>
       )}
 
+      {onglet === "outlook" && <BrancherOutlook pont={pont} synchroniser={synchroniser} />}
       {onglet === "sauvegardes" && <Sauvegardes pont={pont} />}
 
       {formulaire?.type === "profil" && <FormulaireProfil pont={pont} reglages={r} fermer={() => setFormulaire(null)} termine={termine} />}

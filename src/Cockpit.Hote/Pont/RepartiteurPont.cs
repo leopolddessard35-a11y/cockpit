@@ -177,6 +177,10 @@ public sealed class RepartiteurPont : IDisposable
                 return new { message = "Restauration programmée : elle sera faite à la prochaine ouverture de Cockpit. Fermer Cockpit, puis le rouvrir. Votre base actuelle sera conservée à côté." };
             case "annulerRestauration": RestaurationEnAttente.Annuler(_ctx.Emplacements); return null;
             case "exporterFichier": return ExporterFichier(Lire<string>(p, "nom"), Lire<string>(p, "contenu"));
+            case "synchroniser": return await SynchroniserAsync().ConfigureAwait(false);
+            case "etatOutlook": return EtatOutlook();
+            case "macroOutlook": return new { texte = MacroOutlook.Texte.ReplaceLineEndings("\r\n") };
+            case "enregistrerMacro": return EnregistrerMacro();
             case "rangerSurs": return Rangement(_ctx.Boite.RangerTout());
             case "annulerRangementAuto": return Traitement(_ctx.Boite.AnnulerRangementAutomatique());
             case "reporterRelance" or "marquerRelanceRecue" or "annulerRelance":
@@ -269,7 +273,7 @@ public sealed class RepartiteurPont : IDisposable
     public void Emettre(string type) =>
         Evenement?.Invoke(new JsonObject { ["evenement"] = new JsonObject { ["type"] = type } }.ToJsonString(Json));
 
-    /// <summary>Un passage sur le dossier de dépôt ; prévient l'interface s'il a importé quelque chose.</summary>
+    /// <summary>Un passage sur le dossier de dépôt ; prévient l'interface s'il a reçu quelque chose.</summary>
     public async Task<bool> ScannerDepotAsync()
     {
         PassageDepot passage;
@@ -290,6 +294,57 @@ public sealed class RepartiteurPont : IDisposable
 
         Evenement?.Invoke(new JsonObject { ["evenement"] = new JsonObject { ["type"] = "depot.importe", ["message"] = texte } }.ToJsonString(Json));
         return true;
+    }
+
+    /// <summary>
+    /// « Synchroniser maintenant » : prend tout ce qui attend dans le dossier de dépôt (même ce qui vient d'arriver), refait la proposition
+    /// de projet de tous les mails encore à valider avec ce que Cockpit a appris, range ce qui est sûr ou probable, puis dit où l'on en est.
+    /// </summary>
+    private async Task<object> SynchroniserAsync()
+    {
+        var chrono = System.Diagnostics.Stopwatch.StartNew();
+        PassageDepot passage;
+        int reclasses;
+        ResultatRangement rangement;
+        // Appelée depuis TraiterAsync, qui tient déjà le verrou : ne pas le redemander (il n'est pas réentrant).
+        passage = await new DepotSurveille(_ctx).PasserAsync(forcer: true).ConfigureAwait(false);
+        reclasses = _ctx.Import.Reclasser();
+        rangement = _ctx.Boite.RangerTout();
+
+        var vue = VueBoiteEntree.Construire(_ctx.Entrepot, _ctx.Boite, _ctx.Horloge);
+        var ranges = passage.Ranges + rangement.Ranges;
+        var message = $"Synchronisé en {chrono.Elapsed.TotalSeconds:0.0} s : {passage.Importes} {Formats.Accorder(passage.Importes, "fichier reçu", "fichiers reçus")} d'Outlook, " +
+            $"{reclasses} {Formats.Accorder(reclasses, "proposition refaite", "propositions refaites")}, {ranges} {Formats.Accorder(ranges, "mail rangé", "mails rangés")}, " +
+            $"{vue.Total} à valider" + (vue.Archives > 0 ? $" ({vue.Archives} {Formats.Accorder(vue.Archives, "archive", "archives")} à part)" : "") + ".";
+        return new { message, recus = passage.Importes, illisibles = passage.Illisibles, reclasses, ranges, aValider = vue.Total };
+    }
+
+    /// <summary>État du branchement Outlook : dossier surveillé, fichiers en attente, dernier mail reçu par la macro.</summary>
+    private object EtatOutlook()
+    {
+        var depot = new DepotSurveille(_ctx);
+        var dossier = _ctx.Emplacements.Depot;
+        var imports = _ctx.Entrepot.Lister<Cockpit.Domain.Import.Import>().Where(i => i.NomFichier.StartsWith("Outlook (", StringComparison.Ordinal) && i.Etat != Cockpit.Domain.Import.EtatImport.Annule).ToList();
+        var dernier = imports.Count == 0 ? (DateTimeOffset?)null : imports.Max(i => i.Date);
+        var illisibles = Path.Combine(dossier, "Illisibles");
+        return new
+        {
+            dossier,
+            enAttente = depot.EnAttente(),
+            illisibles = Directory.Exists(illisibles) ? Directory.EnumerateFiles(illisibles).Count() : 0,
+            dernierRecu = dernier is { } d ? _ctx.Horloge.EnHeureLocale(d).ToString("yyyy-MM-dd'T'HH:mm", System.Globalization.CultureInfo.InvariantCulture) : null,
+            macroDetectee = dernier is not null,
+        };
+    }
+
+    /// <summary>Écrit la macro dans Documents\Cockpit (à ouvrir dans le Bloc-notes puis à coller dans Outlook).</summary>
+    private static object EnregistrerMacro()
+    {
+        var dossier = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Cockpit");
+        Directory.CreateDirectory(dossier);
+        var chemin = Path.Combine(dossier, MacroOutlook.NomFichier);
+        File.WriteAllText(chemin, MacroOutlook.Texte.ReplaceLineEndings("\r\n"), new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        return new { chemin, message = $"Macro enregistrée : {chemin}" };
     }
 
     private static DateOnly LireDepuis(JsonObject p) =>

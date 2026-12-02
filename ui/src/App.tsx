@@ -14,7 +14,6 @@ import { FicheProjet } from "./ecrans/FicheProjet";
 import { Reglages } from "./ecrans/Reglages";
 import { FormulaireProjet } from "./composants/Formulaires";
 import { PremiersPas } from "./composants/PremiersPas";
-import { ImportArchive } from "./composants/ImportArchive";
 import { SaisieRapide } from "./composants/SaisieRapide";
 import { Verrouillage } from "./composants/Verrouillage";
 import { estFormatAccepte, lireFichiers, lotsDeFichiers } from "./fichiers";
@@ -91,9 +90,8 @@ export function App({ pont }: { pont: Pont }) {
   const [creation, setCreation] = useState<Referentiel | null>(null);
   const [cleFiche, setCleFiche] = useState(0);
   const [ongletFiche, setOngletFiche] = useState<"ensemble" | "echanges">("ensemble");
-  const [ongletReglages, setOngletReglages] = useState<"profil" | "calendrier" | "clients">("profil");
+  const [ongletReglages, setOngletReglages] = useState<"profil" | "calendrier" | "clients" | "outlook">("profil");
   const [cleReglages, setCleReglages] = useState(0);
-  const [archiveOuverte, setArchiveOuverte] = useState(false);
   const [saisieRapide, setSaisieRapide] = useState(false);
   const creerProjet = useCallback(() => {
     pont.referentiel().then(setCreation).catch(() => notifier("Le formulaire n'a pas pu s'ouvrir. Réessayer."));
@@ -104,7 +102,7 @@ export function App({ pont }: { pont: Pont }) {
     setPanneau(null);
     contenu.current?.scrollTo?.({ top: 0 });
   }, []);
-  const ouvrirReglages = useCallback((onglet: "profil" | "calendrier" | "clients") => {
+  const ouvrirReglages = useCallback((onglet: "profil" | "calendrier" | "clients" | "outlook") => {
     setOngletReglages(onglet);
     setCleReglages((n) => n + 1);
     aller("reglages");
@@ -145,6 +143,16 @@ export function App({ pont }: { pont: Pont }) {
       setErreursImport([...erreurs, e instanceof Error ? e.message : "L'import n'a pas abouti. Réessayer."]);
     }
   }, [pont, notifier, aller]);
+
+  // « Synchroniser maintenant » : force la prise des mails déposés par Outlook, le reclassement et le rangement.
+  const synchroniser = useCallback(async () => {
+    try {
+      const r = await pont.synchroniser();
+      notifier(r.message);
+    } catch (e) {
+      notifier(e instanceof Error ? e.message : "La synchronisation n'a pas abouti. Réessayer.");
+    }
+  }, [pont, notifier]);
 
   const annulerDernier = useCallback(async () => {
     const resultat = await pont.annulerDernierClassement();
@@ -260,7 +268,7 @@ export function App({ pont }: { pont: Pont }) {
     { libelle: "Aller aux Relances", indice: "Navigation", executer: () => aller("relances") },
     { libelle: "Importer", indice: "Action", executer: () => aller("boite") },
     { libelle: "Créer un projet", indice: "Action", executer: creerProjet },
-    { libelle: "Importer une archive Outlook (.pst)", indice: "Import", executer: () => { aller("boite"); setArchiveOuverte(true); } },
+    { libelle: "Synchroniser Outlook maintenant", indice: "Action", executer: () => { aller("boite"); void synchroniser(); } },
     { libelle: "Aller aux Réglages", indice: "Navigation", executer: () => ouvrirReglages("profil") },
     { libelle: "Saisir un congé", indice: "Réglages", executer: () => ouvrirReglages("calendrier") },
     { libelle: "Gérer les clients", indice: "Réglages", executer: () => ouvrirReglages("clients") },
@@ -410,7 +418,7 @@ export function App({ pont }: { pont: Pont }) {
               basculerArchives={setVoirArchives}
               traites={traites}
               importer={(f) => void importer(f)}
-              importerArchive={() => setArchiveOuverte(true)}
+              synchroniser={synchroniser}
               valider={async (id, projetId, attente) => {
                 const r = await pont.validerElement(id, projetId, attente);
                 setTraites((n) => n + 1);
@@ -433,7 +441,7 @@ export function App({ pont }: { pont: Pont }) {
             />
           )}
           {ecran === "reglages" && donnees && (
-            <Reglages key={cleReglages} pont={pont} aujourdhui={donnees.aujourdhui} ouvrirFiche={(id) => ouvrirFiche(id)} ongletInitial={ongletReglages} />
+            <Reglages key={cleReglages} pont={pont} aujourdhui={donnees.aujourdhui} ouvrirFiche={(id) => ouvrirFiche(id)} synchroniser={synchroniser} ongletInitial={ongletReglages} />
           )}
           {ecran === "reunion" && (
             <AVenir titre="Réunion du lundi" phase="phase 2" retour={() => aller("aujourdhui")} contenu={[
@@ -454,18 +462,6 @@ export function App({ pont }: { pont: Pont }) {
       {palette && <Palette commandes={commandes} fermer={() => setPalette(false)} rechercher={rechercher} />}
       {saisieRapide && <SaisieRapide pont={pont} fermer={() => setSaisieRapide(false)} />}
       <Verrouillage />
-      {archiveOuverte && donnees && (
-        <ImportArchive
-          pont={pont}
-          aujourdhui={donnees.aujourdhui}
-          fermer={() => setArchiveOuverte(false)}
-          termine={(message, erreurs) => {
-            setArchiveOuverte(false);
-            setErreursImport(erreurs);
-            notifier(message);
-          }}
-        />
-      )}
       {creation && (
         <FormulaireProjet
           pont={pont}

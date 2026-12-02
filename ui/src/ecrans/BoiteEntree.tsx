@@ -22,7 +22,8 @@ export function BoiteEntree(props: {
   basculerArchives: (archives: boolean) => void;
   traites: number;
   importer: (fichiers: FileList | File[]) => void;
-  importerArchive: () => void;
+  /** Prend ce qu'Outlook a déposé, refait les propositions et range ce qui est sûr ou probable. */
+  synchroniser: () => Promise<void>;
   valider: (id: string, projetId: string, attente: boolean) => Promise<void>;
   ignorer: (id: string) => Promise<void>;
   annulerDernier: () => void;
@@ -35,10 +36,10 @@ export function BoiteEntree(props: {
   const [survol, setSurvol] = useState(false);
   const [limite, setLimite] = useState(PAGE);
   const [occupe, setOccupe] = useState(false);
+  const [synchro, setSynchro] = useState(false);
   const [courant, setCourant] = useState<string | null>(vue.elements[0]?.id ?? null);
   const liste = useRef<HTMLUListElement>(null);
   const selecteur = useRef<HTMLInputElement>(null);
-  const selecteurDossier = useRef<HTMLInputElement>(null);
   const aFocaliser = useRef<string | null>(null);
 
   // Après un traitement, le focus passe à l'élément suivant.
@@ -115,26 +116,14 @@ export function BoiteEntree(props: {
         }}
       >
         <Icone nom="upload" className="ico-l" />
-        <p className="t2">Déposer des mails, captures ou fichiers ici</p>
-        <p className="t4">Formats acceptés : .msg, .eml, .ics, .png, .jpg, .csv, .xlsx, et .docx ou .pdf pour les devis et les PV. Vous pouvez aussi importer un dossier entier, ou coller une capture ou un texte avec Ctrl+V. Une archive Outlook (.pst) s'importe par le bouton dédié.</p>
+        <p className="t2">Les mails arrivent seuls depuis Outlook</p>
+        <p className="t4">Cockpit trie chaque mail reçu ou envoyé dès que la macro Outlook le dépose. Pour les autres fichiers (export Jira, devis et PV en .docx ou .pdf, captures .png ou .jpg, tableurs .xlsx ou .csv), déposez-les ici ou collez une capture ou un texte avec Ctrl+V.</p>
         <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", justifyContent: "center" }}>
-          <button className="btn btn-primary" onClick={() => selecteur.current?.click()}>Importer</button>
-          <button className="btn" onClick={() => selecteurDossier.current?.click()}>Importer un dossier</button>
-          <button className="btn" onClick={props.importerArchive}>Importer une archive Outlook (.pst)</button>
+          <button className="btn btn-primary" disabled={synchro} onClick={() => { setSynchro(true); void props.synchroniser().finally(() => setSynchro(false)); }}>
+            {synchro ? "Synchronisation…" : "Synchroniser maintenant"}
+          </button>
+          <button className="btn" onClick={() => selecteur.current?.click()}>Importer des fichiers</button>
         </div>
-        <input
-          ref={selecteurDossier}
-          id="selecteur-dossier"
-          type="file"
-          multiple
-          {...{ webkitdirectory: "" }}
-          hidden
-          aria-label="Choisir un dossier à importer"
-          onChange={(e) => {
-            if (e.target.files?.length) props.importer(e.target.files);
-            e.target.value = "";
-          }}
-        />
         <input
           ref={selecteur}
           id="selecteur-fichiers"
@@ -154,7 +143,7 @@ export function BoiteEntree(props: {
         <div className="card empty">
           <p className="t2">Rien à classer</p>
           <p className="t4">Tout est rangé. Importez les mails du matin pour mettre à jour Aujourd'hui.</p>
-          <button className="btn btn-primary" onClick={() => selecteur.current?.click()}>Importer</button>
+          <button className="btn btn-primary" onClick={() => void props.synchroniser()}>Synchroniser maintenant</button>
         </div>
       )}
 

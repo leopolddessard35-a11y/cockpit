@@ -33,6 +33,39 @@ public sealed class ServiceImport(
         return Enregistrer(lecture);
     }
 
+    /// <summary>
+    /// Importe plusieurs fichiers d'un coup comme un seul import (le dossier de dépôt surveillé : un passage = un import, annulable en bloc),
+    /// et non un import par mail. Les fichiers illisibles sont renvoyés avec leur nom, sans arrêter les autres. L'original de chaque
+    /// fichier est rangé dans le coffre chiffré.
+    /// </summary>
+    public async Task<(CompteRenduImport? Compte, IReadOnlyList<string> Illisibles)> ImporterLotAsync(
+        string nomLot, IReadOnlyList<(string Nom, byte[] Octets)> fichiers, CancellationToken annulation = default)
+    {
+        var flux = new List<(ContenuImporte Contenu, IReadOnlyDictionary<string, byte[]> Pieces)>();
+        var illisibles = new List<string>();
+        foreach (var (nom, octets) in fichiers)
+        {
+            try
+            {
+                var lecture = await lecteur.LireAsync(nom, octets, annulation).ConfigureAwait(false);
+                var pieces = new Dictionary<string, byte[]>(lecture.PiecesJointes) { [lecture.EmpreinteOriginal] = lecture.Original };
+                flux.AddRange(lecture.Contenus.Select(c => (c, (IReadOnlyDictionary<string, byte[]>)pieces)));
+            }
+            catch (LectureImpossibleException)
+            {
+                illisibles.Add(nom);
+            }
+        }
+
+        if (flux.Count == 0)
+        {
+            return (null, illisibles);
+        }
+
+        var descriptif = System.Text.Encoding.UTF8.GetBytes($"{nomLot} importé le {horloge.Maintenant:O} : {flux.Count} éléments.");
+        return (EnregistrerFlux(nomLot, Empreinte.DepuisOctets(descriptif), descriptif, new Dictionary<string, byte[]>(), flux, null, null), illisibles);
+    }
+
     public CompteRenduImport ImporterTexte(string texte) => Enregistrer(lecteur.LireTexteColle(texte, horloge.Aujourdhui));
 
     /// <summary>
