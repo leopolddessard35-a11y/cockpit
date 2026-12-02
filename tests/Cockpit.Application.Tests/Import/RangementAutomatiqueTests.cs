@@ -196,4 +196,27 @@ public sealed class RangementAutomatiqueTests : IDisposable
 
         Assert.Equal((4, 1), _banc.Boite.TauxDeCorrections());
     }
+
+    [Fact]
+    public void La_vue_n_envoie_que_les_plus_recents_mais_annonce_le_total()
+    {
+        Archive([.. Enumerable.Range(1, VueBoiteEntree.Plafond + 50).Select(k => Mail(k, $"Sans étiquette {k}", "x@autre.example"))]);
+
+        var vue = VueBoiteEntree.Construire(_banc.Base.Entrepot, _banc.Boite, _banc.Base.Horloge);
+
+        Assert.Equal(VueBoiteEntree.Plafond, vue.Elements.Count);
+        Assert.Equal(VueBoiteEntree.Plafond + 50, vue.Total);
+        Assert.Equal("Sans étiquette " + (VueBoiteEntree.Plafond + 50), vue.Elements[0].Titre);   // les plus récents d'abord
+    }
+
+    [Fact]
+    public void Les_mails_ranges_sont_retrouvables_par_la_recherche_sans_reindexer_deux_fois()
+    {
+        var compte = Archive(Mail(1, "[Portail Fournisseurs] Avoirs de novembre"), Mail(2, "[Portail Fournisseurs] Acomptes"));
+
+        _banc.Boite.RangerLesSurs(compte.ImportId);
+
+        Assert.Single(_banc.Base.Base.Recherche.Chercher("avoirs"));
+        Assert.Single(_banc.Base.Base.Recherche.Chercher("acomptes"));
+    }
 }

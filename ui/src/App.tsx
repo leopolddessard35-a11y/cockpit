@@ -281,7 +281,7 @@ export function App({ pont }: { pont: Pont }) {
   const titres: Record<Ecran, [string, string]> = {
     aujourdhui: ["Aujourd'hui", aujourdhui ? `${jourLong(aujourdhui)} · dernier import : ${donnees?.dernierImport}` : ""],
     tableau: ["Tableau de bord", aujourdhui ? `${jourLong(aujourdhui)} · ${donnees?.projets.length} projets · ${majBudgets ? `enveloppes mises à jour le ${jourMois(majBudgets)}` : "aucune enveloppe saisie"}` : ""],
-    boite: ["Boîte d'entrée", boite ? (boite.elements.length ? `${boite.elements.length} élément${boite.elements.length > 1 ? "s" : ""} à valider` : "Rien à classer") : ""],
+    boite: ["Boîte d'entrée", boite ? (boite.total ? `${boite.total} élément${boite.total > 1 ? "s" : ""} à valider` : "Rien à classer") : ""],
     reunion: ["Réunion du lundi", "Dossier de la semaine, projet par projet"],
     livraisons: ["Livraisons", "Taux de préparation, verrouillage et forçage motivé de chaque livraison à venir"],
     relances: ["Relances", "Cinq cartes au maximum, triées par score. Le score n'est jamais caché."],
@@ -302,7 +302,7 @@ export function App({ pont }: { pont: Pont }) {
         projetActif={panneau ?? (ecran === "fiche" ? ficheId : null)}
         ouvrirProjet={setPanneau}
         creerProjet={creerProjet}
-        aClasser={boite?.elements.length ?? 0}
+        aClasser={boite?.total ?? 0}
         relances={donnees?.relances.length ?? 0}
         piedDePage={pont.source === "demonstration" ? "Aperçu : données de démonstration" : `Dernier import : ${donnees?.dernierImport ?? "…"}`}
       />

@@ -14,12 +14,20 @@ public sealed class IndexRecherche
     internal IndexRecherche(BaseLocale @base) => _base = @base;
 
     /// <summary>Indexe (ou réindexe) le texte d'une entité.</summary>
-    public void Indexer(string entite, Guid entiteId, string texte)
+    /// <param name="nouveau">
+    /// Vrai pour une entité qui vient d'être créée : inutile de la retirer d'abord. Le retrait balaie toute la table FTS5
+    /// (la colonne n'y est pas indexée) ; à chaque classement, il rendait un import de plusieurs milliers de mails quadratique.
+    /// </param>
+    public void Indexer(string entite, Guid entiteId, string texte, bool nouveau = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(entite);
         _base.EnTransaction(() =>
         {
-            Retirer(entite, entiteId);
+            if (!nouveau)
+            {
+                Retirer(entite, entiteId);
+            }
+
             using var insertion = _base.Commande("INSERT INTO recherche (entite, entite_id, texte) VALUES ($entite, $id, $texte);");
             insertion.Parameters.AddWithValue("$entite", entite);
             insertion.Parameters.AddWithValue("$id", entiteId.ToString());

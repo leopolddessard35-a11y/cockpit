@@ -149,7 +149,7 @@ public sealed class EntrepotSqlite(BaseLocale @base, HorlogeHybride horlogeJourn
         }
     }
 
-    public void IndexerTexte(string entite, Guid id, string texte) => _base.Recherche.Indexer(entite, id, texte);
+    public void IndexerTexte(string entite, Guid id, string texte, bool nouveau = false) => _base.Recherche.Indexer(entite, id, texte, nouveau);
 
     public IReadOnlyList<TrouveRecherche> Rechercher(string saisie, int limite = 30) =>
         _base.Recherche.Chercher(saisie, limite).Select(r => new TrouveRecherche(r.Entite, r.EntiteId, r.Extrait)).ToList();

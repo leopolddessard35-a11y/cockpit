@@ -178,6 +178,24 @@ public partial class MainWindow : Window
         };
         web.NewWindowRequested += (_, e) => e.Handled = true;
         web.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
+        // Si le moteur d'affichage s'arrête (page trop lourde, mémoire), on le consigne et on recharge l'interface :
+        // les données sont dans la base, rien n'est perdu.
+        web.ProcessFailed += (_, e) =>
+        {
+            _journaliser($"Affichage interrompu ({e.ProcessFailedKind}, {e.Reason}) : rechargement de l'interface.");
+            Dispatcher.BeginInvoke(() =>
+            {
+                try
+                {
+                    web.Reload();
+                }
+                catch (Exception ex)
+                {
+                    _journaliser("Rechargement : " + ex);
+                }
+            });
+        };
+
         web.WebMessageReceived += async (_, e) =>
         {
             var requete = e.WebMessageAsJson;

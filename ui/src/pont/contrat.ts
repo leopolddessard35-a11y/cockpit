@@ -173,6 +173,8 @@ export interface VueBoite {
   elements: ElementBoite[];
   /** Projets actifs, par ordre alphabétique, pour corriger la proposition. */
   projets: { id: string; nom: string }[];
+  /** Éléments à valider en tout ; `elements` n'en porte que les plus récents (300 au plus). */
+  total: number;
   /** Mails à valider dont le projet est nommé entre crochets dans l'objet : rangeables d'un coup. */
   surs: number;
   /** Mails déjà rangés automatiquement, annulables en bloc. */

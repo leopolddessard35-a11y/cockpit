@@ -25,16 +25,20 @@ public sealed record ElementBoiteVue(
 
 public sealed record ProjetChoixVue(string Id, string Nom);
 
+/// <param name="Total">Éléments à valider en tout ; <c>Elements</c> n'en porte que les plus récents (plafond), pour ne pas envoyer des milliers de mails à l'interface.</param>
 /// <param name="Surs">Mails à valider dont le projet est nommé entre crochets dans l'objet : rangeables d'un coup.</param>
 /// <param name="Classes">Classements validés à la main, pour le taux de corrections.</param>
 /// <param name="Corriges">Parmi eux, ceux où le projet proposé a été changé.</param>
 /// <param name="RangesAutomatiquement">Mails déjà rangés automatiquement, annulables en bloc.</param>
-public sealed record VueBoite(IReadOnlyList<ElementBoiteVue> Elements, IReadOnlyList<ProjetChoixVue> Projets, int Surs, int RangesAutomatiquement, int Classes, int Corriges);
+public sealed record VueBoite(IReadOnlyList<ElementBoiteVue> Elements, IReadOnlyList<ProjetChoixVue> Projets, int Total, int Surs, int RangesAutomatiquement, int Classes, int Corriges);
 
 /// <summary>Mise en forme de la boîte d'entrée pour l'interface (CDC §3, maquette « Boîte d'entrée »).</summary>
 public static class VueBoiteEntree
 {
     private const int LongueurExtrait = 160;
+
+    /// <summary>Nombre maximal d'éléments envoyés à l'interface (les plus récents).</summary>
+    public const int Plafond = 300;
 
     public static VueBoite Construire(IEntrepot entrepot, ServiceBoiteEntree boite, IHorloge horloge)
     {
@@ -45,10 +49,11 @@ public static class VueBoiteEntree
             .OrderBy(p => p.Nom, StringComparer.Create(CultureInfo.GetCultureInfo("fr-FR"), ignoreCase: true))
             .Select(p => new ProjetChoixVue(p.Id.ToString(), p.Nom))
             .ToList();
-        var aValider = boite.AValider();
-        return new VueBoite(aValider.Select(e => Element(e, horloge)).ToList(), projets, boite.NombreDeSurs(),
-            entrepot.Lister<ElementBoite>().Count(e => e.Etat == EtatElement.Valide && e.RangeAutomatiquement),
-            boite.TauxDeCorrections().Valides, boite.TauxDeCorrections().Corriges);
+        var tous = entrepot.Lister<ElementBoite>();   // une seule lecture : chaque lecture de milliers de mails coûte plusieurs secondes
+        var aValider = ServiceBoiteEntree.AValider(tous);
+        return new VueBoite(aValider.Take(Plafond).Select(e => Element(e, horloge)).ToList(), projets, aValider.Count, boite.NombreDeSurs(aValider),
+            tous.Count(e => e.Etat == EtatElement.Valide && e.RangeAutomatiquement),
+            ServiceBoiteEntree.TauxDeCorrections(tous).Valides, ServiceBoiteEntree.TauxDeCorrections(tous).Corriges);
     }
 
     public static ElementBoiteVue Element(ElementBoite e, IHorloge horloge)

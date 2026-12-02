@@ -42,7 +42,7 @@ public interface IEntrepot
     void IndexerFil(Guid filId, string? messageIdNormalise, string cleObjet);
 
     /// <summary>Indexe un texte pour la recherche plein texte.</summary>
-    void IndexerTexte(string entite, Guid id, string texte);
+    void IndexerTexte(string entite, Guid id, string texte, bool nouveau = false);
 
     /// <summary>Recherche plein texte, insensible aux accents et à la casse.</summary>
     IReadOnlyList<TrouveRecherche> Rechercher(string saisie, int limite = 30);

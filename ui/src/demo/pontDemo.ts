@@ -265,7 +265,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
       const liste = actifs().map((p) => ({ id: p.id, nom: p.nom })).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
       const restants = BOITE.filter((b) => !traites.includes(b.element.id));
       return attendre({
-        elements: restants.map((b) => b.element), projets: liste,
+        elements: restants.map((b) => b.element), projets: liste, total: restants.length,
         surs: restants.filter(estSur).length, rangesAutomatiquement: rangesAuto.length, classes: traites.length - rangesAuto.length, corriges: 0,
       });
     },

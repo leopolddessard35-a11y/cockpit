@@ -30,9 +30,10 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
     private readonly Stack<Guid> _historique = new();
 
     /// <summary>Éléments à valider, du plus récent au plus ancien.</summary>
-    public IReadOnlyList<ElementBoite> AValider() =>
-        entrepot.Lister<ElementBoite>()
-            .Where(e => e.Etat == EtatElement.AValider)
+    public IReadOnlyList<ElementBoite> AValider() => AValider(entrepot.Lister<ElementBoite>());
+
+    public static IReadOnlyList<ElementBoite> AValider(IEnumerable<ElementBoite> tous) =>
+        tous.Where(e => e.Etat == EtatElement.AValider)
             .OrderByDescending(e => e.Contenu.Date ?? DateTimeOffset.MinValue)
             .ToList();
 
@@ -83,7 +84,14 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
     }
 
     /// <summary>Nombre de mails à valider que <see cref="RangerLesSurs"/> rangerait.</summary>
-    public int NombreDeSurs() => AValider().Count(e => EstSur(e, NiveauDuProfil()));
+    public int NombreDeSurs() => NombreDeSurs(AValider());
+
+    /// <summary>Variante qui réutilise une liste déjà chargée (la lecture de milliers de mails coûte cher).</summary>
+    public int NombreDeSurs(IEnumerable<ElementBoite> aValider)
+    {
+        var niveau = NiveauDuProfil();
+        return aValider.Count(e => EstSur(e, niveau));
+    }
 
     /// <summary>
     /// Rangement automatique d'un import selon le réglage du profil (décision A54) : mails sûrs et probables rangés,
@@ -115,9 +123,11 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
     }
 
     /// <summary>Corrections de l'utilisateur sur les classements qu'il a validés lui-même (CDC §12 : suivi du taux de corrections).</summary>
-    public (int Valides, int Corriges) TauxDeCorrections()
+    public (int Valides, int Corriges) TauxDeCorrections() => TauxDeCorrections(entrepot.Lister<ElementBoite>());
+
+    public static (int Valides, int Corriges) TauxDeCorrections(IEnumerable<ElementBoite> tous)
     {
-        var valides = entrepot.Lister<ElementBoite>().Where(e => e.Etat == EtatElement.Valide && !e.RangeAutomatiquement && e.Proposition.ProjetId is not null).ToList();
+        var valides = tous.Where(e => e.Etat == EtatElement.Valide && !e.RangeAutomatiquement && e.Proposition.ProjetId is not null).ToList();
         return (valides.Count, valides.Count(e => e.ProjetRetenu != e.Proposition.ProjetId));
     }
 
@@ -194,7 +204,7 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
             };
             Creer(echange, effets);
             entrepot.IndexerTexte("echange", echange.Id,
-                $"{contenu.Objet}\n{contenu.De}\n{contenu.Corps}\n{string.Join(' ', contenu.PiecesJointes.Select(p => p.Nom))}");
+                $"{contenu.Objet}\n{contenu.De}\n{contenu.Corps}\n{string.Join(' ', contenu.PiecesJointes.Select(p => p.Nom))}", nouveau: true);
 
             var appliquees = 0;
             for (var i = 0; i < element.Actions.Count; i++)

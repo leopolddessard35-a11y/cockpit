@@ -24,6 +24,15 @@ public partial class App : System.Windows.Application
             ex.Handled = true;
         };
 
+        // Une panne hors du fil de l'interface (import en tâche de fond, par exemple) ne passe pas par le gestionnaire ci-dessus :
+        // on la consigne dans journal.log pour pouvoir l'expliquer, sans contenu de mails.
+        AppDomain.CurrentDomain.UnhandledException += (_, ex) => Journaliser(emplacements, "Arrêt imprévu : " + ex.ExceptionObject);
+        TaskScheduler.UnobservedTaskException += (_, ex) =>
+        {
+            Journaliser(emplacements, "Tâche en échec : " + ex.Exception);
+            ex.SetObserved();
+        };
+
         // Une seule fenêtre par session Windows : deux instances ouvriraient deux fois la même base.
         _instanceUnique = new Mutex(true, $"Cockpit-{Environment.UserName}", out var premiere);
         if (!premiere)

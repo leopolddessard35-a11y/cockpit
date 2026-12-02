@@ -248,8 +248,15 @@ export function BoiteEntree(props: {
           </ul>
           {vue.elements.length > limite && (
             <div className="banner">
-              <span className="t4">{limite} éléments affichés sur {vue.elements.length}. Les plus récents sont en premier.</span>
+              <span className="t4">{limite} éléments affichés sur {vue.total}. Les plus récents sont en premier.</span>
               <button className="btn" onClick={() => setLimite((n) => n + PAGE)}>Afficher {Math.min(PAGE, vue.elements.length - limite)} de plus</button>
+            </div>
+          )}
+          {vue.total > vue.elements.length && vue.elements.length <= limite && (
+            <div className="banner" role="status">
+              <span className="t4">
+                Les {vue.elements.length} plus récents sur {vue.total} sont chargés. Valider, ranger ou ignorer ceux-ci fait apparaître les suivants ; « Ranger les mails » et les réglages de rangement automatique traitent aussi les plus anciens.
+              </span>
             </div>
           )}
         </>
