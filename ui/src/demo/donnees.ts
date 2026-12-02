@@ -155,6 +155,7 @@ export const JALONS: (Jalon & { module: string | null })[] = (
     ["p5", "2026-12-07", "MEP du correctif « édition des conventions »", "livraison", null], ["p5", "2026-12-04", "PV de recette du correctif", "jalon", null],
     ["p6", "2026-12-16", "Atelier de cadrage du suivi des essais", "jalon", null],
     ["p7", "2026-12-15", "COPIL semestriel", "jalon", null], ["p7", "2027-01-05", "MEP 2027-1", "livraison", null],
+    ["p7", "2026-11-20", "MEP 2026-3", "livraison", null], ["p1", "2026-11-26", "Livraison en recette du lot AMS 2026-1", "jalon", "AMS"],
   ] as const
 ).map(([projetId, date, libelle, type, module]) => ({ projetId, date, libelle, type, module }));
 

@@ -5,6 +5,7 @@ using Cockpit.Application.TableauDeBord;
 using Cockpit.Domain.Calendrier;
 using Cockpit.Domain.Commun;
 using Cockpit.Domain.Import;
+using Cockpit.Domain.Livraisons;
 using Cockpit.Domain.Projets;
 using Cockpit.Domain.Sante;
 
@@ -14,11 +15,14 @@ namespace Cockpit.Application.Saisie;
 
 public sealed record SeuilsVue(int SeuilAlerte, int SeuilCritique, int JoursEcheanceProche, bool TachesEnRetard);
 
-public sealed record JalonSaisiVue(string Id, string Libelle, string Date, string Type, bool Atteint, string? Module);
+public sealed record JalonSaisiVue(
+    string Id, string Libelle, string Date, string Type, bool Atteint, string? Module,
+    bool Livrable, string? TypePv, string? TypePvChoisi, bool SansPv, bool Facturable, string? DevisId, string? DevisLibelle,
+    string? PvEnvoyeLe, string? PvSigneLe, string? PvNumero, string? FacturationDemandeeLe, string EtatLivraison);
 
 public sealed record LotVue(string Id, string Libelle, decimal Prevu, decimal Consomme, decimal ResteAFaire, string MajLe, string? Module, string Etape, string? Etiquette, int TicketsOuverts);
 
-public sealed record AvenantVue(string Id, string Libelle, decimal Jours, bool Signe, string Nature);
+public sealed record AvenantVue(string Id, string Libelle, decimal Jours, bool Signe, string Nature, string? Numero, string? DateDevis, decimal? MontantEuros);
 
 public sealed record TacheVue(string Id, string Titre, string? Echeance, string Priorite, bool Faite, string? Reference, string? Statut, string? Module);
 
@@ -49,7 +53,7 @@ public sealed record ImportVue(string Id, string Date, string NomFichier, string
 
 public sealed record AbsenceVue(string Id, string Debut, string Fin, string Type, bool DebutApresMidi, bool FinMidi, string Libelle);
 
-public sealed record ReglagesVue(string Nom, IReadOnlyList<string> Adresses, bool LundiPentecoteTravaille, bool FeriesAlsaceMoselle, IReadOnlyList<AbsenceVue> Absences);
+public sealed record ReglagesVue(string Nom, IReadOnlyList<string> Adresses, bool LundiPentecoteTravaille, bool FeriesAlsaceMoselle, IReadOnlyList<AbsenceVue> Absences, string NomFacturation);
 
 public sealed record ProjetListeVue(string Id, string Nom, string Client, string Statut, string Mode);
 
@@ -75,6 +79,8 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
         var projet = entrepot.Lire<Projet>(projetId)
             ?? throw new SaisieInvalideException("Ce projet n'existe plus. Revenir au tableau de bord.");
         var resume = tableauDeBord.Construire(projet.Id).Projets.First(p => p.Id == projet.Id.ToString());
+        var aujourdhui = horloge.Aujourdhui;
+        var avenants = entrepot.ListerParProjet<Avenant>(projetId);
 
         return new FicheProjetVue(
             projet.Id.ToString(),
@@ -91,12 +97,12 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
                 projet.Seuils.JoursEcheanceProche, projet.Seuils.TachesEnRetard),
             resume,
             entrepot.ListerParProjet<Jalon>(projetId).OrderBy(j => j.Date)
-                .Select(j => new JalonSaisiVue(j.Id.ToString(), j.Libelle, Iso(j.Date), j.Type == TypeEcheance.Livraison ? "livraison" : "jalon", j.Atteint, j.Module)).ToList(),
+                .Select(j => VueJalon(j, aujourdhui, avenants)).ToList(),
             entrepot.ListerParProjet<LigneBudgetaire>(projetId).OrderBy(l => l.Libelle, Alphabetique)
                 .Select(l => new LotVue(l.Id.ToString(), l.Libelle, l.Prevu, l.Consomme, l.ResteAFaire, Iso(l.MajLe), l.Module, ServiceSaisie.IdEtape(l.Etape), l.Etiquette,
                     l.Etiquette is null ? 0 : entrepot.ListerParProjet<Tache>(projetId).Count(t => !t.Faite && t.Etiquettes.Any(e => string.Equals(e, l.Etiquette, StringComparison.OrdinalIgnoreCase))))).ToList(),
             entrepot.ListerParProjet<Avenant>(projetId).OrderBy(a => a.Libelle, Alphabetique)
-                .Select(a => new AvenantVue(a.Id.ToString(), a.Libelle, a.Jours, a.Signe, a.Nature == NatureAvenant.Devis ? "devis" : "avenant")).ToList(),
+                .Select(a => new AvenantVue(a.Id.ToString(), a.Libelle, a.Jours, a.Signe, a.Nature == NatureAvenant.Devis ? "devis" : "avenant", a.Numero, a.DateDevis is { } dd ? Iso(dd) : null, a.MontantEuros)).ToList(),
             entrepot.ListerParProjet<Tache>(projetId)
                 .OrderBy(t => t.Faite).ThenBy(t => t.Priorite).ThenBy(t => t.Echeance ?? DateOnly.MaxValue)
                 .Select(t => new TacheVue(t.Id.ToString(), t.Titre, t.Echeance is { } e ? Iso(e) : null, Priorite(t.Priorite), t.Faite, t.ReferenceExterne, t.StatutExterne, t.Module)).ToList(),
@@ -136,9 +142,33 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
                     i.NomFichier, i.CompteRendu, i.Etat == EtatImport.Annule,
                     i.Etat == EtatImport.Actif && horloge.Maintenant - i.Date <= ServiceBoiteEntree.DureeAnnulationImport)).ToList(),
             new ReglagesVue(profil.Nom, profil.Adresses, profil.LundiPentecoteTravaille, profil.FeriesAlsaceMoselle,
-                entrepot.Lister<Absence>().OrderBy(a => a.Debut).Select(a => Absence(a, calendrier)).ToList()),
+                entrepot.Lister<Absence>().OrderBy(a => a.Debut).Select(a => Absence(a, calendrier)).ToList(), profil.NomFacturation),
             Methodes.Toutes.Select(m => new MethodeVue(m.Nom, m.Phase == 1, m.Phase == 1 ? "" : $"Disponible en phase {m.Phase}")).ToList());
     }
+
+    /// <summary>Une livraison dans la fiche : PV attendu, devis lié, étape de facturation (décision A49).</summary>
+    private static JalonSaisiVue VueJalon(Jalon j, DateOnly aujourdhui, IReadOnlyList<Avenant> devis)
+    {
+        var livrable = Livrables.PvAttendu(j);
+        var lie = j.DevisId is { } d ? devis.FirstOrDefault(a => a.Id == d) : null;
+        string? Type(TypePv t) => t == TypePv.Mep ? "mep" : "recette";
+        return new JalonSaisiVue(
+            j.Id.ToString(), j.Libelle, Iso(j.Date), j.Type == TypeEcheance.Livraison ? "livraison" : "jalon", j.Atteint, j.Module,
+            livrable, livrable ? Type(Livrables.TypeDePv(j)) : null, j.TypePv is { } choisi ? Type(choisi) : null, j.SansPv, j.Facturable,
+            j.DevisId?.ToString(), lie is null ? null : string.IsNullOrWhiteSpace(lie.Numero) ? lie.Libelle : $"{lie.Numero} · {lie.Libelle}",
+            j.PvEnvoyeLe is { } e ? Iso(e) : null, j.PvSigneLe is { } s ? Iso(s) : null, j.PvNumero, j.FacturationDemandeeLe is { } f ? Iso(f) : null,
+            EtatLivraisonId(Livrables.Etat(j, aujourdhui)));
+    }
+
+    public static string EtatLivraisonId(EtatLivraison etat) => etat switch
+    {
+        EtatLivraison.AVenir => "a-venir",
+        EtatLivraison.PvAEmettre => "pv-a-emettre",
+        EtatLivraison.PvAttendu => "pv-attendu",
+        EtatLivraison.FacturationADemander => "facturation",
+        EtatLivraison.Terminee => "terminee",
+        _ => "non-concernee",
+    };
 
     /// <summary>Recherche plein texte dans les échanges classés (mails, captures, textes collés), CDC §3.</summary>
     public IReadOnlyList<ResultatRechercheVue> Rechercher(string saisie)

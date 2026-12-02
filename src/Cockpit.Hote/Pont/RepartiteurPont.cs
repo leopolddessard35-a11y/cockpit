@@ -264,6 +264,7 @@ public sealed class RepartiteurPont : IDisposable
             "jalon.enregistrer" => _ctx.Saisie.EnregistrerJalon(Saisie<SaisieJalon>()),
             "lot.enregistrer" => _ctx.Saisie.EnregistrerLot(Saisie<SaisieLot>()),
             "avenant.enregistrer" => _ctx.Saisie.EnregistrerAvenant(Saisie<SaisieAvenant>()),
+            "livraison.avancer" => _ctx.Saisie.AvancerLivraison(Saisie<SaisieLivraison>()),
             "tache.enregistrer" => _ctx.Saisie.EnregistrerTache(Saisie<SaisieTache>()),
             "reglages.enregistrer" => _ctx.Saisie.EnregistrerReglages(Saisie<SaisieReglages>()),
             "absence.enregistrer" => _ctx.Saisie.EnregistrerAbsence(Saisie<SaisieAbsence>()),

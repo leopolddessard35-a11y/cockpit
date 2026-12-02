@@ -21,16 +21,20 @@ public sealed record SaisieProjet(
 public sealed record SaisieClient(Guid? Id, string Nom, IReadOnlyList<string> Domaines, int Poids, int DelaiRelance);
 
 /// <param name="ConfirmerJourNonOuvre">Garder une date tombant un jour non ouvré, après l'avertissement (CDC §16).</param>
-public sealed record SaisieJalon(Guid? Id, Guid ProjetId, string Libelle, DateOnly Date, string Type, bool Atteint, bool ConfirmerJourNonOuvre, string? Module = null);
+public sealed record SaisieJalon(Guid? Id, Guid ProjetId, string Libelle, DateOnly Date, string Type, bool Atteint, bool ConfirmerJourNonOuvre, string? Module = null,
+    string? TypePv = null, Guid? DevisId = null, bool SansPv = false, bool Facturable = true);
 
 /// <summary>Lot d'évolutions ou ligne budgétaire, en jours (décisions n° 5 et A31).</summary>
 public sealed record SaisieLot(Guid? Id, Guid ProjetId, string Libelle, decimal Prevu, decimal Consomme, decimal ResteAFaire, string? Module = null, string? Etape = null, string? Etiquette = null);
 
-public sealed record SaisieAvenant(Guid? Id, Guid ProjetId, string Libelle, decimal Jours, bool Signe, string Nature = "avenant");
+public sealed record SaisieAvenant(Guid? Id, Guid ProjetId, string Libelle, decimal Jours, bool Signe, string Nature = "avenant", string? Numero = null, DateOnly? DateDevis = null, decimal? MontantEuros = null);
 
 public sealed record SaisieTache(Guid? Id, Guid? ProjetId, string Titre, DateOnly? Echeance, string Priorite, bool Faite, bool ConfirmerJourNonOuvre, string? Module = null);
 
-public sealed record SaisieReglages(string Nom, IReadOnlyList<string> Adresses, bool LundiPentecoteTravaille, bool FeriesAlsaceMoselle);
+public sealed record SaisieReglages(string Nom, IReadOnlyList<string> Adresses, bool LundiPentecoteTravaille, bool FeriesAlsaceMoselle, string NomFacturation = "");
+
+/// <summary>Avancement du PV d'une livraison : « pv-envoye », « pv-signe », « facturation-demandee » ou « retour » (annule la dernière étape).</summary>
+public sealed record SaisieLivraison(Guid JalonId, string Etape, DateOnly? Date = null, string? Numero = null);
 
 public sealed record SaisieAbsence(Guid? Id, DateOnly Debut, DateOnly Fin, string Type, bool DebutApresMidi, bool FinMidi);
 

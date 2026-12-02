@@ -226,6 +226,20 @@ export function App({ pont }: { pont: Pont }) {
     importer: () => aller("boite"),
   }), [pont, notifier, aller]);
 
+  const actionsLivraison = useMemo(() => ({
+    async avancer(jalonId: string, etape: "pv-envoye" | "pv-signe" | "facturation-demandee" | "retour") {
+      try {
+        const r = await pont.executer({ type: "livraison.avancer", saisie: { jalonId, etape, date: null, numero: null } });
+        notifier(r.message, etape === "retour" ? undefined : () => void pont.executer({ type: "livraison.avancer", saisie: { jalonId, etape: "retour", date: null, numero: null } }));
+      } catch (e) {
+        notifier(e instanceof Error ? e.message : "L'étape n'a pas pu être enregistrée. Réessayer.");
+      }
+    },
+    async copier(texte: string) {
+      await navigator.clipboard?.writeText(texte).then(() => notifier("Message copié : le coller dans un mail à votre collègue.")).catch(() => notifier("La copie n'a pas abouti. Sélectionner le texte et le copier à la main."));
+    },
+  }), [pont, notifier]);
+
   const commandes: Commande[] = useMemo(() => [
     { libelle: "Aller à Aujourd'hui", indice: "Navigation", executer: () => aller("aujourdhui") },
     { libelle: "Aller au Tableau de bord", indice: "Navigation", executer: () => aller("tableau") },
@@ -347,6 +361,7 @@ export function App({ pont }: { pont: Pont }) {
               allerTableau={() => aller("tableau")}
               marquerAction={(id, faite) => void pont.marquerAction(id, faite)}
               relances={actionsRelance}
+              livraisons={actionsLivraison}
             />
           )}
           {donnees && donnees.projets.length > 0 && ecran === "tableau" && (

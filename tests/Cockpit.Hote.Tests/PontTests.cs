@@ -335,3 +335,30 @@ public sealed class ArchivePstReellePontTests : IDisposable
         Assert.Equal(total, rejoue["doublons"]!.GetValue<int>());
     }
 }
+
+public sealed class LivraisonPontTests : IDisposable
+{
+    private readonly Poste _p = new();
+
+    public void Dispose() => _p.Dispose();
+
+    [Fact]
+    public async Task Une_livraison_passee_remonte_au_tableau_de_bord_puis_se_clot_par_le_pv_signe_et_la_facturation()
+    {
+        var client = (await _p.Executer(new { type = "client.enregistrer", saisie = new { id = (string?)null, nom = "RSF", domaines = Array.Empty<string>(), poids = 3, delaiRelance = 3 } }))["resultat"]!["id"]!.GetValue<string>();
+        var projet = (await _p.Executer(new { type = "projet.enregistrer", saisie = new { id = (string?)null, nom = "RSF", clientId = client, methode = "Libre", mode = "run", modules = Array.Empty<string>(), statut = "actif", budgetInitial = 0, motsCles = Array.Empty<string>(), lienClaude = (string?)null, seuilAlerte = 85, seuilCritique = 100, joursEcheanceProche = 5, tachesEnRetard = true } }))["resultat"]!["id"]!.GetValue<string>();
+        await _p.Executer(new { type = "reglages.enregistrer", saisie = new { nom = "Léopold", adresses = new[] { "moi@aidimpact.example" }, lundiPentecoteTravaille = false, feriesAlsaceMoselle = false, nomFacturation = "Julie" } });
+        var jalon = (await _p.Executer(new { type = "jalon.enregistrer", saisie = new { id = (string?)null, projetId = projet, libelle = "Livraison lot 2", date = "2026-11-27", type = "jalon", atteint = false, confirmerJourNonOuvre = true, module = (string?)null, typePv = (string?)null, devisId = (string?)null, sansPv = false, facturable = true } }))["resultat"]!["id"]!.GetValue<string>();
+
+        var avant = (await _p.Appeler("instantane"))["resultat"]!["livraisons"]!.AsArray();
+        Assert.Equal("pv-a-emettre", Assert.Single(avant)!["etat"]!.GetValue<string>());
+
+        await _p.Executer(new { type = "livraison.avancer", saisie = new { jalonId = jalon, etape = "pv-signe", date = (string?)null, numero = "PV-12" } });
+        var rappel = Assert.Single((await _p.Appeler("instantane"))["resultat"]!["livraisons"]!.AsArray())!;
+        Assert.Equal("facturation", rappel["etat"]!.GetValue<string>());
+        Assert.Contains("dire à Julie de facturer", rappel["message"]!.GetValue<string>(), StringComparison.Ordinal);
+
+        await _p.Executer(new { type = "livraison.avancer", saisie = new { jalonId = jalon, etape = "facturation-demandee", date = (string?)null, numero = (string?)null } });
+        Assert.Empty((await _p.Appeler("instantane"))["resultat"]!["livraisons"]!.AsArray());
+    }
+}

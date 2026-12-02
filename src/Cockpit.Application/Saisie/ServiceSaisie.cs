@@ -5,6 +5,7 @@ using Cockpit.Application.Ports;
 using Cockpit.Domain.Calendrier;
 using Cockpit.Domain.Commun;
 using Cockpit.Domain.Import;
+using Cockpit.Domain.Livraisons;
 using Cockpit.Domain.Projets;
 using Cockpit.Domain.Sante;
 
@@ -190,6 +191,22 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
         }
 
         var module = ModuleDuProjet(projet, s.Module);
+        TypePv? typePv = s.TypePv switch
+        {
+            null or "" => null,
+            "recette" => Domain.Livraisons.TypePv.Recette,
+            "mep" => Domain.Livraisons.TypePv.Mep,
+            _ => throw new SaisieInvalideException("Choisir « PV de recette » ou « PV de MEP ».", "typePv"),
+        };
+        if (s.DevisId is { } devisId && entrepot.Lire<Avenant>(devisId) is not { Nature: NatureAvenant.Devis } devis)
+        {
+            throw new SaisieInvalideException("Ce devis n'existe plus. Choisir un autre devis, ou aucun.", "devisId");
+        }
+        else if (s.DevisId is { } autre && entrepot.Lire<Avenant>(autre)!.ProjetId != projet.Id)
+        {
+            throw new SaisieInvalideException("Ce devis appartient à un autre projet. Choisir un devis de ce projet.", "devisId");
+        }
+
         var existant = s.Id is { } id ? entrepot.Lire<Jalon>(id) : null;
         var jalon = (existant ?? new Jalon { ProjetId = projet.Id, Libelle = libelle, Date = s.Date }) with
         {
@@ -198,8 +215,17 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
             Date = s.Date,
             Type = type,
             Atteint = s.Atteint,
+            TypePv = typePv,
+            DevisId = s.DevisId,
+            SansPv = s.SansPv,
+            Facturable = s.Facturable,
         };
         entrepot.Enregistrer(jalon);
+        if (!Livrables.PvAttendu(jalon))
+        {
+            FermerAttentesPv(jalon.Id, jalon.ProjetId);   // plus de PV attendu : plus rien à attendre du client
+        }
+
         Modifie(projet.Id);
         // Vocabulaire de l'utilisateur : une livraison est une MEP (mise en production).
         var nature = type == TypeEcheance.Livraison ? "MEP" : "Jalon";
@@ -286,6 +312,99 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
         return " Une attente client est ouverte : elle sera relancée.";
     }
 
+    private void FermerAttentesPv(Guid jalonId, Guid projetId)
+    {
+        foreach (var a in entrepot.ListerParProjet<Attente>(projetId).Where(a => a.JalonId == jalonId && !a.Close))
+        {
+            entrepot.Enregistrer(a with { Close = true });
+        }
+    }
+
+    /// <summary>
+    /// Avance une livraison dans son circuit : PV envoyé (une attente de signature s'ouvre), PV signé (elle se ferme, la facturation
+    /// est à demander), facturation demandée à la collègue, ou retour en arrière d'une étape (décision A49).
+    /// </summary>
+    public ResultatSaisie AvancerLivraison(SaisieLivraison s)
+    {
+        var jalon = entrepot.Lire<Jalon>(s.JalonId) ?? throw new SaisieInvalideException("Cette livraison n'existe plus. Actualiser la fiche du projet.");
+        if (!Livrables.PvAttendu(jalon))
+        {
+            throw new SaisieInvalideException($"« {jalon.Libelle} » n'appelle pas de PV. Modifier le jalon pour changer ce choix.");
+        }
+
+        var quand = s.Date ?? horloge.Aujourdhui;
+        var pv = Livrables.LibellePv(Livrables.TypeDePv(jalon));
+        var qui = (entrepot.Lire<Profil>(Profil.IdUnique) ?? new Profil()).NomFacturation;
+        qui = string.IsNullOrWhiteSpace(qui) ? "la facturation" : qui;
+        Jalon apres;
+        string message;
+        switch (s.Etape)
+        {
+            case "pv-envoye":
+                apres = jalon with { PvEnvoyeLe = quand };
+                entrepot.Enregistrer(apres);
+                FermerAttentesPv(jalon.Id, jalon.ProjetId);
+                entrepot.Enregistrer(new Attente { ProjetId = jalon.ProjetId, JalonId = jalon.Id, Attendu = $"Signature du {pv} de « {jalon.Libelle} »", EnvoyeLe = quand });
+                message = $"{pv} envoyé le {Jour(quand)} : une attente de signature est ouverte, elle sera relancée.";
+                break;
+            case "pv-signe":
+                var numero = string.IsNullOrWhiteSpace(s.Numero) ? jalon.PvNumero : s.Numero.Trim();
+                apres = jalon with { PvSigneLe = quand, PvEnvoyeLe = jalon.PvEnvoyeLe ?? quand, PvNumero = numero };
+                entrepot.Enregistrer(apres);
+                FermerAttentesPv(jalon.Id, jalon.ProjetId);
+                message = jalon.Facturable
+                    ? $"{pv} signé le {Jour(quand)}. Il reste à dire à {qui} de facturer."
+                    : $"{pv} signé le {Jour(quand)}.";
+                break;
+            case "facturation-demandee":
+                if (jalon.PvSigneLe is null)
+                {
+                    throw new SaisieInvalideException($"Le {pv} de « {jalon.Libelle} » n'est pas encore signé. Marquer d'abord le PV comme signé.");
+                }
+
+                apres = jalon with { FacturationDemandeeLe = quand };
+                entrepot.Enregistrer(apres);
+                message = $"Facturation demandée à {qui} le {Jour(quand)}.";
+                break;
+            case "retour":
+                if (jalon.FacturationDemandeeLe is not null)
+                {
+                    apres = jalon with { FacturationDemandeeLe = null };
+                    message = "Facturation de nouveau à demander.";
+                }
+                else if (jalon.PvSigneLe is not null)
+                {
+                    apres = jalon with { PvSigneLe = null, PvNumero = null, PvFichier = null };
+                    message = $"{pv} de nouveau en attente de signature.";
+                }
+                else if (jalon.PvEnvoyeLe is not null)
+                {
+                    apres = jalon with { PvEnvoyeLe = null };
+                    FermerAttentesPv(jalon.Id, jalon.ProjetId);
+                    message = $"{pv} de nouveau à envoyer.";
+                }
+                else
+                {
+                    throw new SaisieInvalideException("Rien à annuler : aucune étape du PV n'a été enregistrée.");
+                }
+
+                entrepot.Enregistrer(apres);
+                if (apres.PvEnvoyeLe is not null && apres.PvSigneLe is null)
+                {
+                    // Retour à « PV envoyé » : la signature est de nouveau attendue du client.
+                    FermerAttentesPv(jalon.Id, jalon.ProjetId);
+                    entrepot.Enregistrer(new Attente { ProjetId = jalon.ProjetId, JalonId = jalon.Id, Attendu = $"Signature du {pv} de « {jalon.Libelle} »", EnvoyeLe = apres.PvEnvoyeLe.Value });
+                }
+
+                break;
+            default:
+                throw new SaisieInvalideException("Étape inconnue. Choisir PV envoyé, PV signé ou facturation demandée.");
+        }
+
+        Modifie(jalon.ProjetId);
+        return new ResultatSaisie(message, jalon.Id.ToString());
+    }
+
     public ResultatSaisie EnregistrerAvenant(SaisieAvenant s)
     {
         var projet = ProjetExistant(s.ProjetId);
@@ -303,7 +422,16 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
         }
 
         var existant = s.Id is { } id ? entrepot.Lire<Avenant>(id) : null;
-        var avenant = (existant ?? new Avenant { ProjetId = projet.Id, Libelle = libelle }) with { Libelle = libelle, Jours = s.Jours, Signe = s.Signe, Nature = nature };
+        var numero = string.IsNullOrWhiteSpace(s.Numero) ? null : s.Numero.Trim();
+        if (numero is not null && entrepot.ListerParProjet<Avenant>(projet.Id).Any(a => a.Id != s.Id && string.Equals(a.Numero, numero, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new SaisieInvalideException($"Le numéro « {numero} » est déjà celui d'un autre devis de ce projet. Vérifier le numéro, ou modifier le devis existant.", "numero");
+        }
+
+        var avenant = (existant ?? new Avenant { ProjetId = projet.Id, Libelle = libelle }) with
+        {
+            Libelle = libelle, Jours = s.Jours, Signe = s.Signe, Nature = nature, Numero = numero, DateDevis = s.DateDevis, MontantEuros = s.MontantEuros,
+        };
         entrepot.Enregistrer(avenant);
         Modifie(projet.Id);
         var effet = s.Signe ? "compté dans le budget prévu" : "non signé : pas encore compté dans le budget prévu";
@@ -375,6 +503,7 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
             Adresses = adresses,
             LundiPentecoteTravaille = s.LundiPentecoteTravaille,
             FeriesAlsaceMoselle = s.FeriesAlsaceMoselle,
+            NomFacturation = (s.NomFacturation ?? "").Trim(),
         };
         entrepot.Enregistrer(profil);
         Modifie(null);

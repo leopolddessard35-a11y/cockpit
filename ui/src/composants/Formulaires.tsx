@@ -3,6 +3,7 @@ import type {
   AbsenceFiche, AvenantFiche, ClientFiche, EtapeLot, FicheProjet, JalonFiche, Lot, Methode, ModeProjet, Pont, Priorite, Reglages, ResultatSaisie, StatutProjet, TacheFiche,
 } from "../pont/contrat";
 import { ETAPES_LOT } from "../format";
+import { estLivrable, libellePv, typeDePv } from "../livraisons";
 import { CaseACocher, ChampChoix, ChampTexte, PanneauFormulaire, lireNombre } from "./Formulaire";
 
 interface Commun {
@@ -98,8 +99,12 @@ export function FormulaireProjet(props: Commun & { projet: FicheProjet | null; c
   );
 }
 
-export function FormulaireJalon(props: Commun & { projetId: string; jalon: JalonFiche | null; aujourdhui: string; modules: string[]; moduleParDefaut: string }) {
+export function FormulaireJalon(props: Commun & { projetId: string; jalon: JalonFiche | null; aujourdhui: string; modules: string[]; moduleParDefaut: string; devis: AvenantFiche[] }) {
   const j = props.jalon;
+  const [typePv, setTypePv] = useState<"" | "recette" | "mep">(j?.typePvChoisi ?? "");
+  const [devisId, setDevisId] = useState(j?.devisId ?? "");
+  const [sansPv, setSansPv] = useState(j?.sansPv ?? false);
+  const [facturable, setFacturable] = useState(j?.facturable ?? true);
   const [module, setModule] = useState(j?.module ?? props.moduleParDefaut);
   const [libelle, setLibelle] = useState(j?.libelle ?? "");
   const [date, setDate] = useState(j?.date ?? props.aujourdhui);
@@ -115,7 +120,7 @@ export function FormulaireJalon(props: Commun & { projetId: string; jalon: Jalon
         if (proposee) setDate(proposee);
         return props.pont.executer({
           type: "jalon.enregistrer",
-          saisie: { id: j?.id ?? null, projetId: props.projetId, libelle, date: proposee ?? date, type, atteint, confirmerJourNonOuvre: confirmer, module: module || null },
+          saisie: { id: j?.id ?? null, projetId: props.projetId, libelle, date: proposee ?? date, type, atteint, confirmerJourNonOuvre: confirmer, module: module || null, typePv: typePv || null, devisId: devisId || null, sansPv, facturable },
         });
       }}
     >
@@ -127,6 +132,20 @@ export function FormulaireJalon(props: Commun & { projetId: string; jalon: Jalon
           options={[{ valeur: "jalon", libelle: "Jalon (COPIL, recette, PV…)" }, { valeur: "livraison", libelle: "MEP (mise en production)" }]} />
       </div>
       {j && <CaseACocher id="jalon-atteint" libelle="Jalon atteint" coche={atteint} changer={setAtteint} />}
+      {estLivrable(libelle, type) && (
+        <fieldset className="champ-groupe" style={{ border: 0, padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 12 }}>
+          <legend className="t4" style={{ marginBottom: 8 }}>Livraison : PV et facturation</legend>
+          <p className="t4">Une livraison appelle un PV. Une fois le PV signé, Cockpit vous rappelle de prévenir la facturation.</p>
+          <ChampChoix id="jalon-typepv" champ="typePv" libelle="PV attendu" info="PV de recette : livraison en recette chez le client. PV de MEP : mise en production. Laisser sur Automatique pour que Cockpit le déduise du libellé."
+            valeur={typePv} changer={(v) => setTypePv(v as "" | "recette" | "mep")}
+            options={[{ valeur: "", libelle: `Automatique (${libellePv(typeDePv(libelle, type, null))})` }, { valeur: "recette", libelle: "PV de recette" }, { valeur: "mep", libelle: "PV de MEP" }]} />
+          <ChampChoix id="jalon-devis" champ="devisId" libelle="Devis" info="Le devis dont relève cette livraison. Ajoutez d'abord le devis dans l'onglet Enveloppe, avec son numéro."
+            valeur={devisId} changer={setDevisId}
+            options={[{ valeur: "", libelle: props.devis.length ? "Aucun devis lié" : "Aucun devis dans ce projet" }, ...props.devis.map((d) => ({ valeur: d.id, libelle: d.numero ? `${d.numero} · ${d.libelle}` : d.libelle }))]} />
+          <CaseACocher id="jalon-sanspv" libelle="Pas de PV pour cette livraison" aide="aucun rappel de PV ni de facturation" coche={sansPv} changer={setSansPv} />
+          <CaseACocher id="jalon-facturable" libelle="Livraison facturable" aide="décocher si rien n'est à facturer" coche={facturable} changer={setFacturable} />
+        </fieldset>
+      )}
     </PanneauFormulaire>
   );
 }
@@ -173,6 +192,9 @@ export function FormulaireAvenant(props: Commun & { projetId: string; avenant: A
   const [libelle, setLibelle] = useState(a?.libelle ?? "");
   const [jours, setJours] = useState(texte(a?.jours ?? 0));
   const [signe, setSigne] = useState(a?.signe ?? false);
+  const [numero, setNumero] = useState(a?.numero ?? "");
+  const [dateDevis, setDateDevis] = useState(a?.dateDevis ?? "");
+  const [montant, setMontant] = useState(a?.montantEuros === null || a?.montantEuros === undefined ? "" : texte(a.montantEuros));
   return (
     <PanneauFormulaire
       titre={a ? "Modifier le devis ou l'avenant" : "Ajouter un devis ou un avenant"}
@@ -180,12 +202,18 @@ export function FormulaireAvenant(props: Commun & { projetId: string; avenant: A
       fermer={props.fermer}
       supprimer={props.supprimer}
       apresEnregistrement={props.termine}
-      enregistrer={() => props.pont.executer({ type: "avenant.enregistrer", saisie: { id: a?.id ?? null, projetId: props.projetId, libelle, jours: nombreOuZero(jours), signe, nature } })}
+      enregistrer={() => props.pont.executer({ type: "avenant.enregistrer", saisie: { id: a?.id ?? null, projetId: props.projetId, libelle, jours: nombreOuZero(jours), signe, nature, numero: numero.trim() || null, dateDevis: dateDevis || null, montantEuros: montant.trim() === "" ? null : nombreOuZero(montant) } })}
     >
       <ChampChoix id="avenant-nature" champ="nature" libelle="Nature" valeur={nature} changer={(v) => setNature(v as "devis" | "avenant")}
         options={[{ valeur: "devis", libelle: "Devis" }, { valeur: "avenant", libelle: "Avenant" }]} />
       <ChampTexte id="avenant-libelle" champ="libelle" libelle="Libellé" valeur={libelle} changer={setLibelle} aide="Par exemple : Évolutions 2027 – suivi des formations" />
-      <ChampTexte id="avenant-jours" champ="jours" libelle="Jours" valeur={jours} changer={setJours} />
+      <ChampTexte id="avenant-numero" champ="numero" libelle="Numéro du devis" info="Le numéro imprimé sur le devis (« D-2026-014 »). Les PV le rappellent : il sert à relier chaque livraison à son devis."
+        valeur={numero} changer={setNumero} aide="Par exemple : D-2026-014" />
+      <div className="duo">
+        <ChampTexte id="avenant-jours" champ="jours" libelle="Jours" valeur={jours} changer={setJours} />
+        <ChampTexte id="avenant-montant" champ="montantEuros" libelle="Montant (€, facultatif)" valeur={montant} changer={setMontant} />
+      </div>
+      <ChampTexte id="avenant-date" champ="dateDevis" libelle="Date du devis" type="date" valeur={dateDevis} changer={setDateDevis} />
       <CaseACocher id="avenant-signe" libelle="Signé par le client" coche={signe} changer={setSigne} />
     </PanneauFormulaire>
   );
@@ -293,6 +321,7 @@ export function FormulaireProfil(props: Commun & { reglages: Reglages }) {
   const [adresses, setAdresses] = useState(r.adresses.join(", "));
   const [pentecote, setPentecote] = useState(r.lundiPentecoteTravaille);
   const [alsace, setAlsace] = useState(r.feriesAlsaceMoselle);
+  const [facturation, setFacturation] = useState(r.nomFacturation);
   return (
     <PanneauFormulaire
       titre="Modifier le profil et le calendrier"
@@ -300,12 +329,13 @@ export function FormulaireProfil(props: Commun & { reglages: Reglages }) {
       apresEnregistrement={props.termine}
       enregistrer={() => props.pont.executer({
         type: "reglages.enregistrer",
-        saisie: { nom, adresses: adresses.split(/[,;\s]+/).filter(Boolean), lundiPentecoteTravaille: pentecote, feriesAlsaceMoselle: alsace },
+        saisie: { nom, adresses: adresses.split(/[,;\s]+/).filter(Boolean), lundiPentecoteTravaille: pentecote, feriesAlsaceMoselle: alsace, nomFacturation: facturation },
       })}
     >
       <ChampTexte id="profil-nom" champ="nom" libelle="Votre nom (signature des brouillons)" info="Étape 1 : sert à signer les brouillons de relance." valeur={nom} changer={setNom} />
       <ChampTexte id="profil-adresses" champ="adresses" libelle="Vos adresses d'expédition" info="Étape 1, la plus importante : toutes vos adresses professionnelles. Elles permettent de distinguer vos mails envoyés de vos mails reçus." valeur={adresses} changer={setAdresses}
         aide="Elles distinguent vos mails envoyés des mails reçus, et vos collègues des clients." />
+      <ChampTexte id="profil-facturation" champ="nomFacturation" libelle="Collègue qui facture (prénom)" info="Quand un PV est signé, Cockpit vous rappelle de lui dire de facturer, et prépare le message. Laisser vide si vous facturez vous-même." valeur={facturation} changer={setFacturation} aide="Par exemple : Julie" />
       <CaseACocher id="profil-pentecote" libelle="Lundi de Pentecôte travaillé" aide="journée de solidarité" coche={pentecote} changer={setPentecote} />
       <CaseACocher id="profil-alsace" libelle="Jours fériés d'Alsace-Moselle" aide="vendredi saint et 26 décembre" coche={alsace} changer={setAlsace} />
     </PanneauFormulaire>

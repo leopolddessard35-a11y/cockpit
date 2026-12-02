@@ -1,9 +1,10 @@
 import {
   ErreurSaisie,
   type AbsenceFiche, type Action, type ApercuArchive, type AvenantFiche, type ClientFiche, type Commande, type DateIso, type Evenement,
-  type FicheProjet, type ImportFiche, type Instantane, type JalonFiche, type Lot, type ModeProjet, type Pont, type Priorite,
+  type FicheProjet, type ImportFiche, type Instantane, type JalonFiche, type Livraison, type Lot, type ModeProjet, type Pont, type Priorite,
   type ProjetResume, type Referentiel, type RegleFiche, type ResultatSaisie, type ResultatTraitement, type StatutProjet,
 } from "../pont/contrat";
+import { estLivrable, etatLivraison, libellePv, typeDePv } from "../livraisons";
 import {
   ACTIONS, AUJOURDHUI, BOITE, BUDGETS_INITIAUX, CLIENTS, DEBUT_FRISE, ECHEANCES, FERIES, JALONS, JOURS_OUVRES_A_VENIR, LIGNES, PROJETS, RELANCES,
 } from "./donnees";
@@ -63,14 +64,29 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
     budgetInitial: BUDGETS_INITIAUX[p.id] ?? 0, motsCles: [], lienClaude: null, seuilAlerte: 85, seuilCritique: 100, joursEcheanceProche: 5,
     tachesEnRetard: true, source: p,
   }));
-  const jalons: (JalonFiche & { projetId: string })[] = JALONS.map((j, i) => ({ id: `j${i + 1}`, projetId: j.projetId, libelle: j.libelle, date: j.date, type: j.type, atteint: false, module: j.module }));
+  const jalons: (JalonFiche & { projetId: string })[] = JALONS.map((j, i) => ({
+    id: `j${i + 1}`, projetId: j.projetId, libelle: j.libelle, date: j.date, type: j.type, atteint: false, module: j.module,
+    livrable: false, typePv: null, typePvChoisi: null, sansPv: false, facturable: true, devisId: null, devisLibelle: null,
+    // Données d'exemple : la MEP 2026-3 de RSF a son PV signé, la facturation reste à demander.
+    pvEnvoyeLe: j.libelle === "MEP 2026-3" ? "2026-11-26" : null, pvSigneLe: j.libelle === "MEP 2026-3" ? "2026-11-27" : null,
+    pvNumero: j.libelle === "MEP 2026-3" ? "PV-2026-027" : null, facturationDemandeeLe: null, etatLivraison: "non-concernee",
+  }));
+  /** Recalcule ce qui dépend des règles : livrable, type de PV, état, devis lié. */
+  const completer = (j: JalonFiche): JalonFiche => {
+    const livrable = estLivrable(j.libelle, j.type) && !j.sansPv;
+    const devis = avenants.find((a) => a.id === j.devisId);
+    return {
+      ...j, livrable, typePv: livrable ? typeDePv(j.libelle, j.type, j.typePvChoisi) : null,
+      devisLibelle: devis ? (devis.numero ? `${devis.numero} · ${devis.libelle}` : devis.libelle) : null, etatLivraison: etatLivraison(j, AUJOURDHUI),
+    };
+  };
   const lots: (Lot & { projetId: string })[] = LIGNES.map((l) => ({ ...l }));
-  const avenants: (AvenantFiche & { projetId: string })[] = [{ id: "av1", projetId: "p3", libelle: "Évolutions 2027 – suivi des formations", jours: 6, signe: false, nature: "devis" }];
+  const avenants: (AvenantFiche & { projetId: string })[] = [{ id: "av1", projetId: "p3", libelle: "Évolutions 2027 – suivi des formations", jours: 6, signe: false, nature: "devis", numero: "D-2026-041", dateDevis: "2026-11-24", montantEuros: null }];
   const taches: TacheDemo[] = ACTIONS.map((a) => ({
     id: a.id, projetId: a.projetId, titre: a.titre, type: a.type, echeance: a.echeance, priorite: a.prioritaire ? "haute" : "normale", faite: false,
     reference: a.reference, statut: a.reference ? "En cours" : null, module: a.module,
   }));
-  const reglages = { nom: "Léopold", adresses: ["leopold@cabinet-conseil.example"], lundiPentecoteTravaille: false, feriesAlsaceMoselle: false };
+  const reglages = { nom: "Léopold", adresses: ["leopold@cabinet-conseil.example"], lundiPentecoteTravaille: false, feriesAlsaceMoselle: false, nomFacturation: "Julie" };
   const absences: AbsenceFiche[] = [{ id: "ab1", debut: "2026-12-28", fin: "2026-12-31", type: "conge", debutApresMidi: false, finMidi: false, libelle: "Congé du 28/12 au 31/12 (4 jours ouvrés)" }];
   const regles: RegleFiche[] = [{ id: "r-1", type: "expediteur", valeur: "controle.gestion@acf.example", projetId: "p1", projet: "", libelle: "" }];
   const imports: ImportFiche[] = [
@@ -145,6 +161,30 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
     };
   }
 
+  /** PV à émettre et facturations à demander, du plus ancien au plus récent (miroir de SuiviLivraisons). */
+  function rappelsLivraison(ids: Set<string>): Livraison[] {
+    const salutation = reglages.nomFacturation ? `Bonjour ${reglages.nomFacturation},` : "Bonjour,";
+    const qui = reglages.nomFacturation || "la facturation";
+    const jours = (depuis: DateIso) => Math.max(0, Math.round((Date.parse(`${AUJOURDHUI}T12:00:00Z`) - Date.parse(`${depuis}T12:00:00Z`)) / 86_400_000));
+    return jalons.filter((j) => ids.has(j.projetId)).flatMap((j): Livraison[] => {
+      const etat = completer(j).etatLivraison;
+      const projet = projets.find((p) => p.id === j.projetId)!.nom;
+      const pv = libellePv(typeDePv(j.libelle, j.type, j.typePvChoisi));
+      const devis = avenants.find((a) => a.id === j.devisId);
+      const ref = devis ? devis.numero ?? devis.libelle : null;
+      const jm = (iso: DateIso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+      if (etat === "pv-a-emettre")
+        return [{ jalonId: j.id, projetId: j.projetId, projet, etat: "pv-a-emettre", libelle: j.libelle, message: `${pv} à émettre pour « ${j.libelle} », livré le ${jm(j.date)}.`, depuis: j.date, joursOuvres: jours(j.date), devis: ref, copie: "" }];
+      if (etat === "facturation" && j.pvSigneLe)
+        return [{
+          jalonId: j.id, projetId: j.projetId, projet, etat: "facturation", libelle: j.libelle, depuis: j.pvSigneLe, joursOuvres: jours(j.pvSigneLe), devis: ref,
+          message: `${pv} signé le ${jm(j.pvSigneLe)} : dire à ${qui} de facturer « ${j.libelle} ».`,
+          copie: `${salutation}\n\nLe ${pv} de « ${j.libelle} » (${projet}) est signé depuis le ${j.pvSigneLe.split("-").reverse().join("/")}${ref ? `, devis ${ref}` : ""}. Peux-tu lancer la facturation ?\n\nMerci !`,
+        }];
+      return [];
+    }).sort((a, b) => b.joursOuvres - a.joursOuvres || a.depuis.localeCompare(b.depuis));
+  }
+
   function resume(p: ProjetDemo): ProjetResume {
     const prochain = jalons.filter((j) => j.projetId === p.id && !j.atteint && j.date >= AUJOURDHUI).sort((a, b) => a.date.localeCompare(b.date))[0];
     const base = p.source;
@@ -182,6 +222,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
         echeances: ECHEANCES.filter((e) => ids.has(e.projetId)),
         jalons: jalons.filter((j) => ids.has(j.projetId) && j.date >= DEBUT_FRISE && j.date <= decaler(DEBUT_FRISE, 41)).map((j) => ({ projetId: j.projetId, date: j.date, libelle: j.libelle, type: j.type })),
         relances: RELANCES.filter((r) => !masquees.has(r.id) && ids.has(r.projetId)).slice(0, 5),
+        livraisons: rappelsLivraison(ids),
         joursOuvresAVenir: JOURS_OUVRES_A_VENIR,
         feries: FERIES,
         debutFrise: DEBUT_FRISE,
@@ -266,7 +307,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
         motsCles: p.motsCles, lienClaude: p.lienClaude,
         seuils: { seuilAlerte: p.seuilAlerte, seuilCritique: p.seuilCritique, joursEcheanceProche: p.joursEcheanceProche, tachesEnRetard: p.tachesEnRetard },
         resume: resume(p),
-        jalons: jalons.filter((j) => j.projetId === p.id).sort((a, b) => a.date.localeCompare(b.date)).map(({ projetId: _, ...j }) => j),
+        jalons: jalons.filter((j) => j.projetId === p.id).sort((a, b) => a.date.localeCompare(b.date)).map(({ projetId: _, ...j }) => completer(j)),
         lots: lots.filter((l) => l.projetId === p.id).sort((a, b) => a.libelle.localeCompare(b.libelle, "fr")).map(({ projetId: _, ...l }) => l),
         avenants: avenants.filter((a) => a.projetId === p.id).map(({ projetId: _, ...a }) => a),
         taches: taches.filter((t) => t.projetId === p.id)
@@ -343,13 +384,49 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
             const avertissement = jourNonOuvre(s.date);
             if (avertissement) return avertissement;
           }
+          if (s.devisId && avenants.find((a) => a.id === s.devisId)?.projetId !== s.projetId) throw new ErreurSaisie("Ce devis n'existe plus ou appartient à un autre projet. Choisir un devis de ce projet, ou aucun.", "devisId");
           const existant = jalons.find((j) => j.id === s.id);
-          const donnees = { projetId: s.projetId, libelle, date: s.date, type: s.type, atteint: s.atteint, module: moduleDe(s.projetId, s.module) };
+          const donnees = {
+            projetId: s.projetId, libelle, date: s.date, type: s.type, atteint: s.atteint, module: moduleDe(s.projetId, s.module),
+            typePvChoisi: s.typePv, devisId: s.devisId, sansPv: s.sansPv, facturable: s.facturable,
+          };
           if (existant) Object.assign(existant, donnees);
-          else jalons.push({ id: nouvelId("j"), ...donnees });
+          else jalons.push({ id: nouvelId("j"), ...donnees, livrable: false, typePv: null, devisLibelle: null, pvEnvoyeLe: null, pvSigneLe: null, pvNumero: null, facturationDemandeeLe: null, etatLivraison: "non-concernee" });
           modifie(s.projetId);
           const livraison = s.type === "livraison";
           return ok(`${livraison ? "MEP" : "Jalon"} « ${libelle} » enregistré${livraison ? "e" : ""} au ${jourLong(s.date)}.`, existant?.id ?? jalons.at(-1)!.id);
+        }
+        case "livraison.avancer": {
+          const s = commande.saisie;
+          const j = jalons.find((x) => x.id === s.jalonId);
+          if (!j) throw new ErreurSaisie("Cette livraison n'existe plus. Actualiser la fiche du projet.");
+          if (!completer(j).livrable) throw new ErreurSaisie(`« ${j.libelle} » n'appelle pas de PV. Modifier le jalon pour changer ce choix.`);
+          const quand = s.date ?? AUJOURDHUI;
+          const pv = libellePv(typeDePv(j.libelle, j.type, j.typePvChoisi));
+          const qui = reglages.nomFacturation || "la facturation";
+          let message: string;
+          switch (s.etape) {
+            case "pv-envoye":
+              Object.assign(j, { pvEnvoyeLe: quand });
+              message = `${pv} envoyé le ${jourLong(quand)} : une attente de signature est ouverte, elle sera relancée.`;
+              break;
+            case "pv-signe":
+              Object.assign(j, { pvSigneLe: quand, pvEnvoyeLe: j.pvEnvoyeLe ?? quand, pvNumero: s.numero?.trim() || j.pvNumero });
+              message = j.facturable ? `${pv} signé le ${jourLong(quand)}. Il reste à dire à ${qui} de facturer.` : `${pv} signé le ${jourLong(quand)}.`;
+              break;
+            case "facturation-demandee":
+              if (!j.pvSigneLe) throw new ErreurSaisie(`Le ${pv} de « ${j.libelle} » n'est pas encore signé. Marquer d'abord le PV comme signé.`);
+              Object.assign(j, { facturationDemandeeLe: quand });
+              message = `Facturation demandée à ${qui} le ${jourLong(quand)}.`;
+              break;
+            default:
+              if (j.facturationDemandeeLe) { Object.assign(j, { facturationDemandeeLe: null }); message = "Facturation de nouveau à demander."; }
+              else if (j.pvSigneLe) { Object.assign(j, { pvSigneLe: null, pvNumero: null }); message = `${pv} de nouveau en attente de signature.`; }
+              else if (j.pvEnvoyeLe) { Object.assign(j, { pvEnvoyeLe: null }); message = `${pv} de nouveau à envoyer.`; }
+              else throw new ErreurSaisie("Rien à annuler : aucune étape du PV n'a été enregistrée.");
+          }
+          modifie(j.projetId);
+          return ok(message, j.id);
         }
         case "lot.enregistrer": {
           const s = commande.saisie;
@@ -375,7 +452,11 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
           const libelle = requis(s.libelle, "libelle", `Le libellé du ${nom.toLowerCase()} est vide. Saisir par exemple « Évolutions 2027 – suivi des formations ».`);
           if (s.jours <= 0) throw new ErreurSaisie(`Le nombre de jours du ${nom.toLowerCase()} doit être supérieur à zéro.`, "jours");
           const existant = avenants.find((a) => a.id === s.id);
-          const donnees = { projetId: s.projetId, libelle, jours: s.jours, signe: s.signe, nature: s.nature };
+          const numero = s.numero?.trim() || null;
+          if (numero && avenants.some((a) => a.projetId === s.projetId && a.id !== s.id && a.numero?.toLowerCase() === numero.toLowerCase())) {
+            throw new ErreurSaisie(`Le numéro « ${numero} » est déjà celui d'un autre devis de ce projet. Vérifier le numéro, ou modifier le devis existant.`, "numero");
+          }
+          const donnees = { projetId: s.projetId, libelle, jours: s.jours, signe: s.signe, nature: s.nature, numero, dateDevis: s.dateDevis, montantEuros: s.montantEuros };
           if (existant) Object.assign(existant, donnees);
           else avenants.push({ id: nouvelId("av"), ...donnees });
           modifie(s.projetId);
@@ -403,7 +484,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
           const adresses = s.adresses.map((a) => a.trim().toLowerCase()).filter(Boolean);
           const invalide = adresses.find((a) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a));
           if (invalide) throw new ErreurSaisie(`« ${invalide} » n'est pas une adresse de messagerie complète. Saisir par exemple « prenom.nom@entreprise.fr ».`, "adresses");
-          Object.assign(reglages, { nom: s.nom.trim(), adresses: [...new Set(adresses)], lundiPentecoteTravaille: s.lundiPentecoteTravaille, feriesAlsaceMoselle: s.feriesAlsaceMoselle });
+          Object.assign(reglages, { nom: s.nom.trim(), adresses: [...new Set(adresses)], lundiPentecoteTravaille: s.lundiPentecoteTravaille, feriesAlsaceMoselle: s.feriesAlsaceMoselle, nomFacturation: s.nomFacturation.trim() });
           modifie(null);
           return ok("Réglages enregistrés.");
         }

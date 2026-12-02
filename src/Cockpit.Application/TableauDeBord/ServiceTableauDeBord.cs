@@ -3,6 +3,7 @@ using Cockpit.Application.Ports;
 using Cockpit.Domain.Calendrier;
 using Cockpit.Domain.Commun;
 using Cockpit.Domain.Import;
+using Cockpit.Domain.Livraisons;
 using Cockpit.Domain.Projets;
 using Cockpit.Domain.Sante;
 
@@ -129,9 +130,34 @@ public sealed class ServiceTableauDeBord(IEntrepot entrepot, IHorloge horloge, F
             echeancesProches.OrderBy(e => e.Date, StringComparer.Ordinal).ToList(),
             jalonsVue,
             [],
+            Livraisons(projets, cal, aujourdhui),
             joursOuvres,
             feries,
             Iso(debutFrise));
+    }
+
+    /// <summary>PV à émettre et facturations à demander, des plus anciens aux plus récents (décision A49).</summary>
+    private List<LivraisonVue> Livraisons(IReadOnlyList<Projet> projets, CalendrierTravail cal, DateOnly aujourdhui)
+    {
+        var profil = entrepot.Lire<Profil>(Profil.IdUnique) ?? new Profil();
+        var nomsProjets = projets.ToDictionary(p => p.Id, p => p.Nom);
+        var jalons = projets.SelectMany(p => entrepot.ListerParProjet<Jalon>(p.Id)).ToList();
+        var devis = projets.SelectMany(p => entrepot.ListerParProjet<Avenant>(p.Id)).ToDictionary(a => a.Id);
+        var salutation = string.IsNullOrWhiteSpace(profil.NomFacturation) ? "Bonjour," : $"Bonjour {profil.NomFacturation.Trim()},";
+        return SuiviLivraisons.Rappels(jalons, aujourdhui, cal, profil.NomFacturation).Select(r =>
+        {
+            var jalon = jalons.First(j => j.Id == r.JalonId);
+            var projet = nomsProjets[r.ProjetId];
+            var ref_ = jalon.DevisId is { } d && devis.TryGetValue(d, out var dv)
+                ? (string.IsNullOrWhiteSpace(dv.Numero) ? dv.Libelle : dv.Numero)
+                : null;
+            var pv = Livrables.LibellePv(Livrables.TypeDePv(jalon));
+            var copie = r.Etat == EtatLivraison.FacturationADemander
+                ? $"{salutation}\n\nLe {pv} de « {r.Libelle} » ({projet}) est signé{(jalon.PvSigneLe is { } s ? $" depuis le {s:dd/MM/yyyy}" : "")}{(ref_ is null ? "" : $", devis {ref_}")}. Peux-tu lancer la facturation ?\n\nMerci !"
+                : "";
+            return new LivraisonVue(r.JalonId.ToString(), r.ProjetId.ToString(), projet,
+                r.Etat == EtatLivraison.PvAEmettre ? "pv-a-emettre" : "facturation", r.Libelle, r.Message, Iso(r.Depuis), r.JoursOuvres, ref_, copie);
+        }).ToList();
     }
 
     private BudgetVue Budget(Projet projet)

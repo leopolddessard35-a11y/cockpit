@@ -1,6 +1,7 @@
 import type { Instantane } from "../pont/contrat";
 import { CLASSE_SANTE, LIBELLE_SANTE, jourMois } from "../format";
 import { PointSante } from "../composants/Sante";
+import { SectionLivraisons, type ActionsLivraison } from "../composants/Livraisons";
 import { SectionRelances, type ActionsRelance } from "./SectionRelances";
 
 const CIRCONFERENCE = 2 * Math.PI * 46;
@@ -18,6 +19,7 @@ export function Aujourdhui(props: {
   allerTableau: () => void;
   marquerAction: (id: string, faite: boolean) => void;
   relances: ActionsRelance;
+  livraisons: ActionsLivraison;
 }) {
   const { donnees: d, filtreProjet: pf } = props;
   const nomProjet = (id: string) => d.projets.find((p) => p.id === id)?.nom ?? "";
@@ -83,6 +85,8 @@ export function Aujourdhui(props: {
           </div>
         </div>
       </section>
+
+      <SectionLivraisons livraisons={d.livraisons.filter((l) => !pf || l.projetId === pf)} actions={props.livraisons} ouvrirFiche={props.ouvrirFiche} />
 
       <section className="sec" aria-label="Navigation par projet">
         <div className="sec-head">

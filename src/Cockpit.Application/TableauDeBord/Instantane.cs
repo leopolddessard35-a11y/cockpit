@@ -63,6 +63,13 @@ public sealed record RelanceVue(
 
 public sealed record JourFerieVue(string Date, string Libelle);
 
+/// <summary>
+/// Une chose à faire autour d'une livraison (décision A49) : émettre le PV (« pv-a-emettre »), ou dire à la collègue de facturer
+/// (« facturation »). <c>Copie</c> est le message à coller dans un mail à la collègue.
+/// </summary>
+public sealed record LivraisonVue(
+    string JalonId, string ProjetId, string Projet, string Etat, string Libelle, string Message, string Depuis, int JoursOuvres, string? Devis, string Copie);
+
 public sealed record InstantaneVue(
     string Aujourdhui,
     string DernierImport,
@@ -71,6 +78,7 @@ public sealed record InstantaneVue(
     IReadOnlyList<EcheanceProcheVue> Echeances,
     IReadOnlyList<JalonVue> Jalons,
     IReadOnlyList<RelanceVue> Relances,
+    IReadOnlyList<LivraisonVue> Livraisons,
     IReadOnlyList<string> JoursOuvresAVenir,
     IReadOnlyList<JourFerieVue> Feries,
     string DebutFrise);

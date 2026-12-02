@@ -64,7 +64,7 @@ public partial class ContratInterfaceTests
     [Fact]
     public void Instantane_a_les_memes_champs_des_deux_cotes()
     {
-        var instantane = new InstantaneVue("2026-12-01", "hier 17 h", [], [], [], [], [], [], [], "2026-11-30");
+        var instantane = new InstantaneVue("2026-12-01", "hier 17 h", [], [], [], [], [], [], [], [], "2026-11-30");
         Assert.Equal(ChampsTs("Instantane"), ChampsCs(instantane));
     }
 
@@ -86,6 +86,12 @@ public partial class ContratInterfaceTests
         Assert.Equal(ChampsTs("Jalon"), ChampsCs(new JalonVue("", "", "", "jalon")));
         Assert.Equal(ChampsTs("JourFerie"), ChampsCs(new JourFerieVue("", "")));
         Assert.Equal(ChampsTs("Relance"), ChampsCs(new RelanceVue("", "", "", "", "", 0, "Rappel courtois", 0, new ScoreVue(0, 0, 0, 0), "", "")));
+    }
+
+    [Fact]
+    public void Livraison_a_les_memes_champs_des_deux_cotes()
+    {
+        Assert.Equal(ChampsTs("Livraison"), ChampsCs(new LivraisonVue("", "", "", "facturation", "", "", "", 0, null, "")));
     }
 
     [Fact]
@@ -111,18 +117,18 @@ public partial class ContratInterfaceTests
         var seuils = new SeuilsVue(85, 100, 5, true);
         Assert.Equal(ChampsTs("Seuils"), ChampsCs(seuils));
         Assert.Equal(ChampsTs("FicheProjet"), ChampsCs(new FicheProjetVue("", "", "", "Libre", "run", ["AMS"], "actif", 0, [], null, seuils, resume, [], [], [], [], [])));
-        Assert.Equal(ChampsTs("JalonFiche"), ChampsCs(new JalonSaisiVue("", "", "", "jalon", false, null)));
+        Assert.Equal(ChampsTs("JalonFiche"), ChampsCs(new JalonSaisiVue("", "", "", "jalon", false, null, false, null, null, false, true, null, null, null, null, null, null, "non-concernee")));
         Assert.Equal(ChampsTs("Lot"), ChampsCs(new LotVue("", "", 0, 0, 0, "", null, "signe", null, 0)));
-        Assert.Equal(ChampsTs("AvenantFiche"), ChampsCs(new AvenantVue("", "", 0, false, "avenant")));
+        Assert.Equal(ChampsTs("AvenantFiche"), ChampsCs(new AvenantVue("", "", 0, false, "avenant", null, null, null)));
         Assert.Equal(ChampsTs("TacheFiche"), ChampsCs(new TacheVue("", "", null, "normale", false, null, null, null)));
         Assert.Equal(ChampsTs("ClientFiche"), ChampsCs(new ClientVue("", "", [], 3, 3, 0)));
         Assert.Equal(ChampsTs("RegleFiche"), ChampsCs(new RegleVue("", "expediteur", "", "", "", "")));
         Assert.Equal(ChampsTs("ImportFiche"), ChampsCs(new ImportVue("", "", "", "", false, true)));
         Assert.Equal(ChampsTs("AbsenceFiche"), ChampsCs(new AbsenceVue("", "", "", "conge", false, false, "")));
-        Assert.Equal(ChampsTs("Reglages"), ChampsCs(new ReglagesVue("", [], false, false, [])));
+        Assert.Equal(ChampsTs("Reglages"), ChampsCs(new ReglagesVue("", [], false, false, [], "")));
         Assert.Equal(ChampsTs("ProjetListe"), ChampsCs(new ProjetListeVue("", "", "", "actif", "")));
         Assert.Equal(ChampsTs("Methode"), ChampsCs(new MethodeVue("Libre", true, "")));
-        Assert.Equal(ChampsTs("Referentiel"), ChampsCs(new ReferentielVue([], [], [], [], new ReglagesVue("", [], false, false, []), [])));
+        Assert.Equal(ChampsTs("Referentiel"), ChampsCs(new ReferentielVue([], [], [], [], new ReglagesVue("", [], false, false, [], ""), [])));
         Assert.Equal(ChampsTs("ResultatRecherche"), ChampsCs(new ResultatRechercheVue("", "", "", "", "", null)));
         Assert.Equal(ChampsTs("ResultatSaisie"), ChampsCs(new ResultatSaisie("")));
     }

@@ -86,6 +86,30 @@ public sealed record Jalon : IEntite
     public TypeEcheance Type { get; init; } = TypeEcheance.Jalon;
     public bool Atteint { get; init; }
     public string? Module { get; init; }
+
+    // ----- Livraison, PV et facturation (décision A49) : voir Cockpit.Domain.Livraisons -----
+
+    /// <summary>Type de PV si l'on ne veut pas de celui que le libellé laisse supposer ; <c>null</c> : déduit du libellé.</summary>
+    public Livraisons.TypePv? TypePv { get; init; }
+
+    /// <summary>Cette livraison n'appelle pas de PV (exception à la règle « livraison = PV »).</summary>
+    public bool SansPv { get; init; }
+
+    /// <summary>La livraison donne lieu à facturation (le plus souvent) ; décocher pour une livraison non facturée.</summary>
+    public bool Facturable { get; init; } = true;
+
+    /// <summary>Devis dont cette livraison relève.</summary>
+    public Guid? DevisId { get; init; }
+
+    public DateOnly? PvEnvoyeLe { get; init; }
+    public DateOnly? PvSigneLe { get; init; }
+    public string? PvNumero { get; init; }
+
+    /// <summary>Empreinte du PV signé rangé dans le coffre, s'il a été importé.</summary>
+    public string? PvFichier { get; init; }
+
+    /// <summary>Jour où la facturation a été demandée à la collègue qui s'en charge.</summary>
+    public DateOnly? FacturationDemandeeLe { get; init; }
 }
 
 /// <summary>Ligne budgétaire en jours, datée pour signaler une donnée périmée (CDC §4).</summary>
@@ -135,6 +159,16 @@ public sealed record Avenant : IEntite
     public required string Libelle { get; init; }
     public decimal Jours { get; init; }
     public bool Signe { get; init; }
+
+    // ----- Devis normé (décision A49) -----
+
+    /// <summary>Numéro porté par le devis (« D-2026-014 ») : c'est lui que les PV rappellent.</summary>
+    public string? Numero { get; init; }
+    public DateOnly? DateDevis { get; init; }
+    public decimal? MontantEuros { get; init; }
+
+    /// <summary>Empreinte du devis rangé dans le coffre, s'il a été importé.</summary>
+    public string? Fichier { get; init; }
 }
 
 public enum Priorite
@@ -227,6 +261,9 @@ public sealed record Attente : IEntite
 
     /// <summary>Lot d'évolutions dont l'estimation ou le devis attend le client : elle se ferme avec l'étape (décision A43).</summary>
     public Guid? LotId { get; init; }
+
+    /// <summary>Livraison dont le PV attend la signature du client : elle se ferme quand le PV est signé (décision A49).</summary>
+    public Guid? JalonId { get; init; }
 }
 
 /// <summary>
@@ -245,6 +282,9 @@ public sealed record Profil : IEntite
 
     /// <summary>Heure du rappel « Importer les mails du matin » (9 h par défaut, décision A43).</summary>
     public TimeOnly HeureRappelImport { get; init; } = new(9, 0);
+
+    /// <summary>Collègue à prévenir pour facturer une fois le PV signé (« Julie »), cité dans les rappels (décision A49).</summary>
+    public string NomFacturation { get; init; } = "";
 }
 
 /// <summary>Préréglages de méthode (CDC §17). En phase 1, seul « Libre » est actif.</summary>

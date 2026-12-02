@@ -90,6 +90,21 @@ export interface Jalon {
   type: "jalon" | "livraison";
 }
 
+/** Une chose à faire autour d'une livraison : émettre le PV, ou dire à la collègue de facturer. */
+export interface Livraison {
+  jalonId: string;
+  projetId: string;
+  projet: string;
+  etat: "pv-a-emettre" | "facturation";
+  libelle: string;
+  message: string;
+  depuis: DateIso;
+  joursOuvres: number;
+  devis: string | null;
+  /** Message à coller dans un mail à la collègue (vide pour un PV à émettre). */
+  copie: string;
+}
+
 export interface Relance {
   id: string;
   projetId: string;
@@ -123,6 +138,8 @@ export interface Instantane {
   jalons: Jalon[];
   /** Relances du jour, triées par score, 5 au maximum. */
   relances: Relance[];
+  /** PV à émettre et facturations à demander, du plus ancien au plus récent. */
+  livraisons: Livraison[];
   /** Jours ouvrés à venir pour l'histogramme de charge (aujourd'hui compris). */
   joursOuvresAVenir: DateIso[];
   /** Jours fériés de la période affichée par la frise. */
@@ -185,6 +202,9 @@ export interface Seuils {
   tachesEnRetard: boolean;
 }
 
+/** Où en est une livraison : PV à émettre, PV chez le client, facturation à demander… */
+export type EtatLivraison = "non-concernee" | "a-venir" | "pv-a-emettre" | "pv-attendu" | "facturation" | "terminee";
+
 export interface JalonFiche {
   id: string;
   libelle: string;
@@ -192,6 +212,21 @@ export interface JalonFiche {
   type: "jalon" | "livraison";
   atteint: boolean;
   module: string | null;
+  /** Livraison qui appelle un PV : « livraison » ou « à livrer » dans le libellé, ou MEP. */
+  livrable: boolean;
+  /** Type de PV attendu (choisi, sinon déduit du libellé) ; null si la livraison n'appelle pas de PV. */
+  typePv: "recette" | "mep" | null;
+  /** Type de PV choisi par l'utilisateur ; null = déduit du libellé. */
+  typePvChoisi: "recette" | "mep" | null;
+  sansPv: boolean;
+  facturable: boolean;
+  devisId: string | null;
+  devisLibelle: string | null;
+  pvEnvoyeLe: DateIso | null;
+  pvSigneLe: DateIso | null;
+  pvNumero: string | null;
+  facturationDemandeeLe: DateIso | null;
+  etatLivraison: EtatLivraison;
 }
 
 /**
@@ -223,6 +258,10 @@ export interface AvenantFiche {
   signe: boolean;
   /** Budget en plus du contrat : devis ou avenant (vocabulaire de l'utilisateur). */
   nature: "devis" | "avenant";
+  /** Numéro porté par le devis (« D-2026-014 »), que les PV rappellent. */
+  numero: string | null;
+  dateDevis: DateIso | null;
+  montantEuros: number | null;
 }
 
 export interface TacheFiche {
@@ -302,6 +341,8 @@ export interface Reglages {
   lundiPentecoteTravaille: boolean;
   feriesAlsaceMoselle: boolean;
   absences: AbsenceFiche[];
+  /** Collègue à prévenir pour facturer une fois le PV signé (« Julie »). */
+  nomFacturation: string;
 }
 
 export interface ProjetListe {
@@ -374,6 +415,18 @@ export interface SaisieJalon {
   /** Garder la date même si elle tombe un jour non ouvré (après avertissement, CDC §16). */
   confirmerJourNonOuvre: boolean;
   module: string | null;
+  typePv: "recette" | "mep" | null;
+  devisId: string | null;
+  sansPv: boolean;
+  facturable: boolean;
+}
+
+/** Avancement du PV d'une livraison. « retour » annule la dernière étape. */
+export interface SaisieLivraison {
+  jalonId: string;
+  etape: "pv-envoye" | "pv-signe" | "facturation-demandee" | "retour";
+  date: DateIso | null;
+  numero: string | null;
 }
 
 export interface SaisieLot {
@@ -395,6 +448,9 @@ export interface SaisieAvenant {
   jours: number;
   signe: boolean;
   nature: "devis" | "avenant";
+  numero: string | null;
+  dateDevis: DateIso | null;
+  montantEuros: number | null;
 }
 
 export interface SaisieTache {
@@ -413,6 +469,7 @@ export interface SaisieReglages {
   adresses: string[];
   lundiPentecoteTravaille: boolean;
   feriesAlsaceMoselle: boolean;
+  nomFacturation: string;
 }
 
 export interface SaisieAbsence {
@@ -432,6 +489,7 @@ export type Commande =
   | { type: "jalon.enregistrer"; saisie: SaisieJalon }
   | { type: "lot.enregistrer"; saisie: SaisieLot }
   | { type: "avenant.enregistrer"; saisie: SaisieAvenant }
+  | { type: "livraison.avancer"; saisie: SaisieLivraison }
   | { type: "tache.enregistrer"; saisie: SaisieTache }
   | { type: "reglages.enregistrer"; saisie: SaisieReglages }
   | { type: "absence.enregistrer"; saisie: SaisieAbsence }

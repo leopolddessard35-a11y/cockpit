@@ -5,6 +5,7 @@ import { Icone } from "../composants/Icones";
 import { JaugeBudget } from "../composants/Jauge";
 import { BadgeSante } from "../composants/Sante";
 import { useNotifier } from "../composants/Notifications";
+import { BoutonsLivraison, EtatPv, type ActionsLivraison } from "../composants/Livraisons";
 import { FormulaireAvenant, FormulaireJalon, FormulaireLot, FormulaireProjet, FormulaireTache } from "../composants/Formulaires";
 
 type Onglet = "ensemble" | "planning" | "todos" | "budget" | "echanges" | "claude";
@@ -48,6 +49,20 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
     return pont.abonner(() => charger());
   }, [pont, charger]);
 
+  const actionsLivraison: ActionsLivraison = {
+    async avancer(jalonId, etape) {
+      try {
+        const r = await pont.executer({ type: "livraison.avancer", saisie: { jalonId, etape, date: null, numero: null } });
+        notifier(r.message, etape === "retour" ? undefined : () => void pont.executer({ type: "livraison.avancer", saisie: { jalonId, etape: "retour", date: null, numero: null } }));
+        charger();
+      } catch (e) {
+        notifier(e instanceof Error ? e.message : "L'étape n'a pas pu être enregistrée. Réessayer.");
+      }
+    },
+    async copier(texte) {
+      await navigator.clipboard?.writeText(texte).then(() => notifier("Message copié : le coller dans un mail à votre collègue.")).catch(() => notifier("La copie n'a pas abouti. Sélectionner le texte et le copier à la main."));
+    },
+  };
   const termine = (r: ResultatSaisie) => {
     setFormulaire(null);
     notifier(r.message);
@@ -204,6 +219,10 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
                       <span className={j.atteint ? "done-t" : ""}>{j.libelle} {etiquetteModule(j.module)}</span>
                       <span className="tag">{j.type === "livraison" ? "MEP" : "Jalon"}{j.atteint ? " · atteint" : ""}</span>
                       <button className="btn btn-quiet" onClick={() => setFormulaire({ type: "jalon", id: j.id })} aria-label={`Modifier ${j.libelle}`}>Modifier</button>
+                      <EtatPv j={j} />
+                      {(j.etatLivraison === "pv-a-emettre" || j.etatLivraison === "pv-attendu" || j.etatLivraison === "facturation" || j.etatLivraison === "terminee") && (
+                        <span style={{ gridColumn: "2 / -1", display: "flex", gap: 8, flexWrap: "wrap" }}><BoutonsLivraison etat={j.etatLivraison} jalonId={j.id} actions={actionsLivraison} /></span>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -329,7 +348,7 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
           supprimer={() => void supprimer("projet", fiche.id)} />
       )}
       {formulaire?.type === "jalon" && (
-        <FormulaireJalon pont={pont} projetId={projetId} jalon={jalonEdite} aujourdhui={aujourdhui} modules={fiche.modules} moduleParDefaut={module} fermer={() => setFormulaire(null)} termine={termine}
+        <FormulaireJalon pont={pont} projetId={projetId} jalon={jalonEdite} aujourdhui={aujourdhui} modules={fiche.modules} moduleParDefaut={module} devis={fiche.avenants.filter((a) => a.nature === "devis")} fermer={() => setFormulaire(null)} termine={termine}
           supprimer={jalonEdite ? () => void supprimer("jalon", jalonEdite.id) : undefined} />
       )}
       {formulaire?.type === "lot" && (
