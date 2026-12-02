@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ErreurSaisie, type ResultatSaisie } from "../pont/contrat";
 import { jourMois } from "../format";
 import { Icone } from "./Icones";
@@ -6,21 +6,45 @@ import { Icone } from "./Icones";
 /** Erreur affichée sous le champ concerné ; effacée dès que l'utilisateur modifie ce champ. */
 const ContexteErreurs = createContext<{ erreurs: Record<string, string>; effacer: (champ: string) => void }>({ erreurs: {}, effacer: () => {} });
 
+/**
+ * Info-bulle d'aide discrète : un « ? » à côté du libellé, un texte court au survol ou au clavier (Échap pour fermer).
+ * Dit à quoi sert un champ et dans quel ordre agir, sans alourdir l'écran.
+ */
+export function Info({ texte }: { texte: string }) {
+  const id = useId();
+  const [ferme, setFerme] = useState(false);
+  return (
+    <span className="info" onMouseEnter={() => setFerme(false)}>
+      <button
+        type="button"
+        className="info-btn"
+        aria-label="Aide"
+        aria-describedby={id}
+        onFocus={() => setFerme(false)}
+        onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setFerme(true); } }}
+      >?</button>
+      <span role="tooltip" id={id} className={`info-bulle${ferme ? " is-ferme" : ""}`}>{texte}</span>
+    </span>
+  );
+}
+
 interface ChampBase {
   id: string;
   /** Nom du champ dans la saisie, pour y rattacher l'erreur renvoyée par l'hôte. */
   champ: string;
   libelle: string;
   aide?: string;
+  /** Info-bulle d'aide au démarrage : à quoi sert ce champ, dans quel ordre. */
+  info?: string;
 }
 
-function Enveloppe({ id, champ, libelle, aide, children }: ChampBase & { children: (props: { "aria-invalid": boolean; "aria-describedby"?: string; onInput: () => void }) => ReactNode }) {
+function Enveloppe({ id, champ, libelle, aide, info, children }: ChampBase & { children: (props: { "aria-invalid": boolean; "aria-describedby"?: string; onInput: () => void }) => ReactNode }) {
   const { erreurs, effacer } = useContext(ContexteErreurs);
   const erreur = erreurs[champ];
   const decrit = [erreur ? `${id}-erreur` : "", aide ? `${id}-aide` : ""].filter(Boolean).join(" ") || undefined;
   return (
     <div className="lbl">
-      <label htmlFor={id}>{libelle}</label>
+      <div className="lbl-ligne"><label htmlFor={id}>{libelle}</label>{info && <Info texte={info} />}</div>
       {children({ "aria-invalid": !!erreur, "aria-describedby": decrit, onInput: () => effacer(champ) })}
       {aide && <span id={`${id}-aide`} className="t4">{aide}</span>}
       {erreur && <span id={`${id}-erreur`} className="champ-erreur" role="alert">{erreur}</span>}

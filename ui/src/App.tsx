@@ -332,7 +332,7 @@ export function App({ pont }: { pont: Pont }) {
           )}
 
           {donnees && donnees.projets.length === 0 && (ecran === "aujourdhui" || ecran === "tableau") && (
-            <PremiersPas pont={pont} creerClient={() => ouvrirReglages("clients")} creerProjet={creerProjet} />
+            <PremiersPas pont={pont} ouvrirProfil={() => ouvrirReglages("profil")} creerClient={() => ouvrirReglages("clients")} creerProjet={creerProjet} />
           )}
           {donnees && donnees.projets.length > 0 && ecran === "aujourdhui" && (
             <Aujourdhui

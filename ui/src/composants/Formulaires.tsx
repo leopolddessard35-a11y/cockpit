@@ -60,37 +60,37 @@ export function FormulaireProjet(props: Commun & { projet: FicheProjet | null; c
         },
       })}
     >
-      <ChampTexte id="projet-nom" champ="nom" libelle="Nom du projet" valeur={nom} changer={setNom} requis aide="Le sigle du client suffit, par exemple « ACF »." />
+      <ChampTexte id="projet-nom" champ="nom" libelle="Nom du projet" info="Étape 3 : un projet par client. Le sigle du client suffit (ACF, RSF…)." valeur={nom} changer={setNom} requis aide="Le sigle du client suffit, par exemple « ACF »." />
       {props.clients.length === 0 ? (
         <p className="t4">Aucun client n'est encore saisi. Créer d'abord le client dans Réglages, Clients.</p>
       ) : (
-        <ChampChoix id="projet-client" champ="clientId" libelle="Client" valeur={clientId} changer={setClientId}
+        <ChampChoix id="projet-client" champ="clientId" libelle="Client" info="Un projet appartient à un client. Créer d'abord le client dans Réglages, Clients (étape 2)." valeur={clientId} changer={setClientId}
           options={props.clients.map((c) => ({ valeur: c.id, libelle: c.nom }))} />
       )}
       <div className="duo">
-        <ChampChoix id="projet-mode" champ="mode" libelle="Mode" valeur={mode} changer={(v) => setMode(v as ModeProjet)}
+        <ChampChoix id="projet-mode" champ="mode" libelle="Mode" info="Run : support et évolutions, avec suivi de l'enveloppe d'évolutions. Build : estimé et vendu tel quel, sans suivi de budget." valeur={mode} changer={(v) => setMode(v as ModeProjet)}
           options={[{ valeur: "", libelle: "Non précisé" }, { valeur: "run", libelle: "Run (support et évolutions)" }, { valeur: "build", libelle: "Build (déploiement)" }]} />
-        <ChampTexte id="projet-modules" champ="modules" libelle="Modules" valeur={modules} changer={setModules}
+        <ChampTexte id="projet-modules" champ="modules" libelle="Modules" info="À remplir seulement si le client a des sous-projets (AMS et PIFI pour ACF). Sinon, laisser vide." valeur={modules} changer={setModules}
           aide="Séparés par des virgules, par exemple : AMS, PIFI" />
       </div>
       <div className="duo">
-        <ChampChoix id="projet-methode" champ="methode" libelle="Méthode" valeur={methode} changer={setMethode}
+        <ChampChoix id="projet-methode" champ="methode" libelle="Méthode" info="Libre suffit pour démarrer. Les autres méthodes arrivent en phase 2." valeur={methode} changer={setMethode}
           aide="Libre : jalons et tâches, sans structure imposée."
           options={props.methodes.map((m) => ({ valeur: m.nom, libelle: m.disponible ? m.nom : `${m.nom} (${m.precision.toLowerCase()})`, desactivee: !m.disponible }))} />
-        <ChampChoix id="projet-statut" champ="statut" libelle="Statut" valeur={statut} changer={(v) => setStatut(v as StatutProjet)}
+        <ChampChoix id="projet-statut" champ="statut" libelle="Statut" info="Seuls les projets actifs apparaissent au tableau de bord. Un projet terminé ou archivé reste consultable." valeur={statut} changer={(v) => setStatut(v as StatutProjet)}
           options={[{ valeur: "actif", libelle: "Actif" }, { valeur: "termine", libelle: "Terminé" }, { valeur: "archive", libelle: "Archivé" }]} />
       </div>
-      <ChampTexte id="projet-budget" champ="budgetInitial" libelle="Budget initial (jours)" valeur={budget} changer={setBudget}
+      <ChampTexte id="projet-budget" champ="budgetInitial" libelle="Budget initial (jours)" info="Run : laisser 0, l'enveloppe est alors la somme des lots d'évolutions signés. Build : sans effet." valeur={budget} changer={setBudget}
         aide="En run, laisser 0 : le prévu est alors la somme des lots d'évolutions." />
-      <ChampTexte id="projet-mots" champ="motsCles" libelle="Mots-clés pour reconnaître ce projet à l'import" valeur={motsCles} changer={setMotsCles}
+      <ChampTexte id="projet-mots" champ="motsCles" libelle="Mots-clés pour reconnaître ce projet à l'import" info="Mots ou codes qui reviennent dans les mails et tickets du projet (clé Jira, nom d'application). Ils aident à proposer le bon projet à l'import." valeur={motsCles} changer={setMotsCles}
         aide="Séparés par des virgules, par exemple : DC-07, facturation" />
-      <ChampTexte id="projet-lien" champ="lienClaude" libelle="Lien vers le projet Claude (facultatif)" type="url" valeur={lien} changer={setLien} />
+      <ChampTexte id="projet-lien" champ="lienClaude" libelle="Lien vers le projet Claude (facultatif)" info="Facultatif : adresse du projet Claude lié à celui-ci." type="url" valeur={lien} changer={setLien} />
       <fieldset className="formulaire" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="t4" style={{ marginBottom: 8 }}>Seuils de santé</legend>
         <div className="trio">
-          <ChampTexte id="projet-alerte" champ="seuilAlerte" libelle="Orange au-delà de (%)" valeur={alerte} changer={setAlerte} />
-          <ChampTexte id="projet-critique" champ="seuilCritique" libelle="Rouge au-delà de (%)" valeur={critique} changer={setCritique} />
-          <ChampTexte id="projet-proche" champ="joursEcheanceProche" libelle="Échéance proche (jours ouvrés)" valeur={proche} changer={setProche} />
+          <ChampTexte id="projet-alerte" champ="seuilAlerte" libelle="Orange au-delà de (%)" info="Part de l'enveloppe consommée à partir de laquelle la santé passe à l'orange (85 % conseillé). Sans effet en Build." valeur={alerte} changer={setAlerte} />
+          <ChampTexte id="projet-critique" champ="seuilCritique" libelle="Rouge au-delà de (%)" info="Part consommée à partir de laquelle la santé passe au rouge (100 % : l'enveloppe est épuisée)." valeur={critique} changer={setCritique} />
+          <ChampTexte id="projet-proche" champ="joursEcheanceProche" libelle="Échéance proche (jours ouvrés)" info="Une échéance plus proche que ce nombre de jours ouvrés, avec des tâches encore ouvertes, passe le projet à l'orange." valeur={proche} changer={setProche} />
         </div>
         <CaseACocher id="projet-retard" libelle="Compter les tâches en retard" aide="orange, rouge si prioritaire" coche={retard} changer={setRetard} />
       </fieldset>
@@ -123,7 +123,7 @@ export function FormulaireJalon(props: Commun & { projetId: string; jalon: Jalon
       <ChampModule id="jalon-module" modules={props.modules} valeur={module} changer={setModule} />
       <div className="duo">
         <ChampTexte id="jalon-date" champ="date" libelle="Date" type="date" valeur={date} changer={setDate} />
-        <ChampChoix id="jalon-type" champ="type" libelle="Type" valeur={type} changer={(v) => setType(v as "jalon" | "livraison")}
+        <ChampChoix id="jalon-type" champ="type" libelle="Type" info="MEP : mise en production. Jalon : toute autre date clé (COPIL, recette, PV de recette)." valeur={type} changer={(v) => setType(v as "jalon" | "livraison")}
           options={[{ valeur: "jalon", libelle: "Jalon (COPIL, recette, PV…)" }, { valeur: "livraison", libelle: "MEP (mise en production)" }]} />
       </div>
       {j && <CaseACocher id="jalon-atteint" libelle="Jalon atteint" coche={atteint} changer={setAtteint} />}
@@ -153,13 +153,13 @@ export function FormulaireLot(props: Commun & { projetId: string; lot: Lot | nul
       })}
     >
       <ChampTexte id="lot-libelle" champ="libelle" libelle="Libellé" valeur={libelle} changer={setLibelle} aide="Par exemple : Lot d'évolutions AMS 2027-1" />
-      <ChampChoix id="lot-etape" champ="etape" libelle="Étape" valeur={etape} changer={(v) => setEtape(v as EtapeLot)}
+      <ChampChoix id="lot-etape" champ="etape" libelle="Étape" info="Suit le process : souhaits du client, estimation interne, validation du client, devis, signature. Seuls les lots signés comptent dans l'enveloppe." valeur={etape} changer={(v) => setEtape(v as EtapeLot)}
         options={ETAPES_LOT.map((e) => ({ valeur: e.valeur, libelle: e.libelle }))} />
-      <ChampTexte id="lot-etiquette" champ="etiquette" libelle="Étiquette Jira du lot" valeur={etiquette} changer={setEtiquette}
+      <ChampTexte id="lot-etiquette" champ="etiquette" libelle="Étiquette Jira du lot" info="Étiquette posée sur les tickets du lot dans Jira : elle sert à compter ses tickets ouverts." valeur={etiquette} changer={setEtiquette}
         aide="Les tickets portant cette étiquette sont comptés dans le lot. Par exemple : RSF_2027-1" />
       <ChampModule id="lot-module" modules={props.modules} valeur={module} changer={setModule} />
       <div className="trio">
-        <ChampTexte id="lot-prevu" champ="prevu" libelle="Prévu (chiffrage)" valeur={prevu} changer={setPrevu} />
+        <ChampTexte id="lot-prevu" champ="prevu" libelle="Prévu (chiffrage)" info="Jours estimés pour ce lot." valeur={prevu} changer={setPrevu} />
         <ChampTexte id="lot-consomme" champ="consomme" libelle="Consommé" valeur={consomme} changer={setConsomme} />
         <ChampTexte id="lot-reste" champ="resteAFaire" libelle="Reste à faire" valeur={reste} changer={setReste} />
       </div>
@@ -244,13 +244,13 @@ export function FormulaireClient(props: Commun & { client: ClientFiche | null })
       })}
     >
       <ChampTexte id="client-nom" champ="nom" libelle="Nom du client" valeur={nom} changer={setNom} />
-      <ChampTexte id="client-domaines" champ="domaines" libelle="Domaines de messagerie" valeur={domaines} changer={setDomaines}
+      <ChampTexte id="client-domaines" champ="domaines" libelle="Domaines de messagerie" info="Étape 2 : la partie après le @ des adresses de ce client. Elle sert à reconnaître ses mails à l'import." valeur={domaines} changer={setDomaines}
         aide="La partie après @, séparés par des virgules : cordier-logistique.fr, cordier.com" />
       <div className="duo">
-        <ChampChoix id="client-poids" champ="poids" libelle="Poids du client" valeur={poids} changer={setPoids}
+        <ChampChoix id="client-poids" champ="poids" libelle="Poids du client" info="De 1 à 5 : plus il est élevé, plus les relances de ce client passent en premier." valeur={poids} changer={setPoids}
           aide="Compte pour 15 % dans le score de relance."
           options={[1, 2, 3, 4, 5].map((n) => ({ valeur: String(n), libelle: `${n}${n === 1 ? " (faible)" : n === 5 ? " (stratégique)" : ""}` }))} />
-        <ChampTexte id="client-delai" champ="delaiRelance" libelle="Délai de relance (jours ouvrés)" valeur={delai} changer={setDelai} />
+        <ChampTexte id="client-delai" champ="delaiRelance" libelle="Délai de relance (jours ouvrés)" info="Jours ouvrés d'attente de ce client avant de proposer une relance." valeur={delai} changer={setDelai} />
       </div>
     </PanneauFormulaire>
   );
@@ -303,8 +303,8 @@ export function FormulaireProfil(props: Commun & { reglages: Reglages }) {
         saisie: { nom, adresses: adresses.split(/[,;\s]+/).filter(Boolean), lundiPentecoteTravaille: pentecote, feriesAlsaceMoselle: alsace },
       })}
     >
-      <ChampTexte id="profil-nom" champ="nom" libelle="Votre nom (signature des brouillons)" valeur={nom} changer={setNom} />
-      <ChampTexte id="profil-adresses" champ="adresses" libelle="Vos adresses d'expédition" valeur={adresses} changer={setAdresses}
+      <ChampTexte id="profil-nom" champ="nom" libelle="Votre nom (signature des brouillons)" info="Étape 1 : sert à signer les brouillons de relance." valeur={nom} changer={setNom} />
+      <ChampTexte id="profil-adresses" champ="adresses" libelle="Vos adresses d'expédition" info="Étape 1, la plus importante : toutes vos adresses professionnelles. Elles permettent de distinguer vos mails envoyés de vos mails reçus." valeur={adresses} changer={setAdresses}
         aide="Elles distinguent vos mails envoyés des mails reçus, et vos collègues des clients." />
       <CaseACocher id="profil-pentecote" libelle="Lundi de Pentecôte travaillé" aide="journée de solidarité" coche={pentecote} changer={setPentecote} />
       <CaseACocher id="profil-alsace" libelle="Jours fériés d'Alsace-Moselle" aide="vendredi saint et 26 décembre" coche={alsace} changer={setAlsace} />

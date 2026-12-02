@@ -108,10 +108,10 @@ describe("Verre : replis", () => {
     expect(jetons).toContain("@supports not ((backdrop-filter: blur(1px))");
   });
 
-  it("ne floute jamais en dur : tout flou passe par un jeton remplaçable", () => {
+  it("ne floute jamais en dur : tout flou passe par un jeton remplaçable (aucun en style plat)", () => {
     const flous = [...css.matchAll(/(?<!-webkit-)backdrop-filter:\s*([^;}]+)/g)].map((m) => m[1]!.trim());
-    expect(flous.length).toBeGreaterThan(5);
-    flous.filter((v) => !v.startsWith("var(--flou")).forEach((v) => expect(v).toBe("none")); // seul l'écran à contraste élevé écrit « none »
+    // Style plat : plus aucun flou dans les composants. S'il revient, il doit passer par un jeton --flou*.
+    flous.filter((v) => !v.startsWith("var(--flou")).forEach((v) => expect(v).toBe("none"));
   });
 
   it("garde un style lisible en thème Windows à contraste élevé", () => {

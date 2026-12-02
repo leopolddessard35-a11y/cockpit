@@ -2,6 +2,8 @@
  * Cockpit – jetons de design (tokens.css)
  *
  * SOURCE UNIQUE des variables visuelles de l'application (CDC §10).
+ * STYLE PLAT pour le moment (décision A47) : surfaces pleines, bordures fines, aucun flou ni reflet. Les jetons --verre*
+ * sont conservés avec des valeurs opaques ; leur rendre de la transparence ramènerait le verre.
  * Thème « Apple » : tuile #F5F5F7, encre #1D1D1F et un seul bleu d'action #0066CC (« le bleu marque l'action »),
  * posés sur un fond en dégradé doux Ivory Taupe (#FAF6EC, #E6D8C8, #A89A8C, #3A3732), en verre translucide
  * façon macOS 27 (jetons --verre*, --wallpaper, --flou*). Le fond d'écran est le seul dégradé de l'application ;
@@ -30,6 +32,8 @@
   --accent-fill: #0066cc;
   --accent-ink: #ffffff;
   --accent-soft: #e5eefa;
+  --accent-survol: #0057b3; /* bouton principal au survol */
+  --accent-actif: #004a99;  /* bouton principal pressé */
 
   /* Santé des projets — usage exclusif */
   --ok: #2d6a45;
@@ -46,24 +50,24 @@
   --t-fast: .15s;
   --t-mid: .2s;
 
-  /* Verre (macOS 27) : surfaces translucides, flou, reflet de bord. */
-  /* Dégradé Ivory Taupe : une lueur ivoire en haut à gauche, du sable en bas à droite, une pointe de taupe en haut à droite. */
-  --wallpaper: radial-gradient(70% 60% at 10% 0%, #ffffff 0%, transparent 65%), radial-gradient(80% 70% at 100% 100%, #e6d8c8 0%, transparent 72%), radial-gradient(45% 40% at 100% 0%, #d6c8b8 0%, transparent 70%), #faf6ec;
-  --fond-pire: #d2c4b3; /* teinte la plus défavorable du fond sous le verre, pour le contrôle du contraste */
-  --verre: rgba(255, 255, 255, .58);
-  --verre-fort: rgba(255, 255, 255, .78);
-  --verre-doux: rgba(255, 255, 255, .36);
-  --verre-bord: rgba(58, 55, 50, .10);
-  --verre-reflet: inset 0 1px 0 rgba(255, 255, 255, .9);
-  --verre-ombre: 0 1px 2px rgba(58, 55, 50, .04), 0 12px 32px rgba(58, 55, 50, .08);
-  --verre-ombre-fine: 0 1px 2px rgba(58, 55, 50, .12);
-  --verre-ombre-forte: 0 24px 64px rgba(58, 55, 50, .18);
-  --separateur: rgba(58, 55, 50, .10);
-  --piste: rgba(58, 55, 50, .10);
-  --voile: rgba(250, 246, 236, .50);
-  --flou: blur(28px) saturate(170%);
-  --flou-fort: blur(44px) saturate(180%);
-  --flou-voile: blur(6px);
+  /* Surfaces « verre » : opaques pour l'instant (style plat). Rendre de la transparence à --verre* et un flou à --flou* ramène le verre. */
+  /* Fond : aplat ivoire. Le dégradé Ivory Taupe (lueur ivoire, sable, pointe de taupe) reviendra avec le verre. */
+  --wallpaper: #faf6ec;
+  --fond-pire: #faf6ec; /* teinte la plus défavorable du fond sous le verre, pour le contrôle du contraste */
+  --verre: #ffffff;
+  --verre-fort: #ffffff;
+  --verre-doux: #f3eee3;
+  --verre-bord: #e6d8c8;
+  --verre-reflet: none;
+  --verre-ombre: none;
+  --verre-ombre-fine: none;
+  --verre-ombre-forte: 0 8px 24px rgba(58, 55, 50, .12);
+  --separateur: #e6d8c8;
+  --piste: #ebe3d5;
+  --voile: rgba(250, 246, 236, .72);
+  --flou: none;
+  --flou-fort: none;
+  --flou-voile: none;
 
   /* Typographie : 4 tailles, 2 graisses (400 / 600) */
   --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -93,6 +97,8 @@
     --accent-fill: #0a6fd8;
     --accent-ink: #ffffff;
     --accent-soft: #1f3047;
+--accent-survol: #1a82ea;
+--accent-actif: #0a5fb8;
     --ok: #6fcf98;
     --ok-soft: #1f3023;
     --warn: #f2a64f;
@@ -100,22 +106,22 @@
     --bad: #ff8c82;
     --bad-soft: #40201c;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .4);
-    --wallpaper: radial-gradient(60% 50% at 10% 0%, #4a443d 0%, transparent 70%), radial-gradient(60% 60% at 100% 100%, #2b2f35 0%, transparent 70%), #1c1a18;
-    --fond-pire: #4a443d;
-    --verre: rgba(42, 39, 36, .55);
-    --verre-fort: rgba(42, 39, 36, .80);
-    --verre-doux: rgba(255, 255, 255, .06);
-    --verre-bord: rgba(255, 255, 255, .10);
-    --verre-reflet: inset 0 1px 0 rgba(255, 255, 255, .09);
-    --verre-ombre: 0 1px 2px rgba(0, 0, 0, .30), 0 12px 32px rgba(0, 0, 0, .35);
-    --verre-ombre-fine: 0 1px 2px rgba(0, 0, 0, .40);
-    --verre-ombre-forte: 0 24px 64px rgba(0, 0, 0, .55);
-    --separateur: rgba(255, 255, 255, .10);
-    --piste: rgba(255, 255, 255, .12);
-    --voile: rgba(0, 0, 0, .40);
-    --flou: blur(28px) saturate(150%);
-    --flou-fort: blur(44px) saturate(160%);
-    --flou-voile: blur(6px);
+    --wallpaper: #1c1a18;
+    --fond-pire: #1c1a18;
+    --verre: #2a2724;
+    --verre-fort: #2a2724;
+    --verre-doux: #34312d;
+    --verre-bord: #3a3732;
+    --verre-reflet: none;
+    --verre-ombre: none;
+    --verre-ombre-fine: none;
+    --verre-ombre-forte: 0 8px 24px rgba(0, 0, 0, .45);
+    --separateur: #3a3732;
+    --piste: #46413b;
+    --voile: rgba(0, 0, 0, .55);
+    --flou: none;
+    --flou-fort: none;
+    --flou-voile: none;
     color-scheme: dark;
   }
 }
@@ -133,6 +139,8 @@
   --accent-fill: #0a6fd8;
   --accent-ink: #ffffff;
   --accent-soft: #1f3047;
+--accent-survol: #1a82ea;
+--accent-actif: #0a5fb8;
   --ok: #6fcf98;
   --ok-soft: #1f3023;
   --warn: #f2a64f;
@@ -140,22 +148,22 @@
   --bad: #ff8c82;
   --bad-soft: #40201c;
   --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .4);
-  --wallpaper: radial-gradient(60% 50% at 10% 0%, #4a443d 0%, transparent 70%), radial-gradient(60% 60% at 100% 100%, #2b2f35 0%, transparent 70%), #1c1a18;
-  --fond-pire: #4a443d;
-  --verre: rgba(42, 39, 36, .55);
-  --verre-fort: rgba(42, 39, 36, .80);
-  --verre-doux: rgba(255, 255, 255, .06);
-  --verre-bord: rgba(255, 255, 255, .10);
-  --verre-reflet: inset 0 1px 0 rgba(255, 255, 255, .09);
-  --verre-ombre: 0 1px 2px rgba(0, 0, 0, .30), 0 12px 32px rgba(0, 0, 0, .35);
-  --verre-ombre-fine: 0 1px 2px rgba(0, 0, 0, .40);
-  --verre-ombre-forte: 0 24px 64px rgba(0, 0, 0, .55);
-  --separateur: rgba(255, 255, 255, .10);
-  --piste: rgba(255, 255, 255, .12);
-  --voile: rgba(0, 0, 0, .40);
-  --flou: blur(28px) saturate(150%);
-  --flou-fort: blur(44px) saturate(160%);
-  --flou-voile: blur(6px);
+  --wallpaper: #1c1a18;
+  --fond-pire: #1c1a18;
+  --verre: #2a2724;
+  --verre-fort: #2a2724;
+  --verre-doux: #34312d;
+  --verre-bord: #3a3732;
+  --verre-reflet: none;
+  --verre-ombre: none;
+  --verre-ombre-fine: none;
+  --verre-ombre-forte: 0 8px 24px rgba(0, 0, 0, .45);
+  --separateur: #3a3732;
+  --piste: #46413b;
+  --voile: rgba(0, 0, 0, .55);
+  --flou: none;
+  --flou-fort: none;
+  --flou-voile: none;
   color-scheme: dark;
 }
 

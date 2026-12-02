@@ -30,6 +30,7 @@ describe("Premiers pas", () => {
 
     expect(await screen.findByRole("heading", { name: "Bienvenue dans Cockpit" })).toBeInTheDocument();
     expect(screen.getByText(/Il faut d'abord au moins un client/)).toBeInTheDocument();
+    expect(screen.getByRole("list").querySelectorAll("li")).toHaveLength(4);   // adresses, clients, projet, import : dans cet ordre
     expect(within(screen.getByRole("region", { name: "Bienvenue dans Cockpit" })).getByRole("button", { name: "Créer un projet" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Ajouter un client" })).toBeEnabled();
   });
@@ -50,5 +51,28 @@ describe("Premiers pas", () => {
     await u.click(within(nav).getByRole("button", { name: "Créer un projet" }));
 
     expect(await screen.findByRole("complementary", { name: "Créer un projet" })).toBeInTheDocument();
+  });
+});
+
+describe("Infobulles d'aide", () => {
+  it("explique les champs du projet, y compris les seuils de santé, avec une aide accessible au clavier", async () => {
+    const u = monter(pontVide(1));
+    await u.click(within(await screen.findByRole("region", { name: "Bienvenue dans Cockpit" })).getByRole("button", { name: "Créer un projet" }));
+    const panneau = await screen.findByRole("complementary", { name: "Créer un projet" });
+
+    const aides = within(panneau).getAllByRole("button", { name: "Aide" });
+    expect(aides.length).toBeGreaterThanOrEqual(8);
+    const bulles = within(panneau).getAllByRole("tooltip", { hidden: true }).map((b) => b.textContent ?? "");
+    expect(bulles.some((t) => t.includes("passe à l'orange"))).toBe(true);
+    expect(bulles.some((t) => t.includes("Build : estimé et vendu tel quel"))).toBe(true);
+    // Chaque bouton « ? » est relié à son texte pour les lecteurs d'écran.
+    aides.forEach((a) => expect(document.getElementById(a.getAttribute("aria-describedby")!)).toHaveAttribute("role", "tooltip"));
+  });
+
+  it("guide l'ordre des premières étapes depuis la barre latérale", async () => {
+    monter(pontVide(1));
+    const nav = await screen.findByLabelText("Navigation principale");
+
+    expect(within(nav).getAllByRole("tooltip", { hidden: true })[0]).toHaveTextContent("1. vos adresses");
   });
 });

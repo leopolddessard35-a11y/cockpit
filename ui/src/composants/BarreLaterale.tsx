@@ -3,6 +3,7 @@ import { LIBELLE_SANTE } from "../format";
 import { Icone, type NomIcone } from "./Icones";
 import { PointSante } from "./Sante";
 import { Logo } from "./Logo";
+import { Info } from "./Formulaire";
 
 export type Ecran = "aujourdhui" | "tableau" | "boite" | "reunion" | "relances" | "fiche" | "reglages";
 
@@ -54,7 +55,7 @@ export function BarreLaterale(props: {
       </div>
       <nav style={{ display: "flex", flexDirection: "column", gap: 4 }} aria-label="Vues">{haut.map(bouton)}</nav>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <p className="side-title">Projets</p>
+        <p className="side-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>Projets <Info texte="Un projet par client. Ordre conseillé : 1. vos adresses (Réglages, Profil) ; 2. vos clients (Réglages, Clients) ; 3. vos projets (+ Projet) ; 4. vos premiers imports (Boîte d'entrée)." /></p>
         <button className="btn btn-quiet" onClick={props.creerProjet} aria-label="Créer un projet" title="Créer un projet">+ Projet</button>
       </div>
       <nav className="proj-nav" style={{ display: "flex", flexDirection: "column", gap: 2 }} aria-label="Projets">
