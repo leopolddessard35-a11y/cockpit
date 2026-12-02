@@ -292,4 +292,74 @@ public sealed class SaisieTests : IDisposable
         Assert.Contains("[acomptes]", resultat.Extrait);
         Assert.Empty(_vues.Rechercher("inexistant"));
     }
+
+    // ---------- Modules et mode (décision A32) ----------
+
+    private Guid ProjetAcf()
+    {
+        var client = Guid.Parse(_saisie.EnregistrerClient(new SaisieClient(null, "Action contre la Faim", ["actioncontrelafaim.org"], 5, 3)).Id!);
+        return Guid.Parse(_saisie.EnregistrerProjet(new SaisieProjet(null, "ACF", client, "Libre", "actif", 0, [], null, 85, 100, 5, true, "run", ["AMS", " PIFI ", "ams"])).Id!);
+    }
+
+    [Fact]
+    public void Enregistre_le_mode_et_les_modules_du_projet()
+    {
+        var id = ProjetAcf();
+
+        var projet = _b.Entrepot.Lire<Projet>(id)!;
+        Assert.Equal(ModeProjet.Run, projet.Mode);
+        Assert.Equal(["AMS", "PIFI"], projet.Modules);
+        var fiche = _vues.Fiche(id);
+        Assert.Equal("run", fiche.Mode);
+        Assert.Equal(["AMS", "PIFI"], fiche.Resume.Modules);
+    }
+
+    [Fact]
+    public void Rattache_jalons_lots_et_taches_a_un_module_du_projet()
+    {
+        var id = ProjetAcf();
+
+        _saisie.EnregistrerJalon(new SaisieJalon(null, id, "MEP PIFI 4.12", J("2026-12-10"), "livraison", false, false, "pifi"));
+        _saisie.EnregistrerLot(new SaisieLot(null, id, "Lot d'évolutions AMS T1", 20, 5, 15, "AMS"));
+        _saisie.EnregistrerTache(new SaisieTache(null, id, "Recette des engagements", J("2026-12-08"), "normale", false, false, "PIFI"));
+
+        var fiche = _vues.Fiche(id);
+        Assert.Equal("PIFI", Assert.Single(fiche.Jalons).Module);
+        Assert.Equal("AMS", Assert.Single(fiche.Lots).Module);
+        Assert.Equal("PIFI", Assert.Single(fiche.Taches).Module);
+    }
+
+    [Fact]
+    public void Refuse_un_module_inconnu_du_projet()
+    {
+        var id = ProjetAcf();
+
+        var erreur = Assert.Throws<SaisieInvalideException>(() =>
+            _saisie.EnregistrerTache(new SaisieTache(null, id, "Tâche", null, "normale", false, false, "Impact")));
+
+        Assert.Equal("module", erreur.Champ);
+        Assert.Equal("Le module « Impact » n'existe pas dans « ACF ». Choisir un module de la liste, ou l'ajouter dans « Modifier le projet ».", erreur.Message);
+    }
+
+    [Fact]
+    public void Refuse_de_retirer_un_module_encore_utilise()
+    {
+        var id = ProjetAcf();
+        var projet = _b.Entrepot.Lire<Projet>(id)!;
+        _saisie.EnregistrerTache(new SaisieTache(null, id, "Recette PIFI", null, "normale", false, false, "PIFI"));
+
+        var erreur = Assert.Throws<SaisieInvalideException>(() => _saisie.EnregistrerProjet(
+            new SaisieProjet(id, "ACF", projet.ClientId, "Libre", "actif", 0, [], null, 85, 100, 5, true, "run", ["AMS"])));
+
+        Assert.Equal("Le module « PIFI » est utilisé par 1 élément (jalons, lots, tâches). Les rattacher à un autre module avant de le retirer.", erreur.Message);
+    }
+
+    [Fact]
+    public void Refuse_un_mode_inconnu()
+    {
+        var erreur = Assert.Throws<SaisieInvalideException>(() => _saisie.EnregistrerProjet(
+            new SaisieProjet(null, "X", Client(), "Libre", "actif", 0, [], null, 85, 100, 5, true, "tma", [])));
+
+        Assert.Equal("mode", erreur.Champ);
+    }
 }

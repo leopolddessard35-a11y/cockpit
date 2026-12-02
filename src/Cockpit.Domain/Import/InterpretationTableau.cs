@@ -17,7 +17,7 @@ public sealed record LigneBudgetaireLue(string Libelle, decimal? Prevu, decimal?
 public sealed record JalonLu(string Libelle, DateOnly Date);
 
 /// <summary>Ticket d'un outil de support, qui deviendra une tâche du projet (décision A29).</summary>
-public sealed record TicketLu(string Reference, string Titre, string? Statut, Priorite Priorite, DateOnly? Echeance, bool Termine);
+public sealed record TicketLu(string Reference, string Titre, string? Statut, Priorite Priorite, DateOnly? Echeance, bool Termine, string? Module = null);
 
 public sealed record TableauInterprete(
     GenreTableau Genre,
@@ -46,6 +46,7 @@ public static class InterpretationTableau
     private static readonly string[] Titres = ["titre", "resume", "sujet", "objet", "summary", "title", "short description", "description courte"];
     private static readonly string[] Statuts = ["statut", "etat", "status", "state"];
     private static readonly string[] Priorites = ["priorite", "priority", "urgence", "urgency"];
+    private static readonly string[] ModulesTicket = ["module", "composant", "component", "application", "perimetre"];
     private static readonly string[] Echeances = ["date d'echeance", "echeance", "date limite", "due date", "due", "date butoir", "date de resolution prevue"];
     private static readonly string[] StatutsTermines = ["ferme", "clos", "close", "closed", "resolu", "resolved", "termine", "done", "livre", "annule", "cancelled", "canceled", "rejete"];
 
@@ -94,7 +95,7 @@ public static class InterpretationTableau
         var colTitre = Trouver(Titres);
         if (colReference >= 0 && colTitre >= 0)
         {
-            return InterpreterTickets(tableau, reference, colReference, colTitre, Trouver(Statuts), Trouver(Priorites), Trouver(Echeances), liste);
+            return InterpreterTickets(tableau, reference, colReference, colTitre, Trouver(Statuts), Trouver(Priorites), Trouver(Echeances), Trouver(ModulesTicket), liste);
         }
 
         if (libelle >= 0 && date >= 0)
@@ -129,7 +130,7 @@ public static class InterpretationTableau
     }
 
     private static TableauInterprete InterpreterTickets(
-        Tableau tableau, DateOnly dateReference, int colReference, int colTitre, int colStatut, int colPriorite, int colEcheance, string liste)
+        Tableau tableau, DateOnly dateReference, int colReference, int colTitre, int colStatut, int colPriorite, int colEcheance, int colModule, string liste)
     {
         var tickets = new List<TicketLu>();
         var avertissements = new List<string>();
@@ -152,7 +153,8 @@ public static class InterpretationTableau
             var statut = colStatut >= 0 ? Cellule(ligne, colStatut).Trim() : "";
             var echeance = colEcheance >= 0 && Cellule(ligne, colEcheance).Trim().Length > 0 ? LireDate(Cellule(ligne, colEcheance), dateReference) : null;
             tickets.Add(new TicketLu(reference, titre, statut.Length == 0 ? null : statut,
-                LirePriorite(colPriorite >= 0 ? Cellule(ligne, colPriorite) : ""), echeance, EstTermine(statut)));
+                LirePriorite(colPriorite >= 0 ? Cellule(ligne, colPriorite) : ""), echeance, EstTermine(statut),
+                colModule >= 0 && Cellule(ligne, colModule).Trim().Length > 0 ? Cellule(ligne, colModule).Trim() : null));
         }
 
         var ouverts = tickets.Count(t => !t.Termine);

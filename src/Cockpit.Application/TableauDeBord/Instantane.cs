@@ -27,6 +27,8 @@ public sealed record ProjetResumeVue(
     string Id,
     string Nom,
     string Client,
+    string Mode,
+    IReadOnlyList<string> Modules,
     SanteVue Sante,
     EcheanceVue? ProchaineEcheance,
     BudgetVue Budget,

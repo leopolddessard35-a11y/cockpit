@@ -41,10 +41,16 @@ export interface Echange {
   contact: string;
 }
 
+/** Mode du projet (décision A32) : "" si non précisé. */
+export type ModeProjet = "run" | "build" | "";
+
 export interface ProjetResume {
   id: string;
   nom: string;
   client: string;
+  mode: ModeProjet;
+  /** Modules du projet, par exemple ["AMS", "PIFI"] pour ACF. */
+  modules: string[];
   sante: Sante;
   prochaineEcheance: { date: DateIso; libelle: string } | null;
   budget: Budget;
@@ -183,6 +189,7 @@ export interface JalonFiche {
   date: DateIso;
   type: "jalon" | "livraison";
   atteint: boolean;
+  module: string | null;
 }
 
 /** Lot d'évolutions ou ligne budgétaire, en jours. */
@@ -193,6 +200,7 @@ export interface Lot {
   consomme: number;
   resteAFaire: number;
   majLe: DateIso;
+  module: string | null;
 }
 
 export interface AvenantFiche {
@@ -211,6 +219,7 @@ export interface TacheFiche {
   /** Référence du ticket d'origine, s'il vient d'un outil de support. */
   reference: string | null;
   statut: string | null;
+  module: string | null;
 }
 
 export interface FicheProjet {
@@ -218,6 +227,8 @@ export interface FicheProjet {
   nom: string;
   clientId: string;
   methode: string;
+  mode: ModeProjet;
+  modules: string[];
   statut: StatutProjet;
   budgetInitial: number;
   motsCles: string[];
@@ -283,6 +294,7 @@ export interface ProjetListe {
   nom: string;
   client: string;
   statut: StatutProjet;
+  mode: ModeProjet;
 }
 
 export interface Methode {
@@ -325,6 +337,8 @@ export interface SaisieProjet {
   seuilCritique: number;
   joursEcheanceProche: number;
   tachesEnRetard: boolean;
+  mode: ModeProjet;
+  modules: string[];
 }
 
 export interface SaisieClient {
@@ -344,6 +358,7 @@ export interface SaisieJalon {
   atteint: boolean;
   /** Garder la date même si elle tombe un jour non ouvré (après avertissement, CDC §16). */
   confirmerJourNonOuvre: boolean;
+  module: string | null;
 }
 
 export interface SaisieLot {
@@ -353,6 +368,7 @@ export interface SaisieLot {
   prevu: number;
   consomme: number;
   resteAFaire: number;
+  module: string | null;
 }
 
 export interface SaisieAvenant {
@@ -371,6 +387,7 @@ export interface SaisieTache {
   priorite: Priorite;
   faite: boolean;
   confirmerJourNonOuvre: boolean;
+  module: string | null;
 }
 
 export interface SaisieReglages {

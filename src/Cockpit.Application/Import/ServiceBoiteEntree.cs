@@ -278,6 +278,8 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
     /// </summary>
     private int AppliquerTickets(IReadOnlyList<TicketLu> tickets, Guid projetId, Echange echange, DateOnly aujourdhui, List<Effet> effets)
     {
+        var modules = entrepot.Lire<Projet>(projetId)?.Modules ?? [];
+        string? Module(TicketLu t) => t.Module is null ? null : modules.FirstOrDefault(m => string.Equals(m, t.Module, StringComparison.OrdinalIgnoreCase));
         var parReference = entrepot.ListerParProjet<Tache>(projetId)
             .Where(t => t.ReferenceExterne is not null)
             .GroupBy(t => t.ReferenceExterne!, StringComparer.OrdinalIgnoreCase)
@@ -295,6 +297,7 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
                     StatutExterne = ticket.Statut,
                     Faite = ticket.Termine,
                     FaiteLe = ticket.Termine ? existante.FaiteLe ?? aujourdhui : null,
+                    Module = Module(ticket) ?? existante.Module,
                 };
                 if (miseAJour != existante)
                 {
@@ -312,6 +315,7 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
                     Priorite = ticket.Priorite,
                     ReferenceExterne = ticket.Reference,
                     StatutExterne = ticket.Statut,
+                    Module = Module(ticket),
                     EchangeSourceId = echange.Id,
                 }, effets);
                 touchees++;

@@ -14,19 +14,21 @@ public sealed record SaisieProjet(
     int SeuilAlerte,
     int SeuilCritique,
     int JoursEcheanceProche,
-    bool TachesEnRetard);
+    bool TachesEnRetard,
+    string Mode = "",
+    IReadOnlyList<string>? Modules = null);
 
 public sealed record SaisieClient(Guid? Id, string Nom, IReadOnlyList<string> Domaines, int Poids, int DelaiRelance);
 
 /// <param name="ConfirmerJourNonOuvre">Garder une date tombant un jour non ouvré, après l'avertissement (CDC §16).</param>
-public sealed record SaisieJalon(Guid? Id, Guid ProjetId, string Libelle, DateOnly Date, string Type, bool Atteint, bool ConfirmerJourNonOuvre);
+public sealed record SaisieJalon(Guid? Id, Guid ProjetId, string Libelle, DateOnly Date, string Type, bool Atteint, bool ConfirmerJourNonOuvre, string? Module = null);
 
 /// <summary>Lot d'évolutions ou ligne budgétaire, en jours (décisions n° 5 et A31).</summary>
-public sealed record SaisieLot(Guid? Id, Guid ProjetId, string Libelle, decimal Prevu, decimal Consomme, decimal ResteAFaire);
+public sealed record SaisieLot(Guid? Id, Guid ProjetId, string Libelle, decimal Prevu, decimal Consomme, decimal ResteAFaire, string? Module = null);
 
 public sealed record SaisieAvenant(Guid? Id, Guid ProjetId, string Libelle, decimal Jours, bool Signe);
 
-public sealed record SaisieTache(Guid? Id, Guid? ProjetId, string Titre, DateOnly? Echeance, string Priorite, bool Faite, bool ConfirmerJourNonOuvre);
+public sealed record SaisieTache(Guid? Id, Guid? ProjetId, string Titre, DateOnly? Echeance, string Priorite, bool Faite, bool ConfirmerJourNonOuvre, string? Module = null);
 
 public sealed record SaisieReglages(string Nom, IReadOnlyList<string> Adresses, bool LundiPentecoteTravaille, bool FeriesAlsaceMoselle);
 

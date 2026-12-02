@@ -31,6 +31,18 @@ public sealed record Contact : IEntite
     public required string Email { get; init; }
 }
 
+/// <summary>Mode du projet, dans le vocabulaire de l'utilisateur (décision A32).</summary>
+public enum ModeProjet
+{
+    NonPrecise,
+
+    /// <summary>Support et évolutions d'une application en service.</summary>
+    Run,
+
+    /// <summary>Déploiement ou construction.</summary>
+    Build,
+}
+
 public enum StatutProjet
 {
     Actif,
@@ -46,6 +58,13 @@ public sealed record Projet : IEntite
     public required Guid ClientId { get; init; }
     public StatutProjet Statut { get; init; } = StatutProjet.Actif;
     public string Methode { get; init; } = "Libre";
+    public ModeProjet Mode { get; init; } = ModeProjet.NonPrecise;
+
+    /// <summary>
+    /// Modules du projet (par exemple « AMS » et « PIFI » pour ACF). Jalons, lots et tâches peuvent
+    /// être rattachés à l'un d'eux (décision A32).
+    /// </summary>
+    public IReadOnlyList<string> Modules { get; init; } = [];
 
     /// <summary>Budget initial en jours (décision n° 5).</summary>
     public decimal BudgetInitial { get; init; }
@@ -66,6 +85,7 @@ public sealed record Jalon : IEntite
     public required DateOnly Date { get; init; }
     public TypeEcheance Type { get; init; } = TypeEcheance.Jalon;
     public bool Atteint { get; init; }
+    public string? Module { get; init; }
 }
 
 /// <summary>Ligne budgétaire en jours, datée pour signaler une donnée périmée (CDC §4).</summary>
@@ -78,6 +98,7 @@ public sealed record LigneBudgetaire : IEntite
     public decimal Consomme { get; init; }
     public decimal ResteAFaire { get; init; }
     public required DateOnly MajLe { get; init; }
+    public string? Module { get; init; }
 }
 
 public sealed record Avenant : IEntite
@@ -123,6 +144,7 @@ public sealed record Tache : IEntite
 
     /// <summary>Statut lu dans l'outil de tickets, affiché tel quel.</summary>
     public string? StatutExterne { get; init; }
+    public string? Module { get; init; }
 }
 
 public enum TypeEchange

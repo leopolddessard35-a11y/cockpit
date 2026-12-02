@@ -76,10 +76,49 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
             throw new SaisieInvalideException("Le lien vers le projet Claude doit être une adresse https://. Le copier depuis la barre d'adresse de Claude.", "lienClaude");
         }
 
+        var mode = (s.Mode ?? "") switch
+        {
+            "run" => ModeProjet.Run,
+            "build" => ModeProjet.Build,
+            "" => ModeProjet.NonPrecise,
+            _ => throw new SaisieInvalideException("Choisir le mode du projet : Run ou Build.", "mode"),
+        };
+        var modules = new List<string>();
+        foreach (var m in (s.Modules ?? []).Select(m => m.Trim()).Where(m => m.Length > 0))
+        {
+            if (m.Length > 30)
+            {
+                throw new SaisieInvalideException($"Le nom de module « {m[..30]}… » est trop long. Utiliser un sigle ou un nom court, par exemple « AMS ».", "modules");
+            }
+
+            if (!modules.Contains(m, StringComparer.CurrentCultureIgnoreCase))
+            {
+                modules.Add(m);
+            }
+        }
+
         var existant = s.Id is { } id ? entrepot.Lire<Projet>(id) : null;
+        if (existant is not null)
+        {
+            foreach (var retire in existant.Modules.Where(m => !modules.Contains(m, StringComparer.CurrentCultureIgnoreCase)))
+            {
+                var utilisations = entrepot.ListerParProjet<Jalon>(existant.Id).Count(j => j.Module == retire)
+                    + entrepot.ListerParProjet<LigneBudgetaire>(existant.Id).Count(l => l.Module == retire)
+                    + entrepot.ListerParProjet<Tache>(existant.Id).Count(t => t.Module == retire);
+                if (utilisations > 0)
+                {
+                    throw new SaisieInvalideException(
+                        $"Le module « {retire} » est utilisé par {utilisations} {Formats.Accorder(utilisations, "élément", "éléments")} (jalons, lots, tâches). Les rattacher à un autre module avant de le retirer.",
+                        "modules");
+                }
+            }
+        }
+
         var projet = (existant ?? new Projet { Nom = nom, ClientId = s.ClientId }) with
         {
             Nom = nom,
+            Mode = mode,
+            Modules = modules,
             ClientId = s.ClientId,
             Methode = s.Methode,
             Statut = statut,
@@ -150,9 +189,11 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
             return avertissement;
         }
 
+        var module = ModuleDuProjet(projet, s.Module);
         var existant = s.Id is { } id ? entrepot.Lire<Jalon>(id) : null;
         var jalon = (existant ?? new Jalon { ProjetId = projet.Id, Libelle = libelle, Date = s.Date }) with
         {
+            Module = module,
             Libelle = libelle,
             Date = s.Date,
             Type = type,
@@ -176,9 +217,11 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
             throw new SaisieInvalideException($"Une ligne « {libelle} » existe déjà dans ce projet. La modifier, ou choisir un autre libellé.", "libelle");
         }
 
+        var module = ModuleDuProjet(projet, s.Module);
         var existant = s.Id is { } id ? entrepot.Lire<LigneBudgetaire>(id) : null;
         var ligne = (existant ?? new LigneBudgetaire { ProjetId = projet.Id, Libelle = libelle, MajLe = horloge.Aujourdhui }) with
         {
+            Module = module,
             Libelle = libelle,
             Prevu = s.Prevu,
             Consomme = s.Consomme,
@@ -210,9 +253,14 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
     public ResultatSaisie EnregistrerTache(SaisieTache s)
     {
         var titre = Requis(s.Titre, "titre", "Le titre est vide. Saisir quelques mots pour décrire la tâche.");
+        string? module = null;
         if (s.ProjetId is { } pid)
         {
-            ProjetExistant(pid);
+            module = ModuleDuProjet(ProjetExistant(pid), s.Module);
+        }
+        else if (!string.IsNullOrWhiteSpace(s.Module))
+        {
+            throw new SaisieInvalideException("Une tâche sans projet ne peut pas avoir de module. Choisir d'abord le projet.", "module");
         }
 
         var priorite = s.Priorite switch
@@ -230,6 +278,7 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
         var existante = s.Id is { } id ? entrepot.Lire<Tache>(id) : null;
         var tache = (existante ?? new Tache { Titre = titre }) with
         {
+            Module = module,
             ProjetId = s.ProjetId,
             Titre = titre,
             Echeance = s.Echeance,
@@ -390,6 +439,19 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
             "Rien n'a été enregistré.",
             Avertissement: $"Le {Jour(date)} n'est pas un jour ouvré ({motif}). Ramener l'échéance au {Jour(proposee)} ?",
             DateProposee: proposee.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Module choisi, ramené à l'orthographe du projet ; refusé s'il n'existe pas dans le projet.</summary>
+    private static string? ModuleDuProjet(Projet projet, string? module)
+    {
+        if (string.IsNullOrWhiteSpace(module))
+        {
+            return null;
+        }
+
+        return projet.Modules.FirstOrDefault(m => string.Equals(m, module.Trim(), StringComparison.CurrentCultureIgnoreCase))
+            ?? throw new SaisieInvalideException(
+                $"Le module « {module.Trim()} » n'existe pas dans « {projet.Nom} ». Choisir un module de la liste, ou l'ajouter dans « Modifier le projet ».", "module");
     }
 
     private Projet ProjetExistant(Guid id) =>

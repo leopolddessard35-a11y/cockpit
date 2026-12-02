@@ -64,6 +64,8 @@ public sealed class ServiceTableauDeBord(IEntrepot entrepot, IHorloge horloge, F
                 projet.Id.ToString(),
                 projet.Nom,
                 client?.Nom ?? "",
+                projet.Mode switch { ModeProjet.Run => "run", ModeProjet.Build => "build", _ => "" },
+                projet.Modules,
                 new SanteVue(sante.Niveau.ToString().ToLowerInvariant(), sante.Raison, sante.InfoBulle),
                 prochaine is null ? null : new EcheanceVue(Iso(prochaine.Date), prochaine.Libelle),
                 budget,

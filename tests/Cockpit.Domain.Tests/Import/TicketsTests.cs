@@ -82,4 +82,15 @@ public class TicketsTests
 
         Assert.Equal(GenreTableau.LignesBudgetaires, InterpretationTableau.Interpreter(tableau, Reference).Genre);
     }
+
+    [Fact]
+    public void Lit_le_module_du_ticket_quand_l_export_en_a_un()
+    {
+        var tableau = T(["Référence", "Titre", "Composant"], ["4512", "Export des engagements", "PIFI"], ["4513", "Droits des coordinations", ""]);
+
+        var tickets = InterpretationTableau.Interpreter(tableau, Reference).Tickets;
+
+        Assert.Equal("PIFI", tickets[0].Module);
+        Assert.Null(tickets[1].Module);
+    }
 }

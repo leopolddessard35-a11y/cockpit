@@ -329,4 +329,16 @@ public sealed class TicketsSupportTests : IDisposable
         Assert.False(tache.Faite);
         Assert.Equal("En cours", tache.StatutExterne);
     }
+
+    [Fact]
+    public async Task Range_les_tickets_dans_le_module_indique_par_l_export()
+    {
+        _banc.Base.Entrepot.Enregistrer(_banc.Commandes with { Modules = ["AMS", "PIFI"] });
+
+        await ImporterEtValider("export.csv", "ID;Titre;Statut;Module\n4512;Export des engagements;En cours;pifi\n4513;Droits;Nouveau;Inconnu\n");
+
+        var taches = Taches();
+        Assert.Equal("PIFI", taches[0].Module);
+        Assert.Null(taches[1].Module);
+    }
 }

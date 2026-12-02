@@ -14,19 +14,21 @@ namespace Cockpit.Application.Saisie;
 
 public sealed record SeuilsVue(int SeuilAlerte, int SeuilCritique, int JoursEcheanceProche, bool TachesEnRetard);
 
-public sealed record JalonSaisiVue(string Id, string Libelle, string Date, string Type, bool Atteint);
+public sealed record JalonSaisiVue(string Id, string Libelle, string Date, string Type, bool Atteint, string? Module);
 
-public sealed record LotVue(string Id, string Libelle, decimal Prevu, decimal Consomme, decimal ResteAFaire, string MajLe);
+public sealed record LotVue(string Id, string Libelle, decimal Prevu, decimal Consomme, decimal ResteAFaire, string MajLe, string? Module);
 
 public sealed record AvenantVue(string Id, string Libelle, decimal Jours, bool Signe);
 
-public sealed record TacheVue(string Id, string Titre, string? Echeance, string Priorite, bool Faite, string? Reference, string? Statut);
+public sealed record TacheVue(string Id, string Titre, string? Echeance, string Priorite, bool Faite, string? Reference, string? Statut, string? Module);
 
 public sealed record FicheProjetVue(
     string Id,
     string Nom,
     string ClientId,
     string Methode,
+    string Mode,
+    IReadOnlyList<string> Modules,
     string Statut,
     decimal BudgetInitial,
     IReadOnlyList<string> MotsCles,
@@ -49,7 +51,7 @@ public sealed record AbsenceVue(string Id, string Debut, string Fin, string Type
 
 public sealed record ReglagesVue(string Nom, IReadOnlyList<string> Adresses, bool LundiPentecoteTravaille, bool FeriesAlsaceMoselle, IReadOnlyList<AbsenceVue> Absences);
 
-public sealed record ProjetListeVue(string Id, string Nom, string Client, string Statut);
+public sealed record ProjetListeVue(string Id, string Nom, string Client, string Statut, string Mode);
 
 public sealed record MethodeVue(string Nom, bool Disponible, string Precision);
 
@@ -79,6 +81,8 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
             projet.Nom,
             projet.ClientId.ToString(),
             projet.Methode,
+            Mode(projet.Mode),
+            projet.Modules,
             Statut(projet.Statut),
             projet.BudgetInitial,
             projet.MotsCles,
@@ -87,14 +91,14 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
                 projet.Seuils.JoursEcheanceProche, projet.Seuils.TachesEnRetard),
             resume,
             entrepot.ListerParProjet<Jalon>(projetId).OrderBy(j => j.Date)
-                .Select(j => new JalonSaisiVue(j.Id.ToString(), j.Libelle, Iso(j.Date), j.Type == TypeEcheance.Livraison ? "livraison" : "jalon", j.Atteint)).ToList(),
+                .Select(j => new JalonSaisiVue(j.Id.ToString(), j.Libelle, Iso(j.Date), j.Type == TypeEcheance.Livraison ? "livraison" : "jalon", j.Atteint, j.Module)).ToList(),
             entrepot.ListerParProjet<LigneBudgetaire>(projetId).OrderBy(l => l.Libelle, Alphabetique)
-                .Select(l => new LotVue(l.Id.ToString(), l.Libelle, l.Prevu, l.Consomme, l.ResteAFaire, Iso(l.MajLe))).ToList(),
+                .Select(l => new LotVue(l.Id.ToString(), l.Libelle, l.Prevu, l.Consomme, l.ResteAFaire, Iso(l.MajLe), l.Module)).ToList(),
             entrepot.ListerParProjet<Avenant>(projetId).OrderBy(a => a.Libelle, Alphabetique)
                 .Select(a => new AvenantVue(a.Id.ToString(), a.Libelle, a.Jours, a.Signe)).ToList(),
             entrepot.ListerParProjet<Tache>(projetId)
                 .OrderBy(t => t.Faite).ThenBy(t => t.Priorite).ThenBy(t => t.Echeance ?? DateOnly.MaxValue)
-                .Select(t => new TacheVue(t.Id.ToString(), t.Titre, t.Echeance is { } e ? Iso(e) : null, Priorite(t.Priorite), t.Faite, t.ReferenceExterne, t.StatutExterne)).ToList(),
+                .Select(t => new TacheVue(t.Id.ToString(), t.Titre, t.Echeance is { } e ? Iso(e) : null, Priorite(t.Priorite), t.Faite, t.ReferenceExterne, t.StatutExterne, t.Module)).ToList(),
             entrepot.ListerParProjet<Echange>(projetId).OrderByDescending(e => e.Date)
                 .Select(e => new EchangeVue(e.Date is { } d ? Iso(horloge.JourLocal(d)) : "", e.Sens == Sens.Envoye ? "Envoyé" : "Reçu", e.Objet,
                     e.Sens == Sens.Envoye ? $"Moi → {Nom(e.Destinataires.FirstOrDefault())}" : Nom(e.Expediteur))).ToList());
@@ -110,7 +114,7 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
 
         return new ReferentielVue(
             projets.OrderBy(p => p.Statut).ThenBy(p => p.Nom, Alphabetique)
-                .Select(p => new ProjetListeVue(p.Id.ToString(), p.Nom, clients.FirstOrDefault(c => c.Id == p.ClientId)?.Nom ?? "", Statut(p.Statut))).ToList(),
+                .Select(p => new ProjetListeVue(p.Id.ToString(), p.Nom, clients.FirstOrDefault(c => c.Id == p.ClientId)?.Nom ?? "", Statut(p.Statut), Mode(p.Mode))).ToList(),
             clients.OrderBy(c => c.Nom, Alphabetique)
                 .Select(c => new ClientVue(c.Id.ToString(), c.Nom, c.Domaines, c.Poids, c.DelaiRelanceJoursOuvres, projets.Count(p => p.ClientId == c.Id))).ToList(),
             entrepot.Lister<RegleClassement>()
@@ -167,6 +171,8 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
         return new AbsenceVue(a.Id.ToString(), Iso(a.Debut), Iso(a.Fin), type, a.DebutApresMidi, a.FinMidi,
             $"{nom} {periode} ({Formats.Nombre(ouvres)} {Formats.Accorder(ouvres, "jour ouvré", "jours ouvrés")})");
     }
+
+    internal static string Mode(ModeProjet m) => m switch { ModeProjet.Run => "run", ModeProjet.Build => "build", _ => "" };
 
     private static string Statut(StatutProjet s) => s switch { StatutProjet.Termine => "termine", StatutProjet.Archive => "archive", _ => "actif" };
 
