@@ -138,7 +138,7 @@ export function ImportArchive(props: {
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <label className="chk" htmlFor="archive-ranger">
                   <input id="archive-ranger" type="checkbox" checked={rangerAuto} disabled={occupe} onChange={(e) => setRangerAuto(e.target.checked)} />
-                  <span>Ranger tout de suite les mails dont le projet est entre crochets<span className="t4"> · classement seul, sans tâche ni attente</span></span>
+                  <span>Ranger tout de suite les mails dont le projet est entre crochets<span className="t4"> · les mails du mois et du mois dernier créent leurs tâches, les archives sont rangées sans action</span></span>
                 </label>
                 <label className="chk" htmlFor="archive-ignorer">
                   <input id="archive-ignorer" type="checkbox" checked={ignorerSansProjet} disabled={occupe} onChange={(e) => setIgnorerSansProjet(e.target.checked)} />

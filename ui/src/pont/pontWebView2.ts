@@ -59,7 +59,7 @@ export function creerPontWebView2(canal: CanalWebView): Pont {
     reporterRelance: (id, joursOuvres) => appeler("reporterRelance", { id, joursOuvres }),
     marquerRelanceRecue: (id) => appeler<void>("marquerRelanceRecue", { id }),
     annulerRelance: (id) => appeler<void>("annulerRelance", { id }),
-    boite: () => appeler<VueBoite>("boite"),
+    boite: (archives = false) => appeler<VueBoite>("boite", { archives }),
     importerFichiers: (fichiers) => appeler("importerFichiers", { fichiers }),
     choisirArchive: () => appeler<{ chemin: string; nom: string } | null>("choisirArchive"),
     analyserArchive: (chemin) => appeler("analyserArchive", { chemin }),

@@ -39,6 +39,10 @@ export interface Echange {
   sens: "Reçu" | "Envoyé";
   objet: string;
   contact: string;
+  /** « Demande », « Question », « Notification Jira »… ; vide si non reconnue. */
+  nature: string;
+  /** Tickets Jira cités (« AMS-214 »). */
+  tickets: string[];
 }
 
 /** Mode du projet (décision A32) : "" si non précisé. */
@@ -167,6 +171,10 @@ export interface ElementBoite {
   /** Case « J'attends une réponse » pré-cochée (mail envoyé contenant une demande). */
   attenteProposee: boolean;
   indiceAttente: string;
+  /** Nature reconnue du mail : « Demande », « Question », « Réponse », « Information »… */
+  nature: string;
+  /** Tickets Jira cités (« AMS-214 »). */
+  tickets: string[];
 }
 
 export interface VueBoite {
@@ -183,6 +191,8 @@ export interface VueBoite {
   classes: number;
   /** Parmi eux, ceux où le projet proposé a été changé. */
   corriges: number;
+  /** Mails à valider datés d'avant le mois dernier : rangés sans action, hors de la vue du jour. */
+  archives: number;
 }
 
 /** Ce que l'initialisation reprendrait, pour un projet. */
@@ -203,6 +213,8 @@ export interface ApercuSuivi {
   devis: number;
   pv: number;
   dejaPresents: number;
+  /** Domaines de messagerie qui seront appris pour reconnaître les mails des clients. */
+  domaines: number;
   avantLaDate: number;
   annules: number;
   autresClients: number;
@@ -231,7 +243,7 @@ export interface ResultatSuivi {
 
 /** Choix de l'import d'une archive Outlook. */
 export interface OptionsArchive {
-  /** Ranger tout de suite les mails dont le projet est nommé entre crochets dans l'objet (sans tâche ni attente). */
+  /** Ranger tout de suite les mails dont le projet est nommé entre crochets dans l'objet (les archives, d'avant le mois dernier, sans action). */
   rangerAuto: boolean;
   /** Ne pas importer les mails dont l'objet ne nomme aucun projet entre crochets. */
   ignorerSansProjet: boolean;
@@ -429,7 +441,7 @@ export interface ClientFiche {
 
 export interface RegleFiche {
   id: string;
-  type: "expediteur" | "domaine" | "motCle";
+  type: "expediteur" | "domaine" | "motCle" | "prefixe";
   valeur: string;
   projetId: string;
   projet: string;
@@ -718,7 +730,8 @@ export interface Pont {
   marquerRelanceRecue(id: string): Promise<void>;
   /** Annule la dernière modification de relance (report ou réception). */
   annulerRelance(id: string): Promise<void>;
-  boite(): Promise<VueBoite>;
+  /** `archives` : afficher les mails d'avant le mois dernier plutôt que ceux du mois et du mois dernier. */
+  boite(archives?: boolean): Promise<VueBoite>;
   /** Importe des fichiers déposés ; renvoie « 12 nouveaux, 3 doublons » et les fichiers illisibles. */
   importerFichiers(fichiers: FichierDepose[]): Promise<{ message: string; erreurs: string[]; nouveaux?: number; doublons?: number }>;
   /** Importe un texte collé (Ctrl+V), découpé par message s'il vient de Teams. */

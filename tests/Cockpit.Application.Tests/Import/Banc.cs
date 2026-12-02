@@ -18,7 +18,7 @@ public sealed class Banc : IDisposable
         Base = new BaseTemporaire();
         Bus.Abonner(Recus.Add);
         Import = new ServiceImport(Base.Entrepot, Base.Coffre, new LecteurFichiers(), Base.Horloge, Bus, () => new CalendrierTravail());
-        Boite = new ServiceBoiteEntree(Base.Entrepot, Base.Horloge, Bus);
+        Boite = new ServiceBoiteEntree(Base.Entrepot, Base.Horloge, Bus, Import.Reclasser);
 
         var cordier = new Client { Nom = "Cordier Logistique", Domaines = ["cordier-logistique.example"], Poids = 4 };
         var verdier = new Client { Nom = "Maison Verdier", Domaines = ["maison-verdier.example"] };

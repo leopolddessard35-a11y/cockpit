@@ -378,7 +378,7 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
                 {fiche.echanges.map((e) => (
                   <li key={e.date + e.objet} className="row" style={{ gridTemplateColumns: "72px minmax(0,1fr) auto" }}>
                     <span className="pill">{e.sens}</span>
-                    <span><span className="strong">{e.objet}</span><br /><span className="t4">{e.contact}</span></span>
+                    <span><span className="strong">{e.objet}</span><br /><span className="t4">{e.contact}{e.nature ? ` · ${e.nature}` : ""}{e.tickets.length > 0 ? ` · ${e.tickets.join(", ")}` : ""}</span></span>
                     <span className="t4 mono">{e.date ? jourMois(e.date) : ""}</span>
                   </li>
                 ))}

@@ -148,4 +148,19 @@ public class SuiviDevisPvTests
         Assert.False(pv.ContainsKey("PV-4"));
         Assert.Equal(1, plan.PvAnnules);
     }
+
+    [Fact]
+    public void Un_domaine_cite_chez_plusieurs_clients_n_est_le_domaine_d_aucun()
+    {
+        var entetePv = new[] { "Chrono PV", "Client", "Date de livraison", "Date de signature", "Fin de VABF / Fin de VSR", "Statut", "Email" };
+        var pv = new Tableau(entetePv, [
+            ["PV-1", "ACF", "2026-01-10", "", "Livraison", "Signé", "a@acf.org, moi@aidimpact.com"],
+            ["PV-2", "RSF", "2026-01-11", "", "Livraison", "Signé", "b@rsf.org, moi@aidimpact.com"],
+            ["PV-3", "RSF", "2026-01-12", "", "Livraison", "Signé", "c@rsf.org"]]);
+
+        var plan = SuiviDevisPv.Planifier(new Tableau(EnteteDevis, []), pv, [], new DateOnly(2024, 8, 1), new HashSet<string>(), new HashSet<string>());
+
+        Assert.Equal(["acf.org"], plan.DomainesParProjet["ACF"]);
+        Assert.Equal(["rsf.org"], plan.DomainesParProjet["RSF"]);
+    }
 }

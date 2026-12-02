@@ -250,6 +250,12 @@ public sealed record Echange : IEntite
     public required string EmpreinteOriginal { get; init; }
     public string? NomFichier { get; init; }
     public IReadOnlyList<PieceJointe> PiecesJointes { get; init; } = [];
+
+    /// <summary>Tickets Jira cités par l'échange (« AMS-214 »), pour le retrouver depuis sa tâche (décision A57).</summary>
+    public IReadOnlyList<string> Tickets { get; init; } = [];
+
+    /// <summary>Nature reconnue du mail : « Demande », « Question », « Notification Jira »…</summary>
+    public string? Nature { get; init; }
 }
 
 /// <summary>Attente de réponse d'un client, ouverte seulement après validation de l'utilisateur (CDC §7).</summary>

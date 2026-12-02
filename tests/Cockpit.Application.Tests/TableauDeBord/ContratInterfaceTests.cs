@@ -75,7 +75,7 @@ public partial class ContratInterfaceTests
         Assert.Equal(ChampsTs("ProjetResume"), ChampsCs(projet));
         Assert.Equal(ChampsTs("Budget"), ChampsCs(Budget));
         Assert.Equal(ChampsTs("Sante"), ChampsCs(Sante));
-        Assert.Equal(ChampsTs("Echange"), ChampsCs(new EchangeVue("", "Reçu", "", "")));
+        Assert.Equal(ChampsTs("Echange"), ChampsCs(new EchangeVue("", "Reçu", "", "", "", [])));
     }
 
     [Fact]
@@ -115,16 +115,16 @@ public partial class ContratInterfaceTests
     public void Initialisation_du_suivi_a_les_memes_champs_des_deux_cotes()
     {
         Assert.Equal(ChampsTs("ProjetSuivi"), ChampsCs(new ProjetSuiviVue("", false, 0, 0, 0)));
-        Assert.Equal(ChampsTs("ApercuSuivi"), ChampsCs(new ApercuSuiviVue("", "", [], 0, 0, 0, 0, 0, 0, "")));
+        Assert.Equal(ChampsTs("ApercuSuivi"), ChampsCs(new ApercuSuiviVue("", "", [], 0, 0, 0, 0, 0, 0, 0, "")));
         Assert.Equal(ChampsTs("ResultatSuivi"), ChampsCs(new ResultatSuiviVue("", 0, 0, 0)));
     }
 
     [Fact]
     public void Boite_d_entree_a_les_memes_champs_des_deux_cotes()
     {
-        var element = new ElementBoiteVue("", "Mail reçu", "", "", null, "", null, "", [], false, false, "");
+        var element = new ElementBoiteVue("", "Mail reçu", "", "", null, "", null, "", [], false, false, "", "", []);
         Assert.Equal(ChampsTs("ElementBoite"), ChampsCs(element));
-        Assert.Equal(ChampsTs("VueBoite"), ChampsCs(new VueBoite([], [], 0, 0, 0, 0, 0)));
+        Assert.Equal(ChampsTs("VueBoite"), ChampsCs(new VueBoite([], [], 0, 0, 0, 0, 0, 0)));
         Assert.Equal(ChampsTs("ResultatTraitement"), ChampsCs(new ResultatTraitement(Guid.Empty, "", null)).Where(c => c != "elementId").ToHashSet());
     }
 

@@ -13,7 +13,7 @@ namespace Cockpit.Application.Import;
 public sealed record ChoixValidation(IReadOnlySet<int>? ActionsRetenues = null, bool? Attente = null);
 
 /// <summary>Rangement automatique : combien de mails, dans quels projets.</summary>
-public sealed record ResultatRangement(int Ranges, IReadOnlyList<(string Projet, int Nombre)> ParProjet, string Message);
+public sealed record ResultatRangement(int Ranges, IReadOnlyList<(string Projet, int Nombre)> ParProjet, string Message, int Appris = 0);
 
 /// <summary>Résultat affiché à l'utilisateur après un traitement, avec un message prêt à afficher.</summary>
 public sealed record ResultatTraitement(Guid ElementId, string Message, string? RegleCreee = null);
@@ -22,7 +22,7 @@ public sealed record ResultatTraitement(Guid ElementId, string Message, string? 
 /// Boîte d'entrée (CDC §3, §10) : valider d'un geste (Entrée), corriger le projet (ce qui crée une règle visible),
 /// ignorer, annuler le dernier classement (Retour arrière), annuler un import en bloc pendant 30 jours.
 /// </summary>
-public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, BusEvenements bus)
+public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, BusEvenements bus, Func<Guid?, int>? reclasser = null)
 {
     /// <summary>Durée pendant laquelle un import reste annulable en bloc (CDC §3).</summary>
     public static readonly TimeSpan DureeAnnulationImport = TimeSpan.FromDays(30);
@@ -55,12 +55,17 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
     {
         var parProjet = new Dictionary<Guid, int>();
         var retenu = niveau ?? NiveauDuProfil();
+        var apprentissage = new Apprentissage(entrepot);
+        var taches = 0;
         entrepot.EnTransaction(() =>
         {
             foreach (var element in AValider().Where(e => (importId is null || e.ImportId == importId) && EstSur(e, retenu)).ToList())
             {
                 var projetId = element.Proposition.ProjetId!.Value;
-                ValiderSansAnnoncer(element.Id, projetId, new ChoixValidation(new HashSet<int>(), false), automatique: true);
+                // Mails actifs : leurs actions sont appliquées (tâche à traiter, attente à fermer) ; archives : classement seul.
+                var choix = element.Archive ? new ChoixValidation(new HashSet<int>(), false) : new ChoixValidation();
+                var resultat = ValiderSansAnnoncer(element.Id, projetId, choix, automatique: true, apprentissage);
+                taches += element.Archive ? 0 : element.Actions.Count(a => a.Type == TypeAction.CreerTache);
                 parProjet[projetId] = parProjet.GetValueOrDefault(projetId) + 1;
             }
         });
@@ -76,11 +81,109 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
         var detail = parProjet.OrderByDescending(x => x.Value)
             .Select(x => (Projet: noms.GetValueOrDefault(x.Key, "projet inconnu"), Nombre: x.Value)).ToList();
         var message = total == 0
-            ? "Aucun mail à ranger automatiquement : l'objet doit contenir le nom du projet entre crochets, par exemple [ACF]."
+            ? "Aucun mail à ranger automatiquement : le projet doit être reconnu par l'objet (entre crochets), un ticket Jira, le fil ou le domaine du client."
             : $"{total} {Formats.Accorder(total, "mail rangé", "mails rangés")} dans {detail.Count} {Formats.Accorder(detail.Count, "projet", "projets")} " +
               $"({string.Join(", ", detail.Take(6).Select(d => $"{d.Projet} {d.Nombre}"))}{(detail.Count > 6 ? ", …" : "")}). " +
-              "Aucune tâche ni attente n'a été créée ; chaque mail est retrouvable dans la fiche de son projet.";
-        return new ResultatRangement(total, detail, message);
+              (taches > 0 ? $"{taches} {Formats.Accorder(taches, "tâche créée", "tâches créées")} pour les mails du mois ; les archives sont rangées sans action. " : "Les archives sont rangées sans action. ") +
+              (apprentissage.Appris > 0 ? $"{apprentissage.Appris} {Formats.Accorder(apprentissage.Appris, "domaine ou préfixe de ticket appris", "domaines ou préfixes de tickets appris")}." : "");
+        return new ResultatRangement(total, detail, message.Trim(), apprentissage.Appris);
+    }
+
+    /// <summary>
+    /// Ce que Cockpit apprend des mails sûrs qu'il range (décision A57) : le domaine de messagerie du client, et le préfixe de ticket Jira
+    /// de son projet. Les messageries publiques et votre propre domaine ne sont jamais appris. Annulé avec le rangement.
+    /// </summary>
+    private sealed class Apprentissage
+    {
+        private readonly Dictionary<Guid, Client> _clients;
+        private readonly HashSet<string> _internes;
+        private readonly HashSet<string> _prefixes;
+
+        public Apprentissage(IEntrepot entrepot)
+        {
+            _clients = entrepot.Lister<Client>().ToDictionary(c => c.Id);
+            _internes = (entrepot.Lire<Profil>(Profil.IdUnique) ?? new Profil()).Adresses.Select(a => new Adresse("", a).Domaine).ToHashSet();
+            _prefixes = entrepot.Lister<RegleClassement>().Where(r => r.Type == TypeCondition.PrefixeTicket).Select(r => r.Valeur.ToUpperInvariant()).ToHashSet();
+        }
+
+        public int Appris { get; private set; }
+
+        public Client? Client(Guid id) => _clients.GetValueOrDefault(id);
+
+        public bool DomaineConnu(string domaine) => _clients.Values.Any(c => c.Domaines.Contains(domaine, StringComparer.OrdinalIgnoreCase));
+
+        public bool Apprenable(string domaine) => _internes.Count > 0 && DomainesClients.EstApprenable(domaine, _internes);
+
+        public bool PrefixeConnu(string prefixe) => _prefixes.Contains(prefixe.ToUpperInvariant());
+
+        public void Retenir(Client client)
+        {
+            _clients[client.Id] = client;
+            Appris++;
+        }
+
+        public void RetenirPrefixe(string prefixe)
+        {
+            _prefixes.Add(prefixe.ToUpperInvariant());
+            Appris++;
+        }
+    }
+
+    private void Apprendre(ElementBoite element, Projet projet, List<Effet> effets, Apprentissage a)
+    {
+        if (element.Proposition.Origine is not (OrigineProposition.Crochets or OrigineProposition.TicketJira) || element.Contenu.Source != TypeSource.Mail)
+        {
+            return;
+        }
+
+        var correspondant = element.Sens == Sens.Envoye ? element.Contenu.A.FirstOrDefault() : element.Contenu.De;
+        if (correspondant?.Domaine is { Length: > 0 } domaine && a.Apprenable(domaine) && !a.DomaineConnu(domaine) && a.Client(projet.ClientId) is { } client)
+        {
+            Modifier(client, client with { Domaines = [.. client.Domaines, domaine] }, effets);
+            a.Retenir(client with { Domaines = [.. client.Domaines, domaine] });
+        }
+
+        var prefixes = NaturesMail.Prefixes(element.Tickets);
+        if (prefixes.Count == 1 && !a.PrefixeConnu(prefixes[0]))
+        {
+            Creer(new RegleClassement(Guid.NewGuid(), TypeCondition.PrefixeTicket, prefixes[0].ToUpperInvariant(), projet.Id), effets);
+            a.RetenirPrefixe(prefixes[0]);
+        }
+    }
+
+    /// <summary>
+    /// Le bouton « Ranger les mails » : les sûrs d'abord (ils apprennent les domaines et préfixes de tickets), puis, après reclassement
+    /// des autres, les probables si le réglage le permet.
+    /// </summary>
+    public ResultatRangement RangerTout()
+    {
+        var premiere = RangerLesSurs(null, NiveauRangement.Surs);
+        if (NiveauDuProfil() != NiveauRangement.Probables)
+        {
+            return premiere;
+        }
+
+        if (premiere.Appris > 0)
+        {
+            reclasser?.Invoke(null);
+        }
+
+        var seconde = RangerLesSurs(null, NiveauRangement.Probables);
+        if (seconde.Ranges == 0)
+        {
+            return premiere;
+        }
+
+        if (premiere.Ranges == 0)
+        {
+            return seconde;
+        }
+
+        var detail = premiere.ParProjet.Concat(seconde.ParProjet).GroupBy(d => d.Projet).Select(g => (Projet: g.Key, Nombre: g.Sum(x => x.Nombre))).OrderByDescending(d => d.Nombre).ToList();
+        var total = premiere.Ranges + seconde.Ranges;
+        return new ResultatRangement(total, detail,
+            $"{total} mails rangés ({premiere.Ranges} sûrs, {seconde.Ranges} probables) dans {detail.Count} {Formats.Accorder(detail.Count, "projet", "projets")}. {premiere.Message.Split(". ", 2).ElementAtOrDefault(1) ?? ""}".Trim(),
+            premiere.Appris);
     }
 
     /// <summary>Nombre de mails à valider que <see cref="RangerLesSurs"/> rangerait.</summary>
@@ -113,7 +216,23 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
             });
         }
 
-        var ranges = profil.RangementAuto == NiveauRangement.Aucun ? 0 : RangerLesSurs(importId, profil.RangementAuto).Ranges;
+        var ranges = 0;
+        if (profil.RangementAuto != NiveauRangement.Aucun)
+        {
+            // Première passe : les mails sûrs, qui apprennent les domaines et préfixes de tickets des clients.
+            var premiere = RangerLesSurs(importId, NiveauRangement.Surs);
+            ranges = premiere.Ranges;
+            if (profil.RangementAuto == NiveauRangement.Probables)
+            {
+                // Seconde passe : on refait la proposition des autres mails avec ce qui vient d'être appris, puis on range les probables.
+                if (premiere.Appris > 0)
+                {
+                    reclasser?.Invoke(importId);
+                }
+
+                ranges += RangerLesSurs(importId, NiveauRangement.Probables).Ranges;
+            }
+        }
         if (ignores > 0)
         {
             bus.Publier(new ElementTraite(Guid.Empty));
@@ -164,7 +283,7 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
 
     private static bool EstSur(ElementBoite e, NiveauRangement niveau) => Classement.EstSure(e.Proposition, e.Contenu, niveau);
 
-    private ResultatTraitement ValiderSansAnnoncer(Guid elementId, Guid projetId, ChoixValidation choix, bool automatique)
+    private ResultatTraitement ValiderSansAnnoncer(Guid elementId, Guid projetId, ChoixValidation choix, bool automatique, Apprentissage? apprentissage = null)
     {
         ResultatTraitement? resultat = null;
 
@@ -201,6 +320,8 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
                 EmpreinteOriginal = element.EmpreinteOriginal,
                 NomFichier = contenu.NomFichier,
                 PiecesJointes = contenu.PiecesJointes,
+                Tickets = element.Tickets,
+                Nature = element.Nature is { } nature ? NaturesMail.Libelle(nature) : null,
             };
             Creer(echange, effets);
             entrepot.IndexerTexte("echange", echange.Id,
@@ -234,6 +355,10 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
             }
 
             var regle = ApprendreRegle(element, projet, effets);
+            if (apprentissage is not null)
+            {
+                Apprendre(element, projet, effets, apprentissage);
+            }
 
             entrepot.Enregistrer(element with
             {
@@ -620,6 +745,7 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
                 case nameof(Avenant): Revenir<Avenant>(effet); break;
                 case nameof(Attente): Revenir<Attente>(effet); break;
                 case nameof(RegleClassement): Revenir<RegleClassement>(effet); break;
+                case nameof(Client): Revenir<Client>(effet); break;
                 default: throw new InvalidOperationException($"Effet inconnu : {effet.TypeEntite}.");
             }
         }

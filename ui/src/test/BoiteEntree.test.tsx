@@ -128,11 +128,11 @@ describe("Boîte d'entrée", () => {
 
   it("propose de ranger d'un coup les mails dont le projet est entre crochets, sans créer d'action, et de l'annuler", async () => {
     const u = await ouvrirBoite();
-    expect(screen.getByText(/2 mails nomment/)).toBeInTheDocument();
+    expect(screen.getByText(/2 mails sont/)).toBeInTheDocument();
 
     await u.click(screen.getByRole("button", { name: "Ranger les 2 mails" }));
 
-    expect(await screen.findByText(/2 mails rangés .*Aucune tâche ni attente n'a été créée/)).toBeInTheDocument();
+    expect(await screen.findByText(/2 mails rangés .*Les archives sont rangées sans action/)).toBeInTheDocument();
     await waitFor(() => expect(lignes()).toHaveLength(5));
     expect(screen.getByText(/2 mails rangés automatiquement, annulables en bloc/)).toBeInTheDocument();
 

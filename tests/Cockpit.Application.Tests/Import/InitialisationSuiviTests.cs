@@ -20,7 +20,7 @@ public sealed class InitialisationSuiviTests : IDisposable
     }
 
     private static readonly string[] EnteteDevis = ["ID", "Organisation", "Référence", "Référent", "Commentaires", "Montant (HT)", "Nombre de tranches", "Statut", "N° facture 1"];
-    private static readonly string[] EntetePv = ["Chrono PV", "Client", "Date de livraison", "Date de signature", "Fin de VABF / Fin de VSR", "Statut"];
+    private static readonly string[] EntetePv = ["Chrono PV", "Client", "Date de livraison", "Date de signature", "Fin de VABF / Fin de VSR", "Statut", "Email"];
 
     private static Classeur Fichier() => new(
         new Tableau(EnteteDevis, [
@@ -28,9 +28,9 @@ public sealed class InitialisationSuiviTests : IDisposable
             ["3036", "FAGI - Mise à jour du formulaire externe", "CO-2026-3036", "Moi", "", "5726", "", "Cloturé", "F-2026-11-227"],
             ["3046", "Autre client - Enveloppe", "CO-2026-3046", "Moi", "", "100", "", "En cours", ""]]),
         new Tableau(EntetePv, [
-            ["PV-2026-050", "FAGI", "2026-11-12", "", "Livraison PROD Evol - CO-2026-3036", "Signé"],
-            ["PV-2026-018", "ACF", "2026-04-09", "", "Livraison LOT 1 Evols - PIFI", "Envoyé"],
-            ["PV-2026-060", "ACF", "2026-11-20", "", "Livraison sprint 3 AMS", "A envoyer"]]));
+            ["PV-2026-050", "FAGI", "2026-11-12", "", "Livraison PROD Evol - CO-2026-3036", "Signé", "Laura <laura@fagi.org>, perso@gmail.com"],
+            ["PV-2026-018", "ACF", "2026-04-09", "", "Livraison LOT 1 Evols - PIFI", "Envoyé", "contact@acf.org"],
+            ["PV-2026-060", "ACF", "2026-11-20", "", "Livraison sprint 3 AMS", "A envoyer", "contact@acf.org; leopold@cabinet-conseil.example"]]));
 
     private ServiceInitialisationSuivi Service(ILecteurClasseur l) => new(_banc.Base.Entrepot, l, _banc.Base.Horloge, _banc.Bus);
 
@@ -132,5 +132,34 @@ public sealed class InitialisationSuiviTests : IDisposable
         Assert.Contains("Choisir le bon fichier", mauvais.Message);
 
         Assert.Throws<InvalidOperationException>(() => Service(Fichier()).Appliquer(Depuis));
+    }
+
+    [Fact]
+    public void Apprend_les_domaines_des_clients_depuis_la_colonne_email_sans_messageries_publiques_ni_le_votre()
+    {
+        var service = Service(Fichier());
+        var apercu = service.Analyser("suivi.xlsx", Octets, Depuis);
+        Assert.Equal(2, apercu.Domaines);
+        Assert.Contains("2 domaines de messagerie seront appris", apercu.Message);
+
+        service.Appliquer(Depuis);
+
+        var clients = _banc.Base.Entrepot.Lister<Client>().ToDictionary(c => c.Nom);
+        Assert.Equal(["fagi.org"], clients["FAGI"].Domaines);
+        Assert.Equal(["acf.org"], clients["Action contre la Faim"].Domaines);
+    }
+
+    [Fact]
+    public void N_apprend_aucun_domaine_tant_que_vos_adresses_ne_sont_pas_renseignees()
+    {
+        _banc.Base.Entrepot.Enregistrer(_banc.Base.Entrepot.Lire<Profil>(Profil.IdUnique)! with { Adresses = [] });
+        var service = Service(Fichier());
+
+        var apercu = service.Analyser("suivi.xlsx", Octets, Depuis);
+        service.Appliquer(Depuis);
+
+        Assert.Equal(0, apercu.Domaines);
+        Assert.Contains("vos adresses ne sont pas renseignées", apercu.Message);
+        Assert.All(_banc.Base.Entrepot.Lister<Client>().Where(c => c.Nom is "FAGI" or "Action contre la Faim"), c => Assert.Empty(c.Domaines));
     }
 }

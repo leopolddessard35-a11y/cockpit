@@ -17,6 +17,9 @@ const PAGE = 50;
  */
 export function BoiteEntree(props: {
   vue: VueBoite;
+  /** Affiche les mails d'avant le mois dernier plutôt que ceux du mois et du mois dernier. */
+  archives: boolean;
+  basculerArchives: (archives: boolean) => void;
   traites: number;
   importer: (fichiers: FileList | File[]) => void;
   importerArchive: () => void;
@@ -26,7 +29,7 @@ export function BoiteEntree(props: {
   rangerSurs: () => Promise<void>;
   annulerRangement: () => Promise<void>;
 }) {
-  const { vue } = props;
+  const { vue, archives } = props;
   const [choix, setChoix] = useState<Record<string, string>>({});
   const [attentes, setAttentes] = useState<Record<string, boolean>>({});
   const [survol, setSurvol] = useState(false);
@@ -155,11 +158,18 @@ export function BoiteEntree(props: {
         </div>
       )}
 
+      {(vue.archives > 0 || archives) && (
+        <div className="tabs" role="tablist" aria-label="Mails à valider">
+          <button className={`tab${!archives ? " is-on" : ""}`} role="tab" aria-selected={!archives} onClick={() => props.basculerArchives(false)}>Mois en cours et mois dernier</button>
+          <button className={`tab${archives ? " is-on" : ""}`} role="tab" aria-selected={archives} onClick={() => props.basculerArchives(true)}>Archives à trier ({vue.archives})</button>
+        </div>
+      )}
+
       {(vue.surs > 0 || vue.rangesAutomatiquement > 0) && (
         <div className="banner" role="status">
           <span className="t4">
             {vue.surs > 0 && <>
-              <b>{vue.surs} {vue.surs > 1 ? "mails nomment" : "mail nomme"}</b> leur projet entre crochets dans l'objet (« [ACF] … »). Les ranger d'un coup crée le classement seul, sans tâche ni attente.{" "}
+              <b>{vue.surs} {vue.surs > 1 ? "mails sont" : "mail est"}</b> rattachable{vue.surs > 1 ? "s" : ""} à coup sûr ou presque (projet entre crochets, ticket Jira, fil, domaine du client). Les ranger d'un coup crée aussi les tâches des demandes du mois ; les archives sont rangées sans action.{" "}
             </>}
             {vue.rangesAutomatiquement > 0 && <>{vue.rangesAutomatiquement} {vue.rangesAutomatiquement > 1 ? "mails rangés" : "mail rangé"} automatiquement, annulable{vue.rangesAutomatiquement > 1 ? "s" : ""} en bloc.</>}
           </span>
@@ -203,7 +213,11 @@ export function BoiteEntree(props: {
                       <span className="in-ico" aria-hidden="true"><Icone nom={ICONES[el.type] ?? "inbox"} /></span>
                       <div style={{ minWidth: 0 }}>
                         <p className="strong">{el.titre}</p>
-                        <p className="t4">{el.type} · {el.de}{el.date ? ` · ${jourMois(el.date)}` : ""}</p>
+                        <p className="t4">
+                          {el.type} · {el.de}{el.date ? ` · ${jourMois(el.date)}` : ""}
+                          {el.nature && <> · <span className="pill">{el.nature}</span></>}
+                          {el.tickets.slice(0, 3).map((t) => <span key={t} className="pill mono" style={{ marginLeft: 4 }}>{t}</span>)}
+                        </p>
                       </div>
                     </div>
                     <p className="extract t4">{el.extrait}</p>

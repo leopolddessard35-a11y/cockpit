@@ -261,17 +261,17 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
       masquees.delete(id);
       emettre({ type: "relances.modifiees" });
     },
-    async boite() {
+    async boite(archives = false) {
       const liste = actifs().map((p) => ({ id: p.id, nom: p.nom })).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
-      const restants = BOITE.filter((b) => !traites.includes(b.element.id));
+      const restants = archives ? [] : BOITE.filter((b) => !traites.includes(b.element.id));
       return attendre({
         elements: restants.map((b) => b.element), projets: liste, total: restants.length,
-        surs: restants.filter(estSur).length, rangesAutomatiquement: rangesAuto.length, classes: traites.length - rangesAuto.length, corriges: 0,
+        surs: restants.filter(estSur).length, rangesAutomatiquement: rangesAuto.length, archives: 0, classes: traites.length - rangesAuto.length, corriges: 0,
       });
     },
     async analyserSuivi(nom, _contenu, depuis) {
       return {
-        fichier: nom, depuis,
+        fichier: nom, depuis, domaines: 4,
         projets: [
           { projet: "ACF", aCreer: false, devis: 15, devisSignes: 14, pv: 10 },
           { projet: "FHW", aCreer: false, devis: 11, devisSignes: 10, pv: 2 },
@@ -308,7 +308,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
         ranges: n,
         message: n === 0
           ? "Aucun mail à ranger automatiquement : l'objet doit contenir le nom du projet entre crochets, par exemple [ACF]."
-          : `${n} ${accord(n, "mail rangé", "mails rangés")} (aperçu). Aucune tâche ni attente n'a été créée ; chaque mail est retrouvable dans la fiche de son projet.`,
+          : `${n} ${accord(n, "mail rangé", "mails rangés")} (aperçu). Les archives sont rangées sans action ; chaque mail est retrouvable dans la fiche de son projet.`,
       };
     },
     async annulerRangementAuto(): Promise<ResultatTraitement> {

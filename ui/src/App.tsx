@@ -51,11 +51,11 @@ function useInstantane(pont: Pont) {
 }
 
 /** Boîte d'entrée, rechargée à chaque import ou traitement. */
-function useBoite(pont: Pont) {
+function useBoite(pont: Pont, archives: boolean) {
   const [vue, setVue] = useState<VueBoite | null>(null);
   const charger = useCallback(() => {
-    pont.boite().then(setVue).catch(() => setVue(null));
-  }, [pont]);
+    pont.boite(archives).then(setVue).catch(() => setVue(null));
+  }, [pont, archives]);
   useEffect(() => {
     charger();
     return pont.abonner((e) => {
@@ -79,7 +79,8 @@ export function App({ pont }: { pont: Pont }) {
   const [palette, setPalette] = useState(false);
   const [filtre, setFiltre] = useState<string | null>(null);
   const contenu = useRef<HTMLElement>(null);
-  const boite = useBoite(pont);
+  const [voirArchives, setVoirArchives] = useState(false);
+  const boite = useBoite(pont, voirArchives);
   // Rappel de 9 h : « Importer les mails du matin » (CDC §10).
   useEffect(() => pont.abonner((e) => {
     if (e.type === "rappel.import" || e.type === "depot.importe") notifier(e.message);
@@ -405,6 +406,8 @@ export function App({ pont }: { pont: Pont }) {
           {ecran === "boite" && boite && (
             <BoiteEntree
               vue={boite}
+              archives={voirArchives}
+              basculerArchives={setVoirArchives}
               traites={traites}
               importer={(f) => void importer(f)}
               importerArchive={() => setArchiveOuverte(true)}

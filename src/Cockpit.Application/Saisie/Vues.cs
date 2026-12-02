@@ -127,7 +127,7 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
                 .Select(t => new TacheVue(t.Id.ToString(), t.Titre, t.Echeance is { } e ? Iso(e) : null, Priorite(t.Priorite), t.Faite, t.ReferenceExterne, t.StatutExterne, t.Module)).ToList(),
             entrepot.ListerParProjet<Echange>(projetId).OrderByDescending(e => e.Date)
                 .Select(e => new EchangeVue(e.Date is { } d ? Iso(horloge.JourLocal(d)) : "", e.Sens == Sens.Envoye ? "Envoyé" : "Reçu", e.Objet,
-                    e.Sens == Sens.Envoye ? $"Moi → {Nom(e.Destinataires.FirstOrDefault())}" : Nom(e.Expediteur))).ToList(),
+                    e.Sens == Sens.Envoye ? $"Moi → {Nom(e.Destinataires.FirstOrDefault())}" : Nom(e.Expediteur), e.Nature ?? "", e.Tickets)).ToList(),
             tests.OrderBy(t => t.Statut == StatutTest.Ok).ThenBy(t => t.Titre, Alphabetique)
                 .Select(t => new TestVue(t.Id.ToString(), t.Titre, t.Scenario, t.ResultatAttendu, t.ResultatObtenu, t.Exigence, t.VersionTestee,
                     ServiceRecette.IdStatut(t.Statut), t.LivraisonId?.ToString(), jalonsProjet.FirstOrDefault(j => j.Id == t.LivraisonId)?.Libelle,
@@ -184,6 +184,7 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
                     {
                         TypeCondition.Expediteur => ("expediteur", "Expéditeur"),
                         TypeCondition.Domaine => ("domaine", "Domaine"),
+                        TypeCondition.PrefixeTicket => ("prefixe", "Préfixe de ticket"),
                         _ => ("motCle", "Mot-clé"),
                     };
                     return new RegleVue(r.Id.ToString(), type, r.Valeur, r.ProjetId.ToString(), projet, $"{libelle} {r.Valeur} → « {projet} »");

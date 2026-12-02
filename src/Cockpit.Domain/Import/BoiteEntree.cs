@@ -84,4 +84,13 @@ public sealed record ElementBoite : IEntite
 
     /// <summary>Classé sans question parce que le projet est nommé dans l'objet ; aucune action n'a été créée.</summary>
     public bool RangeAutomatiquement { get; init; }
+
+    /// <summary>Nature du mail (demande, question, réponse, information…), reconnue à l'import (décision A57).</summary>
+    public NatureMail? Nature { get; init; }
+
+    /// <summary>Tickets Jira cités (« AMS-214 »).</summary>
+    public IReadOnlyList<string> Tickets { get; init; } = [];
+
+    /// <summary>Mail daté d'avant le mois dernier : rangé sans action, hors de la vue du jour (décision A57).</summary>
+    public bool Archive { get; init; }
 }

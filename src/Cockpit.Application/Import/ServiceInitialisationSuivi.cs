@@ -15,7 +15,7 @@ public sealed record ProjetSuiviVue(string Projet, bool ACreer, int Devis, int D
 
 public sealed record ApercuSuiviVue(
     string Fichier, string Depuis, IReadOnlyList<ProjetSuiviVue> Projets, int Devis, int Pv,
-    int DejaPresents, int AvantLaDate, int Annules, int AutresClients, string Message);
+    int DejaPresents, int AvantLaDate, int Annules, int AutresClients, int Domaines, string Message);
 
 public sealed record ResultatSuiviVue(string Message, int Devis, int Pv, int ProjetsCrees);
 
@@ -37,7 +37,7 @@ public sealed class ServiceInitialisationSuivi(IEntrepot entrepot, ILecteurClass
         var plan = Planifier(octets, depuis);
         _octets = octets;
         _nom = nomFichier;
-        return Apercu(nomFichier, plan);
+        return Apercu(nomFichier, plan, DomainesNouveaux(plan).Count, !(entrepot.Lire<Profil>(Profil.IdUnique)?.Adresses.Count > 0));
     }
 
     public ResultatSuiviVue Appliquer(DateOnly depuis)
@@ -71,6 +71,19 @@ public sealed class ServiceInitialisationSuivi(IEntrepot entrepot, ILecteurClass
             }
 
             Guid Projet(CibleSuivi c) => c.ProjetId ?? projetParNom[c.NomProjet];
+
+            // Domaines de messagerie des clients, lus dans la colonne « Email » des PV : c'est ce qui fait reconnaître leurs mails.
+            var ajoutes = 0;
+            foreach (var (nomProjet, domaines) in DomainesNouveaux(plan).GroupBy(d => d.Projet).ToDictionary(g => g.Key, g => g.Select(x => x.Domaine).ToList()))
+            {
+                var cible = plan.Cibles[nomProjet];
+                var projetId = cible.ProjetId ?? (projetParNom.TryGetValue(nomProjet, out var cree) ? cree : (Guid?)null);
+                if (projetId is { } pid && entrepot.Lire<Projet>(pid) is { } projetCible && entrepot.Lire<Client>(projetCible.ClientId) is { } client)
+                {
+                    entrepot.Enregistrer(client with { Domaines = [.. client.Domaines, .. domaines.Where(d => !client.Domaines.Contains(d, StringComparer.OrdinalIgnoreCase))] });
+                    ajoutes += domaines.Count;
+                }
+            }
 
             // Devis : un avenant de nature « devis » par ligne, retrouvable par son numéro.
             var devisParNumero = new Dictionary<(Guid, string), Avenant>();
@@ -138,12 +151,43 @@ public sealed class ServiceInitialisationSuivi(IEntrepot entrepot, ILecteurClass
             entrepot.Enregistrer(new InitialisationSuivi { Date = horloge.Maintenant, Fichier = _nom, Creations = creations });
             resultat = new ResultatSuiviVue(
                 $"Initialisation faite : {plan.Devis.Count} {Formats.Accorder(plan.Devis.Count, "devis", "devis")}, {plan.Pv.Count} PV" +
-                (crees > 0 ? $", {crees} {Formats.Accorder(crees, "projet créé", "projets créés")}" : "") + ". Annulable d'un geste.",
+                (crees > 0 ? $", {crees} {Formats.Accorder(crees, "projet créé", "projets créés")}" : "") +
+                (ajoutes > 0 ? $", {ajoutes} {Formats.Accorder(ajoutes, "domaine appris", "domaines appris")}" : "") + ". Annulable d'un geste.",
                 plan.Devis.Count, plan.Pv.Count, crees);
         });
 
         bus.Publier(new DonneesProjetModifiees(null));
         return resultat;
+    }
+
+    /// <summary>Domaines à ajouter aux clients existants (ou à créer) : ni publics, ni les vôtres, ni déjà portés par un client.</summary>
+    private List<(string Projet, string Domaine)> DomainesNouveaux(Domain.Livraisons.PlanSuivi plan)
+    {
+        var internes = (entrepot.Lire<Profil>(Profil.IdUnique) ?? new Profil()).Adresses.Select(a => new Adresse("", a).Domaine).ToHashSet();
+        if (internes.Count == 0)
+        {
+            return [];   // sans vos adresses, on ne sait pas quel domaine est le vôtre : on n'apprend rien (voir le message de l'aperçu)
+        }
+
+        var clients = entrepot.Lister<Client>().ToList();
+        var pris = clients.SelectMany(c => c.Domaines).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var nouveaux = new List<(string, string)>();
+        foreach (var (projet, domaines) in plan.DomainesParProjet)
+        {
+            var cible = plan.Cibles[projet];
+            if (cible.ProjetId is null && !plan.ProjetsACreer.Any(a => a.NomProjet == projet))
+            {
+                continue;   // projet absent et sans devis ni PV à reprendre : on ne le crée pas pour ses seuls domaines
+            }
+
+            foreach (var d in domaines.Where(d => DomainesClients.EstApprenable(d, internes) && !pris.Contains(d)))
+            {
+                nouveaux.Add((projet, d));
+                pris.Add(d);
+            }
+        }
+
+        return nouveaux;
     }
 
     /// <summary>Retire tout ce que la dernière initialisation a créé (suppression logique, récupérable 30 jours).</summary>
@@ -224,7 +268,7 @@ public sealed class ServiceInitialisationSuivi(IEntrepot entrepot, ILecteurClass
         return SuiviDevisPv.Planifier(reconnues.Devis, reconnues.Pv, presents, depuis, avenants, pv);
     }
 
-    private static ApercuSuiviVue Apercu(string fichier, Domain.Livraisons.PlanSuivi plan)
+    private static ApercuSuiviVue Apercu(string fichier, Domain.Livraisons.PlanSuivi plan, int domaines, bool sansAdresses)
     {
         var noms = plan.Devis.Select(d => d.Cible).Concat(plan.Pv.Select(p => p.Cible)).Select(c => c.NomProjet).Distinct().OrderBy(n => n, StringComparer.CurrentCulture);
         var lignes = noms.Select(n => new ProjetSuiviVue(
@@ -235,11 +279,12 @@ public sealed class ServiceInitialisationSuivi(IEntrepot entrepot, ILecteurClass
             plan.Pv.Count(p => p.Cible.NomProjet == n))).ToList();
         var avant = plan.DevisAvantLaDate + plan.PvAvantLaDate;
         var present = plan.DevisDejaPresents + plan.PvDejaPresents;
-        var message = lignes.Count == 0
+        var message = lignes.Count == 0 && domaines == 0
             ? $"Rien à reprendre depuis le {plan.Depuis:dd/MM/yyyy} pour vos clients" + (present > 0 ? " : tout est déjà dans Cockpit." : ".")
             : $"{plan.Devis.Count} {Formats.Accorder(plan.Devis.Count, "devis", "devis")} et {plan.Pv.Count} PV à reprendre pour {lignes.Count} {Formats.Accorder(lignes.Count, "projet", "projets")}" +
               (plan.ProjetsACreer.Count > 0 ? $", dont {plan.ProjetsACreer.Count} à créer ({string.Join(", ", plan.ProjetsACreer.Select(a => a.NomProjet))})" : "") + ".";
         return new ApercuSuiviVue(fichier, plan.Depuis.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), lignes, plan.Devis.Count, plan.Pv.Count,
-            present, avant, plan.DevisAnnulesOuPerdus + plan.PvAnnules, plan.AutresClients, message);
+            present, avant, plan.DevisAnnulesOuPerdus + plan.PvAnnules, plan.AutresClients, domaines,
+            message + (sansAdresses ? " Aucun domaine de messagerie ne sera appris tant que vos adresses ne sont pas renseignées (Réglages > Profil) : sans elles, votre propre domaine pourrait être pris pour celui d'un client." : "") + (domaines > 0 ? $" {domaines} {Formats.Accorder(domaines, "domaine de messagerie sera appris", "domaines de messagerie seront appris")} pour reconnaître les mails de vos clients." : ""));
     }
 }

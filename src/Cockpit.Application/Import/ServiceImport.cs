@@ -102,13 +102,7 @@ public sealed class ServiceImport(
             var profil = entrepot.Lire<Profil>(Profil.IdUnique) ?? new Profil();
             var clients = entrepot.Lister<Client>().ToDictionary(c => c.Id);
             var projets = entrepot.Lister<Projet>().Where(p => p.Statut == StatutProjet.Actif).ToList();
-            var contexte = new ContexteClassement
-            {
-                AdressesUtilisateur = profil.Adresses,
-                Projets = projets.Select(p => new ProjetClassable(p.Id, p.Nom,
-                    clients.TryGetValue(p.ClientId, out var c) ? c.Domaines : [], p.MotsCles) { Alias = NomsAlternatifs(p, projets, clients) }).ToList(),
-                Regles = entrepot.Lister<RegleClassement>(),
-            };
+            var contexte = ConstruireContexte(profil, clients, projets);
             var projetParFil = new Dictionary<Guid, Guid>();
             foreach (var e in entrepot.Lister<Echange>())
             {
@@ -126,6 +120,10 @@ public sealed class ServiceImport(
                 .Where(x => Livrables.PvAttendu(x.Jalon) && x.Jalon.PvSigneLe is null)
                 .Select(x => new LivrableConnu(x.Jalon.Id, x.Projet.Id, x.Projet.Nom, x.Jalon.Libelle,
                     x.Jalon.DevisId is { } d && devisParId.TryGetValue(d, out var dv) ? dv.Numero : null)).ToList();
+
+            // Mois en cours et mois dernier : actifs ; avant : archives, rangées sans action (décision A57).
+            var aujourdhuiLocal = horloge.Aujourdhui;
+            var debutActifs = new DateOnly(aujourdhuiLocal.Year, aujourdhuiLocal.Month, 1).AddMonths(-1);
 
             var traites = 0;
             foreach (var (contenu, piecesDuMessage) in flux)
@@ -150,6 +148,7 @@ public sealed class ServiceImport(
                 }
 
                 var sens = Classement.DeterminerSens(contenu, profil.Adresses);
+                var analyse = contenu.Source == TypeSource.Mail ? NaturesMail.Analyser(contenu, sens) : null;
                 var fil = Fils.Trouver(contenu, entrepot.FilParMessageId, entrepot.FilParObjet);
                 Guid? projetDuFil = fil.Rattachement != RattachementFil.NouveauFil && projetParFil.TryGetValue(fil.FilId, out var pf) ? pf : null;
                 var proposition = Classement.Proposer(contenu, contexte with { ProjetDuFil = projetDuFil });
@@ -174,8 +173,20 @@ public sealed class ServiceImport(
                     Livrables = livrables,
                 });
 
+                if (analyse is { Nature: NatureMail.NotificationJira })
+                {
+                    actions = [new ActionSuggeree(TypeAction.Archiver,
+                        analyse.Tickets.Count > 0 ? $"Rattacher la notification au projet et aux tickets {string.Join(", ", analyse.Tickets.Take(3))}" : "Rattacher la notification au projet")];
+                }
+
+                var archive = contenu.Source is TypeSource.Mail or TypeSource.Calendrier
+                    && contenu.Date is { } dateMail && horloge.JourLocal(dateMail) < debutActifs;
+
                 var element = new ElementBoite
                 {
+                    Nature = analyse?.Nature,
+                    Tickets = analyse?.Tickets ?? [],
+                    Archive = archive,
                     ImportId = import.Id,
                     Contenu = tableau?.Genre == GenreTableau.Tickets && contenu.Tableau is { } complet
                         ? contenu with { Tableau = InterpretationTableau.ReduireAuxTickets(complet) }
@@ -202,6 +213,80 @@ public sealed class ServiceImport(
         var final = import with { Nouveaux = nouveaux, Doublons = doublons };
         bus.Publier(new ImportTermine(import.Id, nouveaux, doublons));
         return new CompteRenduImport(import.Id, nouveaux, doublons, final.CompteRendu, ecartes);
+    }
+
+    private ContexteClassement ConstruireContexte(Profil profil, IReadOnlyDictionary<Guid, Client> clients, IReadOnlyList<Projet> projets)
+    {
+        var regles = entrepot.Lister<RegleClassement>();
+        return new ContexteClassement
+        {
+            AdressesUtilisateur = profil.Adresses,
+            Projets = projets.Select(p => new ProjetClassable(p.Id, p.Nom,
+                clients.TryGetValue(p.ClientId, out var c) ? c.Domaines : [], p.MotsCles) { Alias = NomsAlternatifs(p, projets, clients) }).ToList(),
+            Regles = regles,
+            PrefixesTickets = PrefixesDeTickets(regles, projets),
+        };
+    }
+
+    /// <summary>
+    /// Préfixe de ticket (« AMS ») → projet : les règles apprises, puis les tâches importées depuis Jira (référence « AMS-214 »).
+    /// Un préfixe porté par deux projets n'est pas retenu.
+    /// </summary>
+    private IReadOnlyDictionary<string, Guid> PrefixesDeTickets(IReadOnlyList<RegleClassement> regles, IReadOnlyList<Projet> projets)
+    {
+        var parPrefixe = new Dictionary<string, HashSet<Guid>>(StringComparer.Ordinal);
+        foreach (var r in regles.Where(r => r.Type == TypeCondition.PrefixeTicket))
+        {
+            parPrefixe.TryAdd(r.Valeur.ToUpperInvariant(), []);
+            parPrefixe[r.Valeur.ToUpperInvariant()].Add(r.ProjetId);
+        }
+
+        foreach (var p in projets)
+        {
+            foreach (var t in entrepot.ListerParProjet<Tache>(p.Id).Where(t => t.ReferenceExterne is { Length: > 0 } r && r.Contains('-', StringComparison.Ordinal)))
+            {
+                var reference = t.ReferenceExterne!;
+                var prefixe = reference[..reference.LastIndexOf('-')].ToUpperInvariant();
+                parPrefixe.TryAdd(prefixe, []);
+                parPrefixe[prefixe].Add(p.Id);
+            }
+        }
+
+        return parPrefixe.Where(x => x.Value.Count == 1).ToDictionary(x => x.Key, x => x.Value.First());
+    }
+
+    /// <summary>
+    /// Refait la proposition de projet des mails encore à valider, avec ce que Cockpit a appris depuis (domaines, préfixes de tickets,
+    /// règles) : après le rangement des mails sûrs, la plupart des autres deviennent reconnaissables (décision A57).
+    /// </summary>
+    public int Reclasser(Guid? importId = null)
+    {
+        var modifies = 0;
+        entrepot.EnTransaction(() =>
+        {
+            var profil = entrepot.Lire<Profil>(Profil.IdUnique) ?? new Profil();
+            var clients = entrepot.Lister<Client>().ToDictionary(c => c.Id);
+            var projets = entrepot.Lister<Projet>().Where(p => p.Statut == StatutProjet.Actif).ToList();
+            var contexte = ConstruireContexte(profil, clients, projets);
+            var projetParFil = new Dictionary<Guid, Guid>();
+            foreach (var e in entrepot.Lister<Echange>())
+            {
+                projetParFil.TryAdd(e.FilId, e.ProjetId);
+            }
+
+            foreach (var element in entrepot.Lister<ElementBoite>().Where(e => e.Etat == EtatElement.AValider && (importId is null || e.ImportId == importId)).ToList())
+            {
+                Guid? duFil = projetParFil.TryGetValue(element.FilId, out var pf) ? pf : null;
+                var proposition = Classement.Proposer(element.Contenu, contexte with { ProjetDuFil = duFil });
+                if (proposition.ProjetId != element.Proposition.ProjetId || proposition.Origine != element.Proposition.Origine)
+                {
+                    entrepot.Enregistrer(element with { Proposition = proposition });
+                    modifies++;
+                }
+            }
+        });
+
+        return modifies;
     }
 
     /// <summary>Noms, autres que celui du projet, qui le désignent dans un objet : son client (s'il n'a qu'un projet) et ses modules.</summary>

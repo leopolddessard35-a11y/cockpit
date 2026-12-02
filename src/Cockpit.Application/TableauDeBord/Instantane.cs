@@ -21,7 +21,7 @@ public sealed record BudgetVue(
     string? MajLe,
     IReadOnlyList<LigneBudgetVue> Lignes);
 
-public sealed record EchangeVue(string Date, string Sens, string Objet, string Contact);
+public sealed record EchangeVue(string Date, string Sens, string Objet, string Contact, string Nature, IReadOnlyList<string> Tickets);
 
 public sealed record ProjetResumeVue(
     string Id,

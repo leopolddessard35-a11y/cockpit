@@ -52,7 +52,9 @@ public sealed record PlanSuivi(
     int PvAnnules,
     int AutresClients,
     DateOnly Depuis,
-    int IdSeuil);
+    int IdSeuil,
+    IReadOnlyDictionary<string, IReadOnlyList<string>> DomainesParProjet,
+    IReadOnlyDictionary<string, CibleSuivi> Cibles);
 
 /// <summary>
 /// Initialisation des devis et des PV depuis le fichier de suivi partagé (feuilles « devis et propositions » et « PV - Chronos »).
@@ -177,16 +179,38 @@ public static partial class SuiviDevisPv
             retenusPv.Add(new PvSuivi(l.Chrono, l.Libelle, l.Livraison, l.Signature, l.Statut, module, numeroDevis, type, cibles[client]));
         }
 
+        // Les adresses de la colonne « Email » des PV disent quels domaines sont ceux de chaque client, quelle que soit la date.
+        var domaines = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var l in LirePv(pv, tousLesPv: true))
+        {
+            if (Rattacher(l.Client) is { } c)
+            {
+                var liste = domaines.TryGetValue(c.NomProjet, out var existante) ? existante : domaines[c.NomProjet] = [];
+                liste.AddRange(l.Domaines.Where(d => !liste.Contains(d)));
+            }
+        }
+
+        // Un domaine cité chez plusieurs de vos clients est le vôtre (collègues en copie) ou un prestataire commun : jamais celui d'un client.
+        foreach (var partage in domaines.SelectMany(x => x.Value.Distinct()).GroupBy(d => d).Where(g => g.Count() > 1).Select(g => g.Key).ToList())
+        {
+            foreach (var liste in domaines.Values)
+            {
+                liste.Remove(partage);
+            }
+        }
+
         var acreer = retenus.Select(d => d.Cible).Concat(retenusPv.Select(p => p.Cible))
             .Where(c => c.ACreer is not null).Select(c => c.ACreer!).Distinct().ToList();
-        return new PlanSuivi(acreer, retenus, retenusPv, dejaD, dejaP, avantD, avantP, annulesD, annulesP, autres, depuis, idSeuil);
+        return new PlanSuivi(acreer, retenus, retenusPv, dejaD, dejaP, avantD, avantP, annulesD, annulesP, autres, depuis, idSeuil,
+            domaines.ToDictionary(x => x.Key, x => (IReadOnlyList<string>)x.Value),
+            cibles.ToDictionary(x => x.Key.NomProjet, x => x.Value));
     }
 
     // ---------------------------------------------------------------- lecture des feuilles
 
     private sealed record LigneDevis(int Annee, int Numero, string Reference, string Organisation, string Commentaires, decimal? Montant, string Statut, string StatutBrut, IReadOnlyList<string> Factures);
 
-    private sealed record LignePv(string Chrono, string Client, DateOnly Livraison, DateOnly? Signature, string Libelle, string Statut);
+    private sealed record LignePv(string Chrono, string Client, DateOnly Livraison, DateOnly? Signature, string Libelle, string Statut, IReadOnlyList<string> Domaines);
 
     private static int Colonne(Tableau t, Func<string, bool> predicat)
     {
@@ -233,16 +257,24 @@ public static partial class SuiviDevisPv
         return lignes;
     }
 
-    private static List<LignePv> LirePv(Tableau t)
+    private static List<LignePv> LirePv(Tableau t, bool tousLesPv = false)
     {
         int chrono = Colonne(t, c => c.StartsWith("chrono pv", StringComparison.Ordinal)), client = Colonne(t, c => c == "client"),
             livraison = Colonne(t, c => c.StartsWith("date de livraison", StringComparison.Ordinal)),
             signature = Colonne(t, c => c.StartsWith("date de signature", StringComparison.Ordinal)),
-            libelle = Colonne(t, c => c.StartsWith("fin de vabf", StringComparison.Ordinal)), statut = Colonne(t, c => c == "statut");
+            libelle = Colonne(t, c => c.StartsWith("fin de vabf", StringComparison.Ordinal)), statut = Colonne(t, c => c == "statut"),
+            email = Colonne(t, c => c == "email");
         var lignes = new List<LignePv>();
         foreach (var l in t.Lignes)
         {
             var numero = Cellule(l, chrono);
+            var domaines = DomainesClients.Extraire(Cellule(l, email));
+            if (tousLesPv && Cellule(l, client).Length > 0)
+            {
+                lignes.Add(new LignePv(numero, Cellule(l, client), default, null, "", "", domaines));
+                continue;
+            }
+
             if (numero.Length == 0 || !DateOnly.TryParse(Cellule(l, livraison), CultureInfo.InvariantCulture, out var date))
             {
                 continue;
@@ -251,7 +283,7 @@ public static partial class SuiviDevisPv
             lignes.Add(new LignePv(numero, Cellule(l, client), date,
                 DateOnly.TryParse(Cellule(l, signature), CultureInfo.InvariantCulture, out var sig) ? sig : null,
                 Cellule(l, libelle) is { Length: > 0 } lib ? lib : $"Livraison du {date:dd/MM/yyyy}",
-                Texte.Normaliser(Cellule(l, statut))));
+                Texte.Normaliser(Cellule(l, statut)), domaines));
         }
 
         return lignes;

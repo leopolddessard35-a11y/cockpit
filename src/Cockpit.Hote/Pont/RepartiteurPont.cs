@@ -148,7 +148,7 @@ public sealed class RepartiteurPont : IDisposable
         {
             case "instantane": return _ctx.Tableau.Construire();
             case "marquerAction": _ctx.Taches.Marquer(Lire<Guid>(p, "id"), Lire<bool>(p, "faite")); return null;
-            case "boite": return VueBoiteEntree.Construire(_ctx.Entrepot, _ctx.Boite, _ctx.Horloge);
+            case "boite": return VueBoiteEntree.Construire(_ctx.Entrepot, _ctx.Boite, _ctx.Horloge, p["archives"]?.GetValue<bool>() ?? false);
             case "importerFichiers": return await ImporterFichiersAsync(Lire<List<FichierDepose>>(p, "fichiers")).ConfigureAwait(false);
             case "importerTexte": return Compte([_ctx.Import.ImporterTexte(Lire<string>(p, "texte"))], []);
             case "validerElement":
@@ -177,7 +177,7 @@ public sealed class RepartiteurPont : IDisposable
                 return new { message = "Restauration programmée : elle sera faite à la prochaine ouverture de Cockpit. Fermer Cockpit, puis le rouvrir. Votre base actuelle sera conservée à côté." };
             case "annulerRestauration": RestaurationEnAttente.Annuler(_ctx.Emplacements); return null;
             case "exporterFichier": return ExporterFichier(Lire<string>(p, "nom"), Lire<string>(p, "contenu"));
-            case "rangerSurs": return Rangement(_ctx.Boite.RangerLesSurs());
+            case "rangerSurs": return Rangement(_ctx.Boite.RangerTout());
             case "annulerRangementAuto": return Traitement(_ctx.Boite.AnnulerRangementAutomatique());
             case "reporterRelance" or "marquerRelanceRecue" or "annulerRelance":
                 throw new InvalidOperationException("Les relances arrivent en phase 3 : cette action n'est pas encore disponible.");

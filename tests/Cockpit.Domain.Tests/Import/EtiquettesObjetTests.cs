@@ -115,4 +115,33 @@ public class EtiquettesObjetTests
 
         Assert.Equal(OrigineProposition.DomaineAmbigu, p.Origine);
     }
+
+    [Fact]
+    public void Le_nom_du_client_ecrit_dans_l_objet_sans_crochets_est_reconnu()
+    {
+        var projets = new List<ProjetClassable> { new(Acf, "ACF", [], []) { Alias = ["Action contre la Faim", "AMS"] }, new(Fhw, "FHW", [], []) };
+        var contexte = new ContexteClassement { Projets = projets };
+
+        var p = Classement.Proposer(Mail("Réunion Action contre la Faim du lundi"), contexte);
+        Assert.Equal((Acf, OrigineProposition.NomDansObjet), (p.ProjetId, p.Origine));
+        Assert.Equal(Fhw, Classement.Proposer(Mail("Point FHW"), contexte).ProjetId);
+        Assert.Equal(OrigineProposition.Aucune, Classement.Proposer(Mail("Point ACF et FHW"), contexte).Origine);   // deux projets : on ne devine pas
+    }
+
+    [Fact]
+    public void Un_ticket_dont_le_prefixe_appartient_a_un_projet_le_designe()
+    {
+        var contexte = new ContexteClassement { Projets = Projets, PrefixesTickets = new Dictionary<string, Guid> { ["AMS"] = Acf, ["FHW"] = Fhw } };
+
+        var jira = Classement.Proposer(Mail("[JIRA] (AMS-12) Mis à jour") with { De = new Adresse("", "jira@x.atlassian.net") }, contexte);
+        var client = Classement.Proposer(Mail("Question sur AMS-12"), contexte);
+        var deux = Classement.Proposer(Mail("AMS-12 et FHW-3"), contexte);
+
+        Assert.Equal((Acf, OrigineProposition.TicketJira), (jira.ProjetId, jira.Origine));
+        Assert.Equal((Acf, OrigineProposition.Ticket), (client.ProjetId, client.Origine));
+        Assert.NotEqual(OrigineProposition.Ticket, deux.Origine);
+        Assert.True(Classement.EstSure(jira, Mail("x"), NiveauRangement.Surs));
+        Assert.False(Classement.EstSure(client, Mail("x"), NiveauRangement.Surs));
+        Assert.True(Classement.EstSure(client, Mail("x"), NiveauRangement.Probables));
+    }
 }

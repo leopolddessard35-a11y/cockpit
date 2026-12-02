@@ -250,7 +250,7 @@ public sealed class ServiceTableauDeBord(IEntrepot entrepot, IHorloge horloge, F
             ? $"Moi → {Nom(e.Destinataires.FirstOrDefault())}"
             : Nom(e.Expediteur);
         var date = e.Date is { } d ? Iso(horloge.JourLocal(d)) : "";
-        return new EchangeVue(date, e.Sens == Sens.Envoye ? "Envoyé" : "Reçu", e.Objet, contact);
+        return new EchangeVue(date, e.Sens == Sens.Envoye ? "Envoyé" : "Reçu", e.Objet, contact, e.Nature ?? "", e.Tickets);
     }
 
     private static string Nom(Adresse? a) => a is null ? "inconnu" : string.IsNullOrWhiteSpace(a.Nom) ? a.Email : a.Nom;

@@ -43,7 +43,7 @@ public sealed class ContexteCockpit : IDisposable
         Vues = new ServiceVues(Entrepot, horloge, Tableau);
         Suivi = new ServiceInitialisationSuivi(Entrepot, new LecteurClasseur(), horloge, Bus);
         Import = new ServiceImport(Entrepot, Coffre, new LecteurFichiers(ocr), horloge, Bus, Calendrier);
-        Boite = new ServiceBoiteEntree(Entrepot, horloge, Bus);
+        Boite = new ServiceBoiteEntree(Entrepot, horloge, Bus, Import.Reclasser);
         Rappel = new RappelImport(Entrepot, horloge, Calendrier);
     }
 

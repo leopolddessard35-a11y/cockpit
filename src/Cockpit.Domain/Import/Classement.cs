@@ -14,6 +14,9 @@ public enum TypeCondition
     Expediteur,
     Domaine,
     MotCle,
+
+    /// <summary>Préfixe de ticket Jira (« AMS » pour AMS-214) rattaché à un projet.</summary>
+    PrefixeTicket,
 }
 
 /// <summary>
@@ -34,6 +37,9 @@ public sealed record ContexteClassement
     public IReadOnlyList<string> AdressesUtilisateur { get; init; } = [];
     public IReadOnlyList<ProjetClassable> Projets { get; init; } = [];
     public IReadOnlyList<RegleClassement> Regles { get; init; } = [];
+
+    /// <summary>Préfixe de ticket Jira (« AMS ») → projet, quand un seul projet le porte.</summary>
+    public IReadOnlyDictionary<string, Guid> PrefixesTickets { get; init; } = new Dictionary<string, Guid>();
 
     /// <summary>Projet d'un échange déjà classé du même fil, s'il y en a un.</summary>
     public Guid? ProjetDuFil { get; init; }
@@ -64,6 +70,15 @@ public enum OrigineProposition
 
     /// <summary>Le domaine est celui d'un client qui a plusieurs projets, sans mot-clé pour trancher : à vérifier.</summary>
     DomaineAmbigu,
+
+    /// <summary>Notification de Jira dont le préfixe de ticket appartient à un seul projet : sûr.</summary>
+    TicketJira,
+
+    /// <summary>Un mail ordinaire qui cite un ticket dont le préfixe appartient à un seul projet : probable.</summary>
+    Ticket,
+
+    /// <summary>Le nom du projet (ou de son client) est écrit dans l'objet, hors crochets : probable.</summary>
+    NomDansObjet,
 }
 
 /// <summary>Projet proposé et sa raison, affichée à l'utilisateur.</summary>
@@ -88,9 +103,10 @@ public static class Classement
             return false;
         }
 
-        return proposition.Origine == OrigineProposition.Crochets
+        return proposition.Origine is OrigineProposition.Crochets or OrigineProposition.TicketJira
             || (niveau == NiveauRangement.Probables
-                && proposition.Origine is OrigineProposition.Fil or OrigineProposition.Regle or OrigineProposition.DomaineClient);
+                && proposition.Origine is OrigineProposition.Fil or OrigineProposition.Regle or OrigineProposition.DomaineClient
+                    or OrigineProposition.Ticket or OrigineProposition.NomDansObjet);
     }
 
     public static Sens DeterminerSens(ContenuImporte contenu, IReadOnlyList<string> adressesUtilisateur)
@@ -112,6 +128,13 @@ public static class Classement
         {
             return new Proposition(etiquette.Projet.Id,
                 $"Objet : [{etiquette.Etiquette}] désigne « {etiquette.Projet.Nom} ».", OrigineProposition.Crochets);
+        }
+
+        if (ProjetDeTicket(contenu, contexte) is { } ticket)
+        {
+            var jira = NaturesMail.EstNotificationJira(contenu);
+            return new Proposition(ticket.Projet, $"Ticket {ticket.Cle} : le préfixe {ticket.Prefixe} appartient à « {Nom(ticket.Projet)} ».",
+                jira ? OrigineProposition.TicketJira : OrigineProposition.Ticket);
         }
 
         if (contexte.ProjetDuFil is { } fil)
@@ -142,6 +165,11 @@ public static class Classement
             }
         }
 
+        if (ProjetNommeDansObjet(contenu.Objet, contexte.Projets) is { } nomme)
+        {
+            return new Proposition(nomme.Id, $"Objet : le nom de « {nomme.Nom} » (ou de son client) est écrit dans l'objet.", OrigineProposition.NomDansObjet);
+        }
+
         var texte = Texte.Normaliser($"{contenu.Objet}\n{contenu.Corps}");
         var domaines = correspondants.Select(c => c.Domaine).ToHashSet();
         var clients = contexte.Projets.Where(p => p.DomainesClient.Any(d => domaines.Contains(d.Trim().ToLowerInvariant()))).ToList();
@@ -169,6 +197,37 @@ public static class Classement
         }
 
         return new Proposition(null, "Aucun projet reconnu : choisir le projet dans la liste.", OrigineProposition.Aucune);
+    }
+
+    private sealed record TicketReconnu(Guid Projet, string Cle, string Prefixe);
+
+    /// <summary>Le projet qui porte le préfixe des tickets cités ; <c>null</c> si aucun préfixe connu, ou s'ils désignent deux projets.</summary>
+    private static TicketReconnu? ProjetDeTicket(ContenuImporte contenu, ContexteClassement contexte)
+    {
+        if (contexte.PrefixesTickets.Count == 0 || contenu.Source != TypeSource.Mail)
+        {
+            return null;
+        }
+
+        var trouves = NaturesMail.Tickets(contenu)
+            .Select(t => (Cle: t, Prefixe: t[..t.LastIndexOf('-')]))
+            .Where(t => contexte.PrefixesTickets.ContainsKey(t.Prefixe.ToUpperInvariant()))
+            .ToList();
+        var projets = trouves.Select(t => contexte.PrefixesTickets[t.Prefixe.ToUpperInvariant()]).Distinct().ToList();
+        return projets.Count == 1 ? new TicketReconnu(projets[0], trouves[0].Cle, trouves[0].Prefixe) : null;
+    }
+
+    /// <summary>Le seul projet dont le nom (au moins trois lettres), le client ou un module est écrit dans l'objet.</summary>
+    private static ProjetClassable? ProjetNommeDansObjet(string objet, IReadOnlyList<ProjetClassable> projets)
+    {
+        var texte = Texte.Normaliser(objet ?? "");
+        if (texte.Length == 0)
+        {
+            return null;
+        }
+
+        var trouves = projets.Where(p => p.Alias.Prepend(p.Nom).Where(n => Texte.Normaliser(n).Length >= 3).Any(n => Compter(texte, n) > 0)).ToList();
+        return trouves.Count == 1 ? trouves[0] : null;
     }
 
     private sealed record Correspondance(ProjetClassable Projet, string MotCle, int Occurrences, bool ParRegle);

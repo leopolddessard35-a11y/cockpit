@@ -375,7 +375,7 @@ export function FormulaireProfil(props: Commun & { reglages: Reglages }) {
         aide="Elles distinguent vos mails envoyés des mails reçus, et vos collègues des clients." />
       <ChampTexte id="profil-facturation" champ="nomFacturation" libelle="Collègue qui facture (prénom)" info="Quand un PV est signé, Cockpit vous rappelle de lui dire de facturer, et prépare le message. Laisser vide si vous facturez vous-même." valeur={facturation} changer={setFacturation} aide="Par exemple : Julie" />
       <ChampChoix id="profil-rangement" champ="rangementAuto" libelle="Rangement automatique des mails à l'import" valeur={rangement} changer={setRangement}
-        info="Pour ne pas valider des milliers de mails un par un. « Sûrs » : le nom du projet est entre crochets dans l'objet, par exemple [ACF]. « Sûrs et probables » : s'y ajoutent les mails d'un fil déjà classé, d'une règle apprise ou du domaine d'un client à un seul projet. Le rangement classe sans créer ni tâche ni attente, et s'annule en bloc."
+        info="Pour ne pas valider des milliers de mails un par un. « Sûrs » : le nom du projet est entre crochets dans l'objet (par exemple [ACF]), ou un ticket Jira dont le préfixe est connu. « Sûrs et probables » : s'y ajoutent les mails d'un fil déjà classé, d'une règle apprise, du domaine d'un client à un seul projet, ou dont l'objet nomme le projet ou son client. Les mails du mois et du mois dernier créent leurs tâches (demandes, questions) ; les archives plus anciennes sont rangées sans action. Tout s'annule en bloc."
         options={[
           { valeur: "probables", libelle: "Sûrs et probables (recommandé)" },
           { valeur: "surs", libelle: "Sûrs seulement : projet entre crochets" },

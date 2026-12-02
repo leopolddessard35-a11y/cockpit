@@ -61,8 +61,8 @@ public sealed class RangementAutomatiqueTests : IDisposable
         Assert.Equal(2, _banc.Boite.AValider().Count);
         Assert.Equal(2, _banc.Base.Entrepot.ListerParProjet<Echange>(_banc.Portail.Id).Count);
         Assert.Single(_banc.Base.Entrepot.ListerParProjet<Echange>(_banc.Commandes.Id));
-        Assert.Empty(_banc.Base.Entrepot.ListerParProjet<Tache>(_banc.Portail.Id));
-        Assert.Empty(_banc.Base.Entrepot.Lister<Attente>());
+        // Mails du mois : leur demande (« valider avant le 10/12 ») devient une tâche ; l'archive, elle, n'en crée pas (voir plus bas).
+        Assert.NotEmpty(_banc.Base.Entrepot.ListerParProjet<Tache>(_banc.Portail.Id));
         Assert.NotEmpty(_banc.Base.Base.Recherche.Chercher("Avoirs"));
     }
 
@@ -218,5 +218,90 @@ public sealed class RangementAutomatiqueTests : IDisposable
 
         Assert.Single(_banc.Base.Base.Recherche.Chercher("avoirs"));
         Assert.Single(_banc.Base.Base.Recherche.Chercher("acomptes"));
+    }
+
+    private static (ContenuImporte, IReadOnlyDictionary<string, byte[]>) MailLe(int k, string objet, string de, DateTimeOffset date, string corps = "Bonjour, pouvez-vous valider le point avant le 10/12 ? Merci.") =>
+        (new ContenuImporte
+        {
+            Source = TypeSource.Mail, MessageId = $"<z{k}@exemple.example>", De = new Adresse("X", de), A = [new Adresse("Moi", Banc.Moi)],
+            Date = date, Objet = objet, Corps = corps,
+        }, new Dictionary<string, byte[]>());
+
+    [Fact]
+    public void Les_mails_d_avant_le_mois_dernier_sont_des_archives_ranges_sans_action_et_hors_de_la_vue_du_jour()
+    {
+        var maintenant = _banc.Base.Horloge.Maintenant;
+        var ancien = maintenant.AddMonths(-4);
+        var compte = Archive(MailLe(1, "[Portail Fournisseurs] Ancien", "a@cordier-logistique.example", ancien), MailLe(2, "Sans étiquette ancien", "z@autre.example", ancien),
+            MailLe(3, "[Portail Fournisseurs] Récent", "a@cordier-logistique.example", maintenant.AddDays(-3)));
+
+        var avant = VueBoiteEntree.Construire(_banc.Base.Entrepot, _banc.Boite, _banc.Base.Horloge);
+        Assert.Equal(2, avant.Archives);
+        Assert.Equal(1, avant.Total);                                          // seul le mail récent est dans la vue du jour
+        _banc.Boite.RangerLesSurs(compte.ImportId);
+
+        var taches = _banc.Base.Entrepot.ListerParProjet<Tache>(_banc.Portail.Id);
+        Assert.Single(taches);                                                  // seulement celle du mail récent
+        Assert.Equal(2, _banc.Base.Entrepot.ListerParProjet<Echange>(_banc.Portail.Id).Count);
+        var archives = VueBoiteEntree.Construire(_banc.Base.Entrepot, _banc.Boite, _banc.Base.Horloge, archives: true);
+        Assert.Equal("Sans étiquette ancien", Assert.Single(archives.Elements).Titre);
+        Assert.Empty(VueBoiteEntree.Construire(_banc.Base.Entrepot, _banc.Boite, _banc.Base.Horloge).Elements);
+    }
+
+    [Fact]
+    public void Une_notification_jira_est_rattachee_au_projet_par_le_prefixe_et_garde_ses_tickets()
+    {
+        _banc.Base.Entrepot.Enregistrer(new Tache { ProjetId = _banc.Portail.Id, Titre = "Ticket connu", ReferenceExterne = "AMS-5" });
+        var maintenant = _banc.Base.Horloge.Maintenant;
+        var compte = Archive(
+            MailLe(1, "[JIRA] (AMS-12) Mise à jour du ticket", "jira@aidimpact.atlassian.net", maintenant.AddDays(-1), "Le statut est passé à En cours."),
+            MailLe(2, "[JIRA] (XYZ-9) Autre ticket", "jira@aidimpact.atlassian.net", maintenant.AddDays(-1), "Commentaire ajouté."));
+
+        var element = _banc.Boite.AValider().Single(e => e.Contenu.Objet.Contains("AMS-12"));
+        Assert.Equal((NatureMail.NotificationJira, OrigineProposition.TicketJira), (element.Nature, element.Proposition.Origine));
+        Assert.Equal(["AMS-12"], element.Tickets);
+        Assert.Equal(_banc.Portail.Id, element.Proposition.ProjetId);
+
+        _banc.Boite.RangerLesSurs(compte.ImportId);
+
+        var echange = Assert.Single(_banc.Base.Entrepot.ListerParProjet<Echange>(_banc.Portail.Id));
+        Assert.Equal(["AMS-12"], echange.Tickets);
+        Assert.Equal("Notification Jira", echange.Nature);
+        Assert.Single(_banc.Boite.AValider());                                  // XYZ inconnu : reste à valider
+        Assert.Single(_banc.Base.Base.Recherche.Chercher("AMS"));
+    }
+
+    [Fact]
+    public void Apprend_le_domaine_du_client_sur_les_mails_surs_puis_reclasse_les_autres()
+    {
+        _banc.Base.Entrepot.Enregistrer(_banc.Base.Entrepot.Lire<Profil>(Profil.IdUnique)! with { RangementAuto = NiveauRangement.Probables });
+        var maintenant = _banc.Base.Horloge.Maintenant;
+        var compte = Archive(
+            MailLe(1, "[Gestion des commandes] Avoirs", "a@nouveau-client.example", maintenant.AddDays(-2)),
+            MailLe(2, "Une question sur la facture", "b@nouveau-client.example", maintenant.AddDays(-1)),
+            MailLe(3, "Offre promotionnelle", "pub@gmail.com", maintenant.AddDays(-1)));
+
+        var (ranges, _) = _banc.Boite.AppliquerAuto(compte.ImportId);
+
+        Assert.Equal(2, ranges);                                                // le sûr, puis le mail du même domaine
+        var client = _banc.Base.Entrepot.Lister<Client>().Single(c => c.Nom == "Maison Verdier");
+        Assert.Contains("nouveau-client.example", client.Domaines);
+        Assert.DoesNotContain("gmail.com", client.Domaines);                    // messagerie publique : jamais apprise
+        Assert.Equal(2, _banc.Base.Entrepot.ListerParProjet<Echange>(_banc.Commandes.Id).Count);
+        Assert.Equal("Offre promotionnelle", Assert.Single(_banc.Boite.AValider()).Contenu.Objet);
+    }
+
+    [Fact]
+    public void Le_rangement_apprend_aussi_le_prefixe_de_ticket_et_s_annule_avec_ses_apprentissages()
+    {
+        var maintenant = _banc.Base.Horloge.Maintenant;
+        var compte = Archive(MailLe(1, "[Portail Fournisseurs] Point sur AMS-77", "a@nouveau-client.example", maintenant.AddDays(-1)));
+
+        _banc.Boite.RangerLesSurs(compte.ImportId);
+
+        Assert.Contains(_banc.Base.Entrepot.Lister<RegleClassement>(), r => r is { Type: TypeCondition.PrefixeTicket, Valeur: "AMS" });
+        _banc.Boite.AnnulerRangementAutomatique();
+        Assert.DoesNotContain(_banc.Base.Entrepot.Lister<RegleClassement>(), r => r.Type == TypeCondition.PrefixeTicket);
+        Assert.DoesNotContain("nouveau-client.example", _banc.Base.Entrepot.Lister<Client>().Single(c => c.Nom == "Cordier Logistique").Domaines);
     }
 }
