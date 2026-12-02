@@ -223,7 +223,17 @@ public partial class MainWindow : Window
             };
         }
 
-        web.Navigate($"https://{Hote}/index.html");
+        // Après une mise à jour, l'interface affichée doit être celle du dossier « ui » de cette version, jamais une copie en cache.
+        try
+        {
+            await web.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache | CoreWebView2BrowsingDataKinds.CacheStorage);
+        }
+        catch (Exception e)
+        {
+            _journaliser("Cache de l'interface : " + e.Message);
+        }
+
+        web.Navigate($"https://{Hote}/index.html?v={App.Version()}");
     }
 
     private void Terminer(int code, string message)
