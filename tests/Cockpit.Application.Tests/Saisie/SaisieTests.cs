@@ -185,6 +185,48 @@ public sealed class SaisieTests : IDisposable
     }
 
     [Fact]
+    public void Ouvre_une_attente_client_quand_l_estimation_ou_le_devis_part_chez_le_client_et_la_ferme_ensuite()
+    {
+        var projet = Projet();
+        var lot = Guid.Parse(_saisie.EnregistrerLot(new SaisieLot(null, projet, "Lot RSF 2027-1", 0, 0, 0, Etape: "estimation")).Id!);
+        Assert.Empty(_b.Entrepot.Lister<Attente>());   // estimation interne : rien n'attend le client
+
+        var message = _saisie.EnregistrerLot(new SaisieLot(lot, projet, "Lot RSF 2027-1", 10, 0, 10, Etape: "validation")).Message;
+        var attente = Assert.Single(_b.Entrepot.Lister<Attente>());
+        Assert.Contains("Une attente client est ouverte", message, StringComparison.Ordinal);
+        Assert.Equal("Validation de l'estimation du lot « Lot RSF 2027-1 »", attente.Attendu);
+        Assert.Equal(lot, attente.LotId);
+        Assert.False(attente.Close);
+
+        _saisie.EnregistrerLot(new SaisieLot(lot, projet, "Lot RSF 2027-1", 10, 0, 10, Etape: "validation"));   // même étape : pas de doublon
+        Assert.Single(_b.Entrepot.Lister<Attente>());
+
+        _saisie.EnregistrerLot(new SaisieLot(lot, projet, "Lot RSF 2027-1", 10, 0, 10, Etape: "devis"));
+        var toutes = _b.Entrepot.Lister<Attente>();
+        Assert.True(toutes.Single(a => a.Attendu.StartsWith("Validation", StringComparison.Ordinal)).Close);
+        Assert.False(toutes.Single(a => a.Attendu.StartsWith("Signature", StringComparison.Ordinal)).Close);
+
+        _saisie.EnregistrerLot(new SaisieLot(lot, projet, "Lot RSF 2027-1", 10, 0, 10, Etape: "signe"));
+        Assert.All(_b.Entrepot.Lister<Attente>(), a => Assert.True(a.Close));
+    }
+
+    [Fact]
+    public void Compte_les_tickets_ouverts_d_un_lot_par_son_etiquette()
+    {
+        var projet = Projet();
+        _saisie.EnregistrerLot(new SaisieLot(null, projet, "Lot RSF 2027-1", 10, 0, 10, Etape: "estimation", Etiquette: "RSF_2027-1"));
+        foreach (var (titre, faite, etiquette) in new[] { ("A", false, "rsf_2027-1"), ("B", false, "AUTRE"), ("C", true, "RSF_2027-1"), ("D", false, "RSF_2027-1") })
+        {
+            _b.Entrepot.Enregistrer(new Tache { ProjetId = projet, Titre = titre, Faite = faite, Etiquettes = [etiquette] });
+        }
+
+        var lot = Assert.Single(_vues.Fiche(projet).Lots);
+
+        Assert.Equal("RSF_2027-1", lot.Etiquette);
+        Assert.Equal(2, lot.TicketsOuverts);   // A et D : B a une autre étiquette, C est faite
+    }
+
+    [Fact]
     public void Precise_si_un_avenant_compte_dans_le_budget()
     {
         var projet = Projet();

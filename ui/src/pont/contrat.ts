@@ -210,6 +210,10 @@ export interface Lot {
   majLe: DateIso;
   module: string | null;
   etape: EtapeLot;
+  /** Étiquette Jira qui regroupe les tickets du lot, par exemple « RSF_2027-1 ». */
+  etiquette: string | null;
+  /** Tickets encore ouverts qui portent cette étiquette. */
+  ticketsOuverts: number;
 }
 
 export interface AvenantFiche {
@@ -381,6 +385,7 @@ export interface SaisieLot {
   resteAFaire: number;
   module: string | null;
   etape: EtapeLot | null;
+  etiquette: string | null;
 }
 
 export interface SaisieAvenant {
@@ -461,7 +466,9 @@ export type Evenement =
   | { type: "relances.modifiees" }
   | { type: "import.termine"; nouveaux: number; doublons: number }
   | { type: "boite.modifiee" }
-  | { type: "donnees.modifiees"; projetId: string | null };
+  | { type: "donnees.modifiees"; projetId: string | null }
+  /** 9 h un jour ouvré, si rien n'a été importé aujourd'hui. */
+  | { type: "rappel.import"; message: string };
 
 export interface Pont {
   /** Nom de la source affiché en pied de barre latérale. */

@@ -136,24 +136,27 @@ export function FormulaireLot(props: Commun & { projetId: string; lot: Lot | nul
   const [module, setModule] = useState(l?.module ?? props.moduleParDefaut);
   const [libelle, setLibelle] = useState(l?.libelle ?? "");
   const [etape, setEtape] = useState<EtapeLot>(l?.etape ?? "souhaits");
+  const [etiquette, setEtiquette] = useState(l?.etiquette ?? "");
   const [prevu, setPrevu] = useState(texte(l?.prevu ?? 0));
   const [consomme, setConsomme] = useState(texte(l?.consomme ?? 0));
   const [reste, setReste] = useState(texte(l?.resteAFaire ?? 0));
   return (
     <PanneauFormulaire
       titre={l ? `Modifier « ${l.libelle} »` : "Ajouter un lot d'évolutions"}
-      sousTitre="En jours. Le lot suit le process : souhaits du client, estimation interne, validation du client, devis. Seuls les lots signés comptent dans l'enveloppe."
+      sousTitre="En jours. Le lot suit le process : souhaits du client, estimation interne, validation du client, devis. Seuls les lots signés comptent dans l'enveloppe. Une estimation à valider ou un devis transmis ouvre une attente client."
       fermer={props.fermer}
       supprimer={props.supprimer}
       apresEnregistrement={props.termine}
       enregistrer={() => props.pont.executer({
         type: "lot.enregistrer",
-        saisie: { id: l?.id ?? null, projetId: props.projetId, libelle, prevu: nombreOuZero(prevu), consomme: nombreOuZero(consomme), resteAFaire: nombreOuZero(reste), module: module || null, etape },
+        saisie: { id: l?.id ?? null, projetId: props.projetId, libelle, prevu: nombreOuZero(prevu), consomme: nombreOuZero(consomme), resteAFaire: nombreOuZero(reste), module: module || null, etape, etiquette: etiquette.trim() || null },
       })}
     >
       <ChampTexte id="lot-libelle" champ="libelle" libelle="Libellé" valeur={libelle} changer={setLibelle} aide="Par exemple : Lot d'évolutions AMS 2027-1" />
       <ChampChoix id="lot-etape" champ="etape" libelle="Étape" valeur={etape} changer={(v) => setEtape(v as EtapeLot)}
         options={ETAPES_LOT.map((e) => ({ valeur: e.valeur, libelle: e.libelle }))} />
+      <ChampTexte id="lot-etiquette" champ="etiquette" libelle="Étiquette Jira du lot" valeur={etiquette} changer={setEtiquette}
+        aide="Les tickets portant cette étiquette sont comptés dans le lot. Par exemple : RSF_2027-1" />
       <ChampModule id="lot-module" modules={props.modules} valeur={module} changer={setModule} />
       <div className="trio">
         <ChampTexte id="lot-prevu" champ="prevu" libelle="Prévu (chiffrage)" valeur={prevu} changer={setPrevu} />

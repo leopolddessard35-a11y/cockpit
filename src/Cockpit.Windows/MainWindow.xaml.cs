@@ -30,6 +30,20 @@ public partial class MainWindow : Window
         _pont = new RepartiteurPont(contexte, journaliser);
         _pont.Evenement += json => Dispatcher.BeginInvoke(() => Vue.CoreWebView2?.PostWebMessageAsJson(json));
         Loaded += async (_, _) => await InitialiserAsync();
+        // Rappel d'import de 9 h : vérifié chaque minute, une seule fois par jour ouvré.
+        var minuteur = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        minuteur.Tick += async (_, _) =>
+        {
+            try
+            {
+                await _pont.VerifierRappelAsync();
+            }
+            catch (Exception e)
+            {
+                _journaliser("Rappel : " + e);
+            }
+        };
+        minuteur.Start();
         Closed += (_, _) => _pont.Dispose();
     }
 

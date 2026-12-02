@@ -9,6 +9,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write   # publier la dernière version dans « Releases »
+
 jobs:
   construire:
     runs-on: windows-latest
@@ -34,7 +37,7 @@ jobs:
         run: dotnet test Cockpit.slnx -c Release
 
       - name: Paquet Windows autonome
-        run: dotnet publish src/Cockpit.Windows -c Release -r win-x64 --self-contained true -o publish
+        run: dotnet publish src/Cockpit.Windows -c Release -r win-x64 --self-contained true -p:Version=0.1.${{ github.run_number }} -o publish
 
       - name: Lancer l'application pour de vrai (fenêtre, interface, base chiffrée)
         shell: pwsh
@@ -63,3 +66,16 @@ jobs:
           name: Cockpit-win-x64
           path: Cockpit-win-x64.zip
           if-no-files-found: error
+
+      # Lien de téléchargement stable : Releases, « Dernière version ». Il est remplacé à chaque mise à jour validée.
+      - name: Publier la dernière version
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete derniere --yes --cleanup-tag 2>$null
+          gh release create derniere Cockpit-win-x64.zip `
+            --title "Dernière version (0.1.${{ github.run_number }})" `
+            --notes "Paquet Windows autonome, construit et vérifié sur Windows. Décompresser, puis lancer Cockpit.exe. Les données ne sont pas touchées par une mise à jour." `
+            --prerelease --target $env:GITHUB_SHA

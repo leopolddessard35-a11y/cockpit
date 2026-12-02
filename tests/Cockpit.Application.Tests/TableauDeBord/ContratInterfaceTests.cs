@@ -105,7 +105,7 @@ public partial class ContratInterfaceTests
         Assert.Equal(ChampsTs("Seuils"), ChampsCs(seuils));
         Assert.Equal(ChampsTs("FicheProjet"), ChampsCs(new FicheProjetVue("", "", "", "Libre", "run", ["AMS"], "actif", 0, [], null, seuils, resume, [], [], [], [], [])));
         Assert.Equal(ChampsTs("JalonFiche"), ChampsCs(new JalonSaisiVue("", "", "", "jalon", false, null)));
-        Assert.Equal(ChampsTs("Lot"), ChampsCs(new LotVue("", "", 0, 0, 0, "", null, "signe")));
+        Assert.Equal(ChampsTs("Lot"), ChampsCs(new LotVue("", "", 0, 0, 0, "", null, "signe", null, 0)));
         Assert.Equal(ChampsTs("AvenantFiche"), ChampsCs(new AvenantVue("", "", 0, false, "avenant")));
         Assert.Equal(ChampsTs("TacheFiche"), ChampsCs(new TacheVue("", "", null, "normale", false, null, null, null)));
         Assert.Equal(ChampsTs("ClientFiche"), ChampsCs(new ClientVue("", "", [], 3, 3, 0)));

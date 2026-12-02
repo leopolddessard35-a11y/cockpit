@@ -95,6 +95,18 @@ describe("Fiche projet", () => {
     expect(await screen.findByText("36 j consommés sur 45 j")).toBeInTheDocument();
   });
 
+  it("montre l'étape d'un lot et le nombre de tickets ouverts de son étiquette Jira", async () => {
+    const u = await ouvrirFiche("RSF");
+    await u.click(screen.getByRole("tab", { name: "Enveloppe" }));
+
+    const ligne = screen.getByRole("cell", { name: /Lot d'évolutions 2027-1/ }).closest("tr")!;
+    expect(ligne).toHaveTextContent("Estimation à valider par le client");
+    expect(ligne).toHaveTextContent("5 tickets ouverts");
+
+    await u.click(within(ligne).getByRole("button", { name: "Modifier Lot d'évolutions 2027-1" }));
+    expect(within(screen.getByRole("complementary", { name: /Modifier « Lot d'évolutions 2027-1 »/ })).getByLabelText("Étiquette Jira du lot")).toHaveValue("RSF_2027-1");
+  });
+
   it("n'affiche aucune enveloppe pour un projet en build", async () => {
     await ouvrirFiche("Agronutrition");
 

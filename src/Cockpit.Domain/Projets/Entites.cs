@@ -115,6 +115,9 @@ public sealed record LigneBudgetaire : IEntite
 
     /// <summary>Étape du lot d'évolutions ; un lot saisi avant cette décision est réputé signé, donc en cours de consommation.</summary>
     public EtapeLot Etape { get; init; } = EtapeLot.DevisSigne;
+
+    /// <summary>Étiquette Jira qui regroupe les tickets du lot (« RSF_2027-1 ») : elle permet de compter ses tickets (décision A43).</summary>
+    public string? Etiquette { get; init; }
 }
 
 /// <summary>Budget en plus du contrat initial : devis ou avenant (vocabulaire de l'utilisateur, décision A34).</summary>
@@ -169,6 +172,9 @@ public sealed record Tache : IEntite
     /// <summary>Statut lu dans l'outil de tickets, affiché tel quel.</summary>
     public string? StatutExterne { get; init; }
     public string? Module { get; init; }
+
+    /// <summary>Étiquettes du ticket d'origine ; l'une d'elles peut désigner un lot d'évolutions (décision A43).</summary>
+    public IReadOnlyList<string> Etiquettes { get; init; } = [];
 }
 
 public enum TypeEchange
@@ -218,6 +224,9 @@ public sealed record Attente : IEntite
 
     /// <summary>Référence du ticket dont le client doit valider la livraison (Jira, GLPI…).</summary>
     public string? ReferenceExterne { get; init; }
+
+    /// <summary>Lot d'évolutions dont l'estimation ou le devis attend le client : elle se ferme avec l'étape (décision A43).</summary>
+    public Guid? LotId { get; init; }
 }
 
 /// <summary>
@@ -233,6 +242,9 @@ public sealed record Profil : IEntite
     public IReadOnlyList<string> Adresses { get; init; } = [];
     public bool LundiPentecoteTravaille { get; init; }
     public bool FeriesAlsaceMoselle { get; init; }
+
+    /// <summary>Heure du rappel « Importer les mails du matin » (9 h par défaut, décision A43).</summary>
+    public TimeOnly HeureRappelImport { get; init; } = new(9, 0);
 }
 
 /// <summary>Préréglages de méthode (CDC §17). En phase 1, seul « Libre » est actif.</summary>

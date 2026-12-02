@@ -42,6 +42,7 @@ public sealed class ContexteCockpit : IDisposable
         Vues = new ServiceVues(Entrepot, horloge, Tableau);
         Import = new ServiceImport(Entrepot, Coffre, new LecteurFichiers(ocr), horloge, Bus, Calendrier);
         Boite = new ServiceBoiteEntree(Entrepot, horloge, Bus);
+        Rappel = new RappelImport(Entrepot, horloge, Calendrier);
     }
 
     public Emplacements Emplacements { get; }
@@ -58,6 +59,7 @@ public sealed class ContexteCockpit : IDisposable
     public ServiceVues Vues { get; }
     public ServiceImport Import { get; }
     public ServiceBoiteEntree Boite { get; }
+    public RappelImport Rappel { get; }
 
     /// <exception cref="BaseIllisibleException">Clé incorrecte ou base abîmée.</exception>
     public static ContexteCockpit Ouvrir(Emplacements emplacements, byte[] cle, IHorloge? horloge = null, IReconnaissanceTexte? ocr = null) =>

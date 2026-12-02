@@ -267,7 +267,7 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
                     <tbody>
                       {lots.map((l) => (
                         <tr key={l.id} className={l.consomme + l.resteAFaire > l.prevu ? "over" : ""}>
-                          <td>{l.libelle} {etiquetteModule(l.module)}</td><td><span className="tag">{libelleEtape(l.etape)}</span></td><td className="mono">{l.prevu}</td><td className="mono">{l.consomme}</td><td className="mono">{l.resteAFaire}</td><td className="mono t4">{jourMois(l.majLe)}</td>
+                          <td>{l.libelle} {etiquetteModule(l.module)}</td><td><span className="tag">{libelleEtape(l.etape)}</span>{l.etiquette && <span className="t4"> · {l.ticketsOuverts} {l.ticketsOuverts > 1 ? "tickets ouverts" : "ticket ouvert"}</span>}</td><td className="mono">{l.prevu}</td><td className="mono">{l.consomme}</td><td className="mono">{l.resteAFaire}</td><td className="mono t4">{jourMois(l.majLe)}</td>
                           <td><button className="btn btn-quiet" onClick={() => setFormulaire({ type: "lot", id: l.id })} aria-label={`Modifier ${l.libelle}`}>Modifier</button></td>
                         </tr>
                       ))}

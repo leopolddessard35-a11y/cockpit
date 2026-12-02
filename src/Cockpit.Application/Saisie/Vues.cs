@@ -16,7 +16,7 @@ public sealed record SeuilsVue(int SeuilAlerte, int SeuilCritique, int JoursEche
 
 public sealed record JalonSaisiVue(string Id, string Libelle, string Date, string Type, bool Atteint, string? Module);
 
-public sealed record LotVue(string Id, string Libelle, decimal Prevu, decimal Consomme, decimal ResteAFaire, string MajLe, string? Module, string Etape);
+public sealed record LotVue(string Id, string Libelle, decimal Prevu, decimal Consomme, decimal ResteAFaire, string MajLe, string? Module, string Etape, string? Etiquette, int TicketsOuverts);
 
 public sealed record AvenantVue(string Id, string Libelle, decimal Jours, bool Signe, string Nature);
 
@@ -93,7 +93,8 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
             entrepot.ListerParProjet<Jalon>(projetId).OrderBy(j => j.Date)
                 .Select(j => new JalonSaisiVue(j.Id.ToString(), j.Libelle, Iso(j.Date), j.Type == TypeEcheance.Livraison ? "livraison" : "jalon", j.Atteint, j.Module)).ToList(),
             entrepot.ListerParProjet<LigneBudgetaire>(projetId).OrderBy(l => l.Libelle, Alphabetique)
-                .Select(l => new LotVue(l.Id.ToString(), l.Libelle, l.Prevu, l.Consomme, l.ResteAFaire, Iso(l.MajLe), l.Module, ServiceSaisie.IdEtape(l.Etape))).ToList(),
+                .Select(l => new LotVue(l.Id.ToString(), l.Libelle, l.Prevu, l.Consomme, l.ResteAFaire, Iso(l.MajLe), l.Module, ServiceSaisie.IdEtape(l.Etape), l.Etiquette,
+                    l.Etiquette is null ? 0 : entrepot.ListerParProjet<Tache>(projetId).Count(t => !t.Faite && t.Etiquettes.Any(e => string.Equals(e, l.Etiquette, StringComparison.OrdinalIgnoreCase))))).ToList(),
             entrepot.ListerParProjet<Avenant>(projetId).OrderBy(a => a.Libelle, Alphabetique)
                 .Select(a => new AvenantVue(a.Id.ToString(), a.Libelle, a.Jours, a.Signe, a.Nature == NatureAvenant.Devis ? "devis" : "avenant")).ToList(),
             entrepot.ListerParProjet<Tache>(projetId)

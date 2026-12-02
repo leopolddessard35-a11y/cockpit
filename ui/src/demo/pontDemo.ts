@@ -342,9 +342,9 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
             throw new ErreurSaisie(`Une ligne « ${libelle} » existe déjà dans ce projet. La modifier, ou choisir un autre libellé.`, "libelle");
           }
           const existant = lots.find((l) => l.id === s.id);
-          const donnees = { projetId: s.projetId, libelle, prevu: s.prevu, consomme: s.consomme, resteAFaire: s.resteAFaire, majLe: AUJOURDHUI, module: moduleDe(s.projetId, s.module), etape: s.etape ?? existant?.etape ?? ("signe" as const) };
+          const donnees = { projetId: s.projetId, libelle, prevu: s.prevu, consomme: s.consomme, resteAFaire: s.resteAFaire, majLe: AUJOURDHUI, module: moduleDe(s.projetId, s.module), etape: s.etape ?? existant?.etape ?? ("signe" as const), etiquette: s.etiquette?.trim() || null };
           if (existant) Object.assign(existant, donnees);
-          else lots.push({ id: nouvelId("l"), ...donnees });
+          else lots.push({ id: nouvelId("l"), ticketsOuverts: 0, ...donnees });
           modifie(s.projetId);
           return ok(`« ${libelle} » enregistré : ${nombre(s.consomme)} j consommés sur ${nombre(s.prevu)} j.`, existant?.id ?? lots.at(-1)!.id);
         }

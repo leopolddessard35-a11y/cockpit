@@ -13,7 +13,7 @@ export const SIGNATURE = "Léopold";
 
 const HL: Record<NiveauSante, string> = { rouge: "Rouge", orange: "Orange", vert: "Vert" };
 
-interface LigneSource { libelle: string; prevu: number; consomme: number; resteAFaire: number; module: string | null; etape?: EtapeLot }
+interface LigneSource { libelle: string; prevu: number; consomme: number; resteAFaire: number; module: string | null; etape?: EtapeLot; etiquette?: string; ticketsOuverts?: number }
 interface Source {
   id: string; nom: string; client: string; mode: ModeProjet; modules: string[]; sante: NiveauSante; raison: string;
   ech: [string, string]; budgetInitial: number; lignes: LigneSource[]; maj: string; avenants: string;
@@ -78,7 +78,7 @@ const SOURCES: Source[] = [
     echanges: [["2026-11-25", "Envoyé", "Maquettes du suivi des essais", "Moi → Direction R&D"]] },
   { id: "p7", nom: "RSF", client: "Reporters sans frontières", mode: "run", modules: [], sante: "orange", raison: "Budget consommé à 90 % du prévu (27 j sur 30 j).",
     ech: ["2026-12-15", "COPIL semestriel"], budgetInitial: 0,
-    lignes: [{ libelle: "Lot d'évolutions 2026", prevu: 30, consomme: 27, resteAFaire: 6, module: null }, { libelle: "Lot d'évolutions 2027-1", prevu: 9, consomme: 0, resteAFaire: 9, module: null, etape: "validation" }], maj: "2026-11-27", avenants: "aucun",
+    lignes: [{ libelle: "Lot d'évolutions 2026", prevu: 30, consomme: 27, resteAFaire: 6, module: null }, { libelle: "Lot d'évolutions 2027-1", prevu: 9, consomme: 0, resteAFaire: 9, module: null, etape: "validation", etiquette: "RSF_2027-1", ticketsOuverts: 5 }], maj: "2026-11-27", avenants: "aucun",
     since: "2 échanges importés, 3 tickets traités.", blocage: "Aucun.", adecider: "Aucune question ouverte.", attente: "Estimation du lot 2027-1 transmise le 27/11, en attente de validation (2 jours ouvrés).",
     decisions: ["Accès des partenaires en lecture seule validé (20/11)."],
     echanges: [["2026-11-30", "Reçu", "Ticket 3381 – droits de lecture des partenaires", "Responsable administratif"], ["2026-11-24", "Envoyé", "Ordre du jour du COPIL semestriel", "Moi → Responsable administratif"]] },
@@ -110,7 +110,7 @@ function budget(s: Source): Budget {
 const RANG: Record<NiveauSante, number> = { rouge: 0, orange: 1, vert: 2 };
 
 /** Lignes budgétaires de démonstration avec leur module (lot d'évolutions par module). */
-export const LIGNES = SOURCES.flatMap((s) => s.lignes.map((l, i) => ({ id: `${s.id}-l${i + 1}`, projetId: s.id, majLe: s.maj, ...l, etape: l.etape ?? ("signe" as EtapeLot) })));
+export const LIGNES = SOURCES.flatMap((s) => s.lignes.map((l, i) => ({ id: `${s.id}-l${i + 1}`, projetId: s.id, majLe: s.maj, ...l, etape: l.etape ?? ("signe" as EtapeLot), etiquette: l.etiquette ?? null, ticketsOuverts: l.ticketsOuverts ?? 0 })));
 
 export const PROJETS: ProjetResume[] = SOURCES
   .slice()

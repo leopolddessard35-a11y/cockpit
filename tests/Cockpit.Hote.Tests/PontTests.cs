@@ -186,3 +186,60 @@ public sealed class PontTests : IDisposable
         Assert.Single(_p.Contexte.Sauvegardes.Lister());
     }
 }
+
+/// <summary>Rappel d'import : 9 h un jour ouvré, une seule fois, sauf si un import a déjà eu lieu (décision A43).</summary>
+public sealed class RappelImportTests : IDisposable
+{
+    private readonly Poste _p = new();
+
+    public void Dispose() => _p.Dispose();
+
+    private static DateTimeOffset A(string jourHeure) => DateTimeOffset.Parse(jourHeure + "+01:00", System.Globalization.CultureInfo.InvariantCulture);
+
+    [Fact]
+    public async Task Se_declenche_a_9_h_et_pas_a_8_h_45()
+    {
+        _p.Horloge.Maintenant = A("2026-12-02T08:45:00");
+        Assert.False(await _p.Pont.VerifierRappelAsync());
+
+        _p.Horloge.Maintenant = A("2026-12-02T08:59:59");
+        Assert.False(await _p.Pont.VerifierRappelAsync());
+
+        _p.Horloge.Maintenant = A("2026-12-02T09:00:00");
+        Assert.True(await _p.Pont.VerifierRappelAsync());
+        Assert.Contains(_p.Evenements, e => e["evenement"]!["type"]!.GetValue<string>() == "rappel.import");
+    }
+
+    [Fact]
+    public async Task Ne_se_repete_pas_dans_la_journee()
+    {
+        _p.Horloge.Maintenant = A("2026-12-02T09:00:00");
+        Assert.True(await _p.Pont.VerifierRappelAsync());
+
+        _p.Horloge.Maintenant = A("2026-12-02T09:01:00");
+        Assert.False(await _p.Pont.VerifierRappelAsync());
+        _p.Horloge.Maintenant = A("2026-12-02T14:00:00");
+        Assert.False(await _p.Pont.VerifierRappelAsync());
+    }
+
+    [Theory]
+    [InlineData("2026-12-05T09:30:00")]   // samedi
+    [InlineData("2026-12-25T09:30:00")]   // Noël
+    public async Task Ne_se_declenche_ni_le_week_end_ni_un_jour_ferie(string quand)
+    {
+        _p.Horloge.Maintenant = A(quand);
+
+        Assert.False(await _p.Pont.VerifierRappelAsync());
+    }
+
+    [Fact]
+    public async Task Ne_se_declenche_pas_si_un_import_a_deja_eu_lieu_aujourd_hui()
+    {
+        _p.Horloge.Maintenant = A("2026-12-02T08:30:00");
+        await _p.Appeler("importerTexte", new { texte = "Bonjour, un petit message." });
+
+        _p.Horloge.Maintenant = A("2026-12-02T09:05:00");
+
+        Assert.False(await _p.Pont.VerifierRappelAsync());
+    }
+}

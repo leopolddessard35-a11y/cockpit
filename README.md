@@ -46,7 +46,7 @@ Aucun droit d'administrateur n'est nécessaire : Cockpit n'écrit que dans le pr
 
 **Prérequis du PC** : Windows 10 (version 1903 ou plus récente) ou Windows 11, 64 bits, et le composant **Microsoft Edge WebView2 Runtime** (présent par défaut sur Windows 11 et sur la plupart des Windows 10 avec Edge ; sinon, le demander au support informatique).
 
-1. Télécharger le paquet `Cockpit-win-x64.zip`. Il est produit à chaque modification par GitHub, sur un vrai Windows : ouvrir l'onglet **Actions** du dépôt, choisir la dernière exécution verte « Windows », puis télécharger **Cockpit-win-x64** en bas de page (section *Artifacts*).
+1. Télécharger **Cockpit-win-x64.zip** depuis la page **Releases** du dépôt, version « Dernière version » : https://github.com/leopolddessard35-a11y/cockpit/releases/tag/derniere (il faut être connecté à GitHub avec un compte ayant accès au dépôt). Chaque version est construite et vérifiée sur un vrai Windows avant d'être publiée.
 2. Clic droit sur le zip, **Propriétés**, cocher **Débloquer** si la case existe, puis **Extraire tout** dans un dossier de votre choix, par exemple `C:\Users\<vous>\Cockpit-app`. Ne pas le placer dans un dossier synchronisé (OneDrive) : l'application écrit à côté de lui.
 3. Lancer **Cockpit.exe**.
 
@@ -63,6 +63,16 @@ Où sont les données (aucune ne quitte le poste) :
 | Journal des erreurs | `%LOCALAPPDATA%\Cockpit\journal.log` |
 
 **Si Windows ou l'antivirus bloque l'exécutable** (il n'est pas signé numériquement) : demander au support informatique d'autoriser `Cockpit.exe`, ou de le signer. **Ne perdez pas `cle.bin`** : sans elle, la base est illisible. Elle n'est lisible que par votre compte Windows ; pour changer de PC, restaurer une sauvegarde n'est donc possible qu'avec la clé de l'ancien poste (la synchronisation entre postes arrive en phase 4).
+
+### Mises à jour
+
+Cockpit ne se met pas à jour tout seul et ne fait **aucun appel réseau** pour le savoir (règle du cahier des charges). Pour passer à la dernière version :
+
+1. Fermer Cockpit.
+2. Télécharger le nouveau zip depuis la page Releases (le numéro de version figure dans le titre de la fenêtre et de la release).
+3. Extraire le zip **par-dessus l'ancien dossier**, en remplaçant les fichiers, puis relancer **Cockpit.exe**.
+
+Vos données ne sont jamais touchées par ce remplacement : elles sont dans `%LOCALAPPDATA%\Cockpit`, pas dans le dossier de l'application. Au premier lancement d'une nouvelle version, Cockpit copie d'abord la base (déjà chiffrée) et la clé dans `%LOCALAPPDATA%\Cockpit\Sauvegardes\avant-mise-a-jour-…`, puis applique les évolutions de schéma si besoin. Une version plus ancienne refuse d'ouvrir une base créée par une version plus récente, avec un message clair, sans la modifier. La mise à jour automatique (paquet MSIX signé) est prévue en phase 4.
 
 Pour produire le paquet soi-même : `pwsh scripts/publier-windows.ps1` (SDK .NET 10 et Node.js 22 requis).
 
@@ -172,12 +182,12 @@ Lancer l'application Windows depuis les sources (sur Windows, après `npm run bu
 - **Design en verre façon macOS 27** (décision A36) : tuiles translucides, barre latérale flottante, onglets segmentés, thèmes clair et sombre, replis opaques (réglage « moins de transparence », contraste élevé), contraste AA vérifié par test. Vocabulaire de l'utilisateur : MEP, PV, devis, avenant ; exports Jira reconnus (A34).
 - **Modules et mode** (décision A32) : un projet par client, découpé en modules (AMS et PIFI pour ACF), mode Run ou Build ; filtre par module dans la fiche ; données de démonstration sur les 8 clients AidPortfolio (A33, A40).
 - **Projets en run** (décisions A28 à A31) : tâches en retard prises en compte dans la santé (orange, rouge si prioritaire, réglable par projet) ; export de tickets (GLPI, Jira, ServiceNow…) importé en tâches, mises à jour au réimport.
-- **Tests** : 323 tests .NET (188 domaine, 45 infrastructure, 74 application, 16 hôte) et 60 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
+- **Tests** : 333 tests .NET (188 domaine, 45 infrastructure, 76 application, 24 hôte) et 61 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
 
 - **Écrans de saisie** : fiche projet (vue d'ensemble, planning des jalons et livraisons, to-dos avec saisie rapide, budget par lot d'évolutions et avenants, échanges), création et modification de projet (méthode, statut, seuils de santé, mots-clés d'import, lien Claude), réglages (profil et adresses, calendrier et congés avec demi-journées, clients, projets terminés ou archivés, règles de classement, journal des imports annulables), recherche plein texte dans la palette Ctrl+K. Une échéance posée un jour non ouvré est signalée avec le jour ouvré précédent à proposer (CDC §16). Les erreurs s'affichent sous le champ concerné ; les suppressions sont annulables.
 
 ### Reste à faire en phase 1
-- **Hôte Windows** : fenêtre WPF + WebView2 verrouillée sur l'interface locale, pont .NET ↔ interface (testé de bout en bout sur base chiffrée), clé protégée par DPAPI, OCR `Windows.Media.Ocr`, sauvegarde chiffrée quotidienne au lancement : **vérifiés à chaque modification sur un vrai Windows (GitHub) : l'application se lance, crée sa clé et sa base chiffrée, charge l'interface et la fait lire la base. Pas encore essayés à la main : OCR des captures, glisser-déposer, Ctrl+V, utilisation prolongée**. Restent à faire : dossier de dépôt surveillé, raccourci global Ctrl+Alt+N, verrouillage après inactivité, rappel d'import de 8 h 45, Mica, relances (phase 3).
+- **Hôte Windows** : fenêtre WPF + WebView2 verrouillée sur l'interface locale, pont .NET ↔ interface (testé de bout en bout sur base chiffrée), clé protégée par DPAPI, OCR `Windows.Media.Ocr`, sauvegarde chiffrée quotidienne au lancement : **vérifiés à chaque modification sur un vrai Windows (GitHub) : l'application se lance, crée sa clé et sa base chiffrée, charge l'interface et la fait lire la base. Pas encore essayés à la main : OCR des captures, glisser-déposer, Ctrl+V, utilisation prolongée**. Rappel d'import à 9 h (jour ouvré, une fois, seulement si rien n'a été importé), valable tant que l'application est ouverte. Restent à faire : dossier de dépôt surveillé, raccourci global Ctrl+Alt+N, verrouillage après inactivité, Mica, relances (phase 3).
 
 ### Écarts encore ouverts
 - M6 : un clic sur le bandeau du tableau de bord ouvre la vue correspondante, comme dans la maquette. Le CDC prévoit plutôt un filtre de la vue ; à trancher.

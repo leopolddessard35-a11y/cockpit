@@ -245,6 +245,7 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
         {
             Module = module,
             Etape = etape,
+            Etiquette = string.IsNullOrWhiteSpace(s.Etiquette) ? null : s.Etiquette.Trim(),
             Libelle = libelle,
             Prevu = s.Prevu,
             Consomme = s.Consomme,
@@ -252,8 +253,37 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
             MajLe = horloge.Aujourdhui,
         };
         entrepot.Enregistrer(ligne);
+        var attente = SuivreAttenteDuLot(ligne);
         Modifie(projet.Id);
-        return new ResultatSaisie($"« {libelle} » enregistré : {Formats.Nombre(s.Consomme)} j consommés sur {Formats.Nombre(s.Prevu)} j.", ligne.Id.ToString());
+        return new ResultatSaisie($"« {libelle} » enregistré : {Formats.Nombre(s.Consomme)} j consommés sur {Formats.Nombre(s.Prevu)} j.{attente}", ligne.Id.ToString());
+    }
+
+    /// <summary>
+    /// Une estimation à valider ou un devis transmis attend le client : une attente s'ouvre toute seule, relancée comme les autres.
+    /// Elle se ferme dès que le lot change d'étape (décision A43). Renvoie une phrase pour le message de confirmation.
+    /// </summary>
+    private string SuivreAttenteDuLot(LigneBudgetaire lot)
+    {
+        var ouvertes = entrepot.ListerParProjet<Attente>(lot.ProjetId).Where(a => a.LotId == lot.Id && !a.Close).ToList();
+        var attendu = lot.Etape switch
+        {
+            EtapeLot.EstimationAValider => $"Validation de l'estimation du lot « {lot.Libelle} »",
+            EtapeLot.DevisTransmis => $"Signature du devis du lot « {lot.Libelle} »",
+            _ => null,
+        };
+
+        foreach (var a in ouvertes.Where(a => attendu is null || a.Attendu != attendu))
+        {
+            entrepot.Enregistrer(a with { Close = true });
+        }
+
+        if (attendu is null || ouvertes.Any(a => a.Attendu == attendu))
+        {
+            return "";
+        }
+
+        entrepot.Enregistrer(new Attente { ProjetId = lot.ProjetId, LotId = lot.Id, Attendu = attendu, EnvoyeLe = horloge.Aujourdhui });
+        return " Une attente client est ouverte : elle sera relancée.";
     }
 
     public ResultatSaisie EnregistrerAvenant(SaisieAvenant s)

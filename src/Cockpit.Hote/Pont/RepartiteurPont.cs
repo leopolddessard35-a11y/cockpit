@@ -52,6 +52,32 @@ public sealed class RepartiteurPont : IDisposable
         }
     }
 
+    /// <summary>
+    /// À appeler toutes les minutes : pousse le rappel d'import de 9 h vers l'interface s'il est dû.
+    /// Renvoie vrai si un rappel a été envoyé.
+    /// </summary>
+    public async Task<bool> VerifierRappelAsync()
+    {
+        string? texte;
+        await _un.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            texte = _ctx.Rappel.Verifier();
+        }
+        finally
+        {
+            _un.Release();
+        }
+
+        if (texte is null)
+        {
+            return false;
+        }
+
+        Evenement?.Invoke(new JsonObject { ["evenement"] = new JsonObject { ["type"] = "rappel.import", ["message"] = texte } }.ToJsonString(Json));
+        return true;
+    }
+
     /// <summary>Traite une requête et renvoie la réponse JSON. Ne lève jamais : toute erreur devient une réponse.</summary>
     public async Task<string> TraiterAsync(string requete)
     {

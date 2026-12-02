@@ -33,8 +33,14 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        var version = Version();
         try
         {
+            if (MiseAJour.SauvegarderAvantMiseAJour(emplacements, version) is { } copie)
+            {
+                Journaliser(emplacements, $"Nouvelle version {version} : copie de sécurité de la base dans {copie}");
+            }
+
             var cle = new GestionnaireCle(emplacements.Racine, new ProtecteurDpapi()).ObtenirOuCreer();
             _contexte = ContexteCockpit.Ouvrir(emplacements, cle, ocr: new ReconnaissanceTexteWindows());
             Array.Clear(cle);
@@ -48,7 +54,7 @@ public partial class App : System.Windows.Application
         }
 
         var verification = e.Args.Contains("--verifier", StringComparer.OrdinalIgnoreCase);
-        var fenetre = new MainWindow(_contexte, emplacements, m => Journaliser(emplacements, m), verification);
+        var fenetre = new MainWindow(_contexte, emplacements, m => Journaliser(emplacements, m), verification) { Title = $"Cockpit {version}" };
         MainWindow = fenetre;
         fenetre.Show();
 
@@ -72,6 +78,12 @@ public partial class App : System.Windows.Application
         _instanceUnique?.Dispose();
         base.OnExit(e);
     }
+
+    /// <summary>Numéro de version du paquet (« 0.1.12 »), sans l'empreinte de compilation.</summary>
+    internal static string Version() =>
+        (System.Reflection.Assembly.GetExecutingAssembly()
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "0.0.0").Split('+')[0];
 
     internal static void Afficher(string message) =>
         MessageBox.Show(message, "Cockpit", MessageBoxButton.OK, MessageBoxImage.Information);

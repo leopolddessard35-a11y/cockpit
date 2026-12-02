@@ -75,6 +75,8 @@ export function App({ pont }: { pont: Pont }) {
   const [filtre, setFiltre] = useState<string | null>(null);
   const contenu = useRef<HTMLElement>(null);
   const boite = useBoite(pont);
+  // Rappel de 9 h : « Importer les mails du matin » (CDC §10).
+  useEffect(() => pont.abonner((e) => { if (e.type === "rappel.import") notifier(e.message); }), [pont, notifier]);
   const [traites, setTraites] = useState(0);
   const [erreursImport, setErreursImport] = useState<string[]>([]);
   const [creation, setCreation] = useState<Referentiel | null>(null);

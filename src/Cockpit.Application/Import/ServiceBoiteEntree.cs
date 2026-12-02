@@ -325,6 +325,7 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
                     Faite = faite,
                     FaiteLe = faite ? existante.FaiteLe ?? aujourdhui : null,
                     Module = module ?? existante.Module,
+                    Etiquettes = ticket.Etiquettes ?? existante.Etiquettes,
                 };
                 if (miseAJour != existante)
                 {
@@ -343,6 +344,7 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
                     ReferenceExterne = ticket.Reference,
                     StatutExterne = ticket.Statut,
                     Module = module,
+                    Etiquettes = ticket.Etiquettes ?? [],
                     EchangeSourceId = echangeId,
                 }, effets);
                 touchees++;
