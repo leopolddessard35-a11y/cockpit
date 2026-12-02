@@ -12,7 +12,7 @@
     <RootNamespace>Cockpit.Windows</RootNamespace>
     <AssemblyName>Cockpit</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon></ApplicationIcon>
+    <ApplicationIcon>Assets\cockpit.ico</ApplicationIcon>
     <!--
       Windows 10 1903 (18362) et plus. Une cible 19041 ferait tirer par MsgReader (via Maui.Graphics) tout le
       Windows App SDK, plus de 100 Mo inutiles ; WinRT (OCR) est disponible dès cette version.
@@ -24,6 +24,10 @@
     <Company>AidImpact</Company>
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Icône de la fenêtre et de la barre des tâches (celle de l'exécutable vient d'ApplicationIcon). Source : assets/logo/cockpit.svg -->
+    <Resource Include="Assets\cockpit.ico" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3485.44" />
   </ItemGroup>

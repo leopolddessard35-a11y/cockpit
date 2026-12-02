@@ -74,6 +74,10 @@ Cockpit lit des fichiers `.msg` (Outlook classique) et `.eml` (nouvel Outlook), 
 
 Par prudence, importer **client par client et par période, environ 1 000 mails à la fois** : 1 000 mails s'importent en une dizaine de secondes, mais chacun est ensuite à valider dans la boîte d'entrée (Entrée accepte la proposition de projet). Un import peut être annulé en bloc pendant 30 jours (Réglages, Imports).
 
+### Logo et icône
+
+Le logo (carré bleu d'action avec un cadran de tableau de bord) est dessiné dans `assets/logo/cockpit.svg`. Il sert d'icône à `Cockpit.exe`, à la fenêtre et à la barre des tâches (`src/Cockpit.Windows/Assets/cockpit.ico`, 7 tailles de 16 à 256 px) et de marque dans la barre latérale (`ui/src/composants/Logo.tsx`). Pour mettre le logo de l'entreprise : remplacer `cockpit.ico` par un fichier `.ico` multi-tailles et le dessin de `Logo.tsx`, puis relancer la construction. Windows garde les icônes en cache : après une mise à jour, l'ancienne icône peut rester affichée sur un raccourci ou dans la barre des tâches ; supprimer puis recréer le raccourci, ou redémarrer l'Explorateur, la renouvelle.
+
 ### Mises à jour
 
 Cockpit ne se met pas à jour tout seul et ne fait **aucun appel réseau** pour le savoir (règle du cahier des charges). Pour passer à la dernière version :

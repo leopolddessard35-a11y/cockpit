@@ -2,6 +2,7 @@ import type { ProjetResume } from "../pont/contrat";
 import { LIBELLE_SANTE } from "../format";
 import { Icone, type NomIcone } from "./Icones";
 import { PointSante } from "./Sante";
+import { Logo } from "./Logo";
 
 export type Ecran = "aujourdhui" | "tableau" | "boite" | "reunion" | "relances" | "fiche" | "reglages";
 
@@ -48,7 +49,7 @@ export function BarreLaterale(props: {
   return (
     <aside className="side" aria-label="Navigation principale">
       <div className="brand">
-        <span className="brand-mark" aria-hidden="true" />
+        <Logo />
         <span>Cockpit</span>
       </div>
       <nav style={{ display: "flex", flexDirection: "column", gap: 4 }} aria-label="Vues">{haut.map(bouton)}</nav>
