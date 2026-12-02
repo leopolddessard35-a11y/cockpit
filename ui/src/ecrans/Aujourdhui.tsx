@@ -87,7 +87,7 @@ export function Aujourdhui(props: {
       <section className="sec" aria-label="Navigation par projet">
         <div className="sec-head">
           <h2 className="t2">Naviguer par projet</h2>
-          <span className="t4">L'anneau indique le budget consommé</span>
+          <span className="t4">L'anneau indique l'enveloppe consommée (projets en run)</span>
         </div>
         <div className="pnav" role="group" aria-label="Filtrer par projet">
           <button className={`tile tile-all${pf ? "" : " on"}`} aria-pressed={!pf} onClick={() => props.filtrer(null)}>Tous les projets</button>
@@ -96,18 +96,18 @@ export function Aujourdhui(props: {
               key={p.id}
               className={`tile${pf === p.id ? " on" : ""}`}
               aria-pressed={pf === p.id}
-              aria-label={`${p.nom}, santé ${LIBELLE_SANTE[p.sante.niveau].toLowerCase()}, budget à ${p.budget.pourcentage} %`}
+              aria-label={`${p.nom}, santé ${LIBELLE_SANTE[p.sante.niveau].toLowerCase()}${p.suiviEnveloppe ? `, enveloppe à ${p.budget.pourcentage} %` : ""}`}
               onClick={() => props.filtrer(pf === p.id ? null : p.id)}
             >
               <svg className="mini" viewBox="0 0 36 36" aria-hidden="true">
                 <circle className="m-bg" cx="18" cy="18" r="14" />
-                <circle className="m-fg" cx="18" cy="18" r="14" style={{ strokeDasharray: `${((Math.min(p.budget.pourcentage, 100) / 100) * 87.96).toFixed(1)} 88` }} />
+                {p.suiviEnveloppe && <circle className="m-fg" cx="18" cy="18" r="14" style={{ strokeDasharray: `${((Math.min(p.budget.pourcentage, 100) / 100) * 87.96).toFixed(1)} 88` }} />}
               </svg>
               <span className="tile-t">
                 <span className="tile-n">{p.nom}</span>
                 <span className="t4" style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <PointSante sante={p.sante} />
-                  {LIBELLE_SANTE[p.sante.niveau]} · budget {p.budget.pourcentage} %
+                  {LIBELLE_SANTE[p.sante.niveau]}{p.suiviEnveloppe ? ` · enveloppe ${p.budget.pourcentage} %` : ""}
                 </span>
               </span>
             </button>

@@ -203,4 +203,40 @@ public sealed class TableauDeBordTests : IDisposable
         Assert.Equal(8, vue.Projets.Count);
         Assert.True(chrono.ElapsedMilliseconds < 1000, $"Tableau de bord construit en {chrono.ElapsedMilliseconds} ms (exigence : moins de 1 000 ms).");
     }
+
+    [Fact]
+    public void Un_projet_en_build_n_a_ni_suivi_d_enveloppe_ni_alerte_budgetaire()
+    {
+        var run = new Projet { Nom = "Run", ClientId = _cordier.Id, Mode = ModeProjet.Run, BudgetInitial = 10 };
+        var build = new Projet { Nom = "Build", ClientId = _cordier.Id, Mode = ModeProjet.Build, BudgetInitial = 10 };
+        _b.Entrepot.Enregistrer(run);
+        _b.Entrepot.Enregistrer(build);
+        foreach (var p in new[] { run, build })
+        {
+            Ligne(p, 10, 12, 0);   // 120 % consommé
+        }
+
+        var projets = _service.Construire().Projets.ToDictionary(p => p.Nom);
+
+        Assert.True(projets["Run"].SuiviEnveloppe);
+        Assert.Equal("rouge", projets["Run"].Sante.Niveau);
+        Assert.False(projets["Build"].SuiviEnveloppe);
+        Assert.Equal("vert", projets["Build"].Sante.Niveau);
+    }
+
+    [Fact]
+    public void Seuls_les_lots_signes_comptent_dans_l_enveloppe()
+    {
+        var p = new Projet { Nom = "RSF", ClientId = _cordier.Id, Mode = ModeProjet.Run };
+        _b.Entrepot.Enregistrer(p);
+        Ligne(p, 30, 27, 6);
+        _b.Entrepot.Enregistrer(new LigneBudgetaire { ProjetId = p.Id, Libelle = "Lot 2027-1", Prevu = 9, ResteAFaire = 9, MajLe = J("2026-11-27"), Etape = EtapeLot.EstimationAValider });
+
+        var budget = _service.Construire().Projets.Single().Budget;
+
+        Assert.Equal(30, budget.Prevu);
+        Assert.Equal(27, budget.Consomme);
+        Assert.Equal(90, budget.Pourcentage);
+        Assert.Single(budget.Lignes);
+    }
 }

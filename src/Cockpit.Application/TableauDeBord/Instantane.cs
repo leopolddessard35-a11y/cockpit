@@ -32,6 +32,7 @@ public sealed record ProjetResumeVue(
     SanteVue Sante,
     EcheanceVue? ProchaineEcheance,
     BudgetVue Budget,
+    bool SuiviEnveloppe,
     string DepuisLundi,
     string Blocage,
     string ADecider,

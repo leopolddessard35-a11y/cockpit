@@ -49,7 +49,8 @@ public sealed class ServiceTableauDeBord(IEntrepot entrepot, IHorloge horloge, F
 
             var situation = new SituationProjet
             {
-                Budget = new BudgetProjet(budget.Prevu, 0, budget.Consomme),
+                // Un projet en build est estimé et vendu tel quel : aucun suivi de budget, donc aucune alerte budgétaire (décision A41).
+                Budget = projet.Mode == ModeProjet.Build ? new BudgetProjet(0, 0, 0) : new BudgetProjet(budget.Prevu, 0, budget.Consomme),
                 Echeances = jalons.Select(j => new EcheanceProjet(j.Libelle, j.Date, j.Type,
                     ouvertes.Count(t => t.Echeance is { } e && e <= j.Date), j.Atteint)).ToList(),
                 Attentes = attentes.Select(a => new AttenteClient(a.Attendu, a.EnvoyeLe, client?.DelaiRelanceJoursOuvres ?? 3,
@@ -69,6 +70,7 @@ public sealed class ServiceTableauDeBord(IEntrepot entrepot, IHorloge horloge, F
                 new SanteVue(sante.Niveau.ToString().ToLowerInvariant(), sante.Raison, sante.InfoBulle),
                 prochaine is null ? null : new EcheanceVue(Iso(prochaine.Date), prochaine.Libelle),
                 budget,
+                projet.Mode != ModeProjet.Build,
                 DepuisLundi(echanges, tachesProjet, lundi, horloge),
                 Blocage(ouvertes, aujourdhui),
                 "Aucune question ouverte.",
@@ -134,7 +136,9 @@ public sealed class ServiceTableauDeBord(IEntrepot entrepot, IHorloge horloge, F
 
     private BudgetVue Budget(Projet projet)
     {
-        var lignes = entrepot.ListerParProjet<LigneBudgetaire>(projet.Id).OrderBy(l => l.Libelle, StringComparer.CurrentCulture).ToList();
+        // Seuls les lots dont le devis est signé comptent dans l'enveloppe : un lot en estimation ou en attente de validation n'est pas encore acté (décision A41).
+        var lignes = entrepot.ListerParProjet<LigneBudgetaire>(projet.Id).Where(l => l.Etape == EtapeLot.DevisSigne)
+            .OrderBy(l => l.Libelle, StringComparer.CurrentCulture).ToList();
         var avenants = entrepot.ListerParProjet<Avenant>(projet.Id);
         var signes = avenants.Where(a => a.Signe).ToList();
         var initial = projet.BudgetInitial > 0 ? projet.BudgetInitial : lignes.Sum(l => l.Prevu);

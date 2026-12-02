@@ -33,10 +33,12 @@ export function TableauDeBord(props: {
     return date.toISOString().slice(0, 10);
   })();
   const feries = d.feries.filter((f) => position(f.date) >= 0 && position(f.date) <= 100);
+  // Seuls les projets en run ont une enveloppe à suivre ; un projet en build est estimé et vendu tel quel.
   const budgets = d.projets
+    .filter((p) => p.suiviEnveloppe)
     .slice()
     .sort((a, b) => (tri === "ecart" ? b.budget.ecartPourcent - a.budget.ecartPourcent : a.nom.localeCompare(b.nom, "fr")));
-  const majBudgets = d.projets.map((p) => p.budget.majLe).filter((x): x is string => !!x).sort().at(-1);
+  const majBudgets = budgets.map((p) => p.budget.majLe).filter((x): x is string => !!x).sort().at(-1);
 
   const exporter = () => {
     const lignes = [["Projet", "Prévu (j)", "Consommé (j)", "%", "Reste à faire (j)", "Projection (j)", "Écart (j)", "Écart (%)"]];
@@ -70,7 +72,7 @@ export function TableauDeBord(props: {
                 className="link"
                 style={{ color: "var(--text)", display: "flex", flexDirection: "column", gap: 4, width: "100%" }}
                 onClick={() => props.ouvrirPanneau(p.id)}
-                aria-label={`${p.nom}, ${p.client}, santé ${LIBELLE_SANTE[p.sante.niveau].toLowerCase()}, budget à ${p.budget.pourcentage} %. Ouvrir l'aperçu`}
+                aria-label={`${p.nom}, ${p.client}, santé ${LIBELLE_SANTE[p.sante.niveau].toLowerCase()}, ${p.suiviEnveloppe ? `, enveloppe à ${p.budget.pourcentage} %` : ""}. Ouvrir l'aperçu`}
               >
                 <span className="t2" style={{ minWidth: 0 }}>{p.nom}</span>
                 <span className="t4">{p.client}</span>
@@ -86,10 +88,12 @@ export function TableauDeBord(props: {
                   <p className="t4">{p.prochaineEcheance.libelle}</p>
                 </div>
               )}
-              <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 8 }}>
-                <div className="meta"><span className="t4">Budget</span><span className="strong mono">{p.budget.pourcentage} %</span></div>
-                <JaugeBudget pourcentage={p.budget.pourcentage} />
-              </div>
+              {p.suiviEnveloppe && (
+                <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div className="meta"><span className="t4">Enveloppe</span><span className="strong mono">{p.budget.pourcentage} %</span></div>
+                  <JaugeBudget pourcentage={p.budget.pourcentage} />
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -141,9 +145,9 @@ export function TableauDeBord(props: {
         </div>
       </section>
 
-      <section className="sec" aria-labelledby="h-bud">
+      {budgets.length > 0 && <section className="sec" aria-labelledby="h-bud">
         <div className="sec-head">
-          <h2 className="t2" id="h-bud">Budgets, en jours</h2>
+          <h2 className="t2" id="h-bud">Enveloppes d'évolutions, en jours</h2>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             {majBudgets && <span className="t4">Mis à jour le {jourMois(majBudgets)} · seuils : 85 % et 100 %</span>}
             <button className="btn" onClick={() => setTri(tri === "ecart" ? "nom" : "ecart")}>{tri === "ecart" ? "Trier par nom" : "Trier par écart"}</button>
@@ -152,7 +156,7 @@ export function TableauDeBord(props: {
         </div>
         <div className="card tbl-wrap" style={{ padding: 0 }}>
           <table>
-            <caption className="t4" style={{ position: "absolute", left: -9999 }}>Budgets triés {tri === "ecart" ? "par écart" : "par nom"}</caption>
+            <caption className="t4" style={{ position: "absolute", left: -9999 }}>Enveloppes triées {tri === "ecart" ? "par écart" : "par nom"}</caption>
             <thead>
               <tr>
                 <th scope="col">Projet</th><th scope="col">Prévu</th><th scope="col">Consommé</th><th scope="col">%</th>
@@ -174,7 +178,7 @@ export function TableauDeBord(props: {
             </tbody>
           </table>
         </div>
-      </section>
+      </section>}
     </>
   );
 }

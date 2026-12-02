@@ -30,8 +30,11 @@ describe("Cockpit, aperçu avec les données de démonstration", () => {
   it("explique chaque couleur de santé, sans calcul caché", async () => {
     monter();
     const nav = await screen.findByRole("navigation", { name: "Projets" });
-    const gardp = within(nav).getByRole("button", { name: "GARDP, santé rouge" });
-    expect(gardp).toHaveAttribute("title", "Rouge : budget consommé à 104 % du prévu (73 j sur 70 j).");
+    const acf = within(nav).getByRole("button", { name: "ACF, santé rouge" });
+    expect(acf).toHaveAttribute("title", expect.stringMatching(/^Rouge : tâche prioritaire en retard/));
+    // GARDP est en build : aucune alerte budgétaire, même consommé au-delà du prévu.
+    const rsf = within(nav).getByRole("button", { name: "RSF, santé orange" });
+    expect(rsf).toHaveAttribute("title", "Orange : budget consommé à 90 % du prévu (27 j sur 30 j).");
   });
 
   it("met à jour le compteur dès qu'une action est cochée (bus d'événements)", async () => {
@@ -44,7 +47,7 @@ describe("Cockpit, aperçu avec les données de démonstration", () => {
 
   it("filtre Aujourd'hui par projet depuis les tuiles", async () => {
     const u = monter();
-    await u.click(await screen.findByRole("button", { name: /^IECD, santé orange, budget/ }));
+    await u.click(await screen.findByRole("button", { name: /^IECD, santé orange, enveloppe/ }));
     expect(screen.getByText("Vue filtrée sur", { exact: false })).toHaveTextContent("IECD");
     const actions = screen.getByRole("region", { name: "Actions du jour" });
     expect(within(actions).getAllByRole("checkbox")).toHaveLength(1);
@@ -116,16 +119,19 @@ describe("Cockpit, aperçu avec les données de démonstration", () => {
     await u.click(screen.getByRole("button", { name: "Tableau de bord" }));
     const grille = screen.getByRole("region", { name: "8 projets, du plus urgent au plus serein" });
     const noms = within(grille).getAllByRole("button", { name: /Ouvrir l'aperçu$/ }).map((b) => b.textContent);
-    expect(noms[0]).toMatch(/^GARDP/);
-    expect(noms[1]).toMatch(/^ACF/);
+    expect(noms[0]).toMatch(/^ACF/);
+    expect(noms[1]).toMatch(/^GARDP/);
     expect(noms[6]).toMatch(/^Agronutrition/);
     expect(noms[7]).toMatch(/^FAGI/);
     expect(within(grille).getAllByText("AMS · PIFI")).toHaveLength(1); // ACF seul : les autres clients n'ont pas de modules
 
     const budgets = screen.getByRole("table");
     const premiereLigne = within(budgets).getAllByRole("row")[1]!;
-    expect(premiereLigne).toHaveTextContent("GARDP");
-    expect(premiereLigne).toHaveTextContent("+12 j (+17 %)");
+    expect(premiereLigne).toHaveTextContent("RSF");
+    expect(premiereLigne).toHaveTextContent("+3 j (+10 %)");
+    // Les projets en build (GARDP, FHW, Agronutrition) n'ont pas d'enveloppe à suivre.
+    expect(within(budgets).queryByText("GARDP")).not.toBeInTheDocument();
+    expect(within(budgets).getAllByRole("row")).toHaveLength(6); // en-tête + 5 projets en run
   });
 
   it("indique les écrans prévus plus tard sans faux contenu", async () => {

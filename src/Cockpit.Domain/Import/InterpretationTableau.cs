@@ -226,11 +226,13 @@ public static partial class InterpretationTableau
     /// <summary>Statut sans son numéro de workflow : « 6- Livré en preprod » donne « Livré en preprod ».</summary>
     public static string NomDuStatut(string statut) => NumeroDeStatut().Replace(statut.Trim(), "");
 
-    /// <summary>Livré (en recette, en preprod, en prod) : plus rien à faire pour le chef de projet, c'est au client de valider.</summary>
+    /// <summary>Livré (en recette, en preprod, en prod) ou estimation transmise : plus rien à faire pour le chef de projet, c'est au client de valider.</summary>
     private static bool EstEnAttenteClient(string statut)
     {
         var s = NumeroDeStatut().Replace(Texte.Normaliser(statut), "");
-        return s.StartsWith("livre en ", StringComparison.Ordinal) || s.StartsWith("mis en prod", StringComparison.Ordinal);
+        // L'estimation transmise au client attend sa validation, comme une livraison attend sa recette (décision A41).
+        return s.StartsWith("livre en ", StringComparison.Ordinal) || s.StartsWith("mis en prod", StringComparison.Ordinal)
+            || s.StartsWith("estimation a valider", StringComparison.Ordinal);
     }
 
     private static bool EstTermine(string statut)

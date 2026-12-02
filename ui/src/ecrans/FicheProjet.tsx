@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import { ErreurSaisie, type EntiteSupprimable, type FicheProjet as Fiche, type Pont, type Referentiel, type ResultatSaisie } from "../pont/contrat";
-import { jourMois, signe } from "../format";
+import { jourMois, libelleEtape, signe } from "../format";
 import { Icone } from "../composants/Icones";
 import { JaugeBudget } from "../composants/Jauge";
 import { BadgeSante } from "../composants/Sante";
@@ -16,7 +16,7 @@ type Formulaire =
   | { type: "tache"; id: string | null };
 
 const ONGLETS: [Onglet, string][] = [
-  ["ensemble", "Vue d'ensemble"], ["planning", "Planning"], ["todos", "To-dos"], ["budget", "Budget"], ["echanges", "Échanges"], ["claude", "Claude"],
+  ["ensemble", "Vue d'ensemble"], ["planning", "Planning"], ["todos", "To-dos"], ["budget", "Enveloppe"], ["echanges", "Échanges"], ["claude", "Claude"],
 ];
 const PRIORITES = { haute: "Haute", normale: "Normale", basse: "Basse" } as const;
 
@@ -80,10 +80,13 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
     }
   };
 
+  // Un projet en build est estimé et vendu tel quel : ni enveloppe, ni devis, ni avenant à suivre.
+  const onglets = ONGLETS.filter(([o]) => o !== "budget" || fiche?.resume.suiviEnveloppe !== false);
+
   const toucheOnglets = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-    const i = ONGLETS.findIndex(([o]) => o === onglet);
-    const suivant = ONGLETS[(i + (e.key === "ArrowRight" ? 1 : ONGLETS.length - 1)) % ONGLETS.length]![0];
+    const i = onglets.findIndex(([o]) => o === onglet);
+    const suivant = onglets[(i + (e.key === "ArrowRight" ? 1 : onglets.length - 1)) % onglets.length]![0];
     setOnglet(suivant);
     e.currentTarget.querySelector<HTMLElement>(`#onglet-${suivant}`)?.focus();
   };
@@ -122,11 +125,13 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
             <BadgeSante sante={r.sante} />
             <span className="t4">{r.sante.raison}</span>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <span className="t4">Budget · {b.pourcentage} %</span>
-            <JaugeBudget pourcentage={b.pourcentage} />
-            <span className="t4">{b.consomme} j consommés sur {b.prevu} j</span>
-          </div>
+          {r.suiviEnveloppe && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <span className="t4">Enveloppe · {b.pourcentage} %</span>
+              <JaugeBudget pourcentage={b.pourcentage} />
+              <span className="t4">{b.consomme} j consommés sur {b.prevu} j</span>
+            </div>
+          )}
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span className="t4">Prochaine échéance</span>
             {r.prochaineEcheance ? (
@@ -158,7 +163,7 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
       )}
 
       <div className="tabs" role="tablist" aria-label="Sections de la fiche" onKeyDown={toucheOnglets}>
-        {ONGLETS.map(([id, libelle]) => (
+        {onglets.map(([id, libelle]) => (
           <button key={id} id={`onglet-${id}`} className={`tab${onglet === id ? " is-on" : ""}`} role="tab" aria-selected={onglet === id}
             aria-controls={`panneau-${id}`} tabIndex={onglet === id ? 0 : -1} onClick={() => setOnglet(id)}>
             {libelle}
@@ -243,26 +248,26 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
         {onglet === "budget" && (
           <>
             <div className="strip">
-              <div className="stat" style={{ cursor: "default" }}><span className="t4">Prévu</span><b className="mono">{b.prevu} j</b><span className="t4">initial {fiche.budgetInitial} j · avenants : {b.avenants}</span></div>
+              <div className="stat" style={{ cursor: "default" }}><span className="t4">Enveloppe</span><b className="mono">{b.prevu} j</b><span className="t4">lots signés · devis et avenants : {b.avenants}</span></div>
               <div className="stat" style={{ cursor: "default" }}><span className="t4">Consommé</span><b className="mono">{b.consomme} j</b><span className="t4">{b.pourcentage} % du prévu</span></div>
               <div className="stat" style={{ cursor: "default" }}><span className="t4">Reste à faire</span><b className="mono">{b.resteAFaire} j</b><span className="t4">estimé</span></div>
               <div className="stat" style={{ cursor: "default" }}><span className="t4">Projection de fin</span><b className="mono">{b.projection} j</b><span className="t4">écart {signe(b.ecart)} j ({signe(b.ecartPourcent)} %)</span></div>
             </div>
             <section className="sec" aria-labelledby="h-lots">
               <div className="sec-head">
-                <h2 className="t2" id="h-lots">Lots et lignes budgétaires</h2>
+                <h2 className="t2" id="h-lots">Lots d'évolutions</h2>
                 <button className="btn btn-primary" onClick={() => setFormulaire({ type: "lot", id: null })}>Ajouter un lot</button>
               </div>
               {lots.length === 0 ? (
-                <p className="t4">Aucune ligne. En run, ajoutez un lot d'évolutions par chiffrage ; vous pouvez aussi importer un CSV de budget dans la boîte d'entrée.</p>
+                <p className="t4">Aucun lot. Ajoutez le lot de souhaits du client dès qu'il arrive : il suivra les étapes jusqu'au devis signé.</p>
               ) : (
                 <div className="card tbl-wrap" style={{ padding: 0 }}>
                   <table>
-                    <thead><tr><th scope="col">Lot ou ligne</th><th scope="col">Prévu</th><th scope="col">Consommé</th><th scope="col">Reste à faire</th><th scope="col">Mis à jour</th><th scope="col"><span style={{ position: "absolute", left: -9999 }}>Actions</span></th></tr></thead>
+                    <thead><tr><th scope="col">Lot</th><th scope="col">Étape</th><th scope="col">Prévu</th><th scope="col">Consommé</th><th scope="col">Reste à faire</th><th scope="col">Mis à jour</th><th scope="col"><span style={{ position: "absolute", left: -9999 }}>Actions</span></th></tr></thead>
                     <tbody>
                       {lots.map((l) => (
                         <tr key={l.id} className={l.consomme + l.resteAFaire > l.prevu ? "over" : ""}>
-                          <td>{l.libelle} {etiquetteModule(l.module)}</td><td className="mono">{l.prevu}</td><td className="mono">{l.consomme}</td><td className="mono">{l.resteAFaire}</td><td className="mono t4">{jourMois(l.majLe)}</td>
+                          <td>{l.libelle} {etiquetteModule(l.module)}</td><td><span className="tag">{libelleEtape(l.etape)}</span></td><td className="mono">{l.prevu}</td><td className="mono">{l.consomme}</td><td className="mono">{l.resteAFaire}</td><td className="mono t4">{jourMois(l.majLe)}</td>
                           <td><button className="btn btn-quiet" onClick={() => setFormulaire({ type: "lot", id: l.id })} aria-label={`Modifier ${l.libelle}`}>Modifier</button></td>
                         </tr>
                       ))}

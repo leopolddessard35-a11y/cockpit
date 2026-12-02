@@ -65,7 +65,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
   }));
   const jalons: (JalonFiche & { projetId: string })[] = JALONS.map((j, i) => ({ id: `j${i + 1}`, projetId: j.projetId, libelle: j.libelle, date: j.date, type: j.type, atteint: false, module: j.module }));
   const lots: (Lot & { projetId: string })[] = LIGNES.map((l) => ({ ...l }));
-  const avenants: (AvenantFiche & { projetId: string })[] = [{ id: "av1", projetId: "p2", libelle: "Reprise complémentaire des contrats", jours: 8, signe: false, nature: "devis" }];
+  const avenants: (AvenantFiche & { projetId: string })[] = [{ id: "av1", projetId: "p3", libelle: "Évolutions 2027 – suivi des formations", jours: 6, signe: false, nature: "devis" }];
   const taches: TacheDemo[] = ACTIONS.map((a) => ({
     id: a.id, projetId: a.projetId, titre: a.titre, type: a.type, echeance: a.echeance, priorite: a.prioritaire ? "haute" : "normale", faite: false,
     reference: a.reference, statut: a.reference ? "En cours" : null, module: a.module,
@@ -125,7 +125,9 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
 
   // ---------- Vues calculées ----------
   function budget(p: ProjetDemo) {
-    const ls = lots.filter((l) => l.projetId === p.id);
+    const toutes = lots.filter((l) => l.projetId === p.id);
+    // Seuls les lots dont le devis est signé comptent dans l'enveloppe.
+    const ls = toutes.filter((l) => l.etape === "signe");
     const av = avenants.filter((a) => a.projetId === p.id);
     const signes = av.filter((a) => a.signe);
     const prevu = (p.budgetInitial || ls.reduce((s, l) => s + l.prevu, 0)) + signes.reduce((s, a) => s + a.jours, 0);
@@ -151,7 +153,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
       // Dans l'aperçu, la santé des projets des maquettes reste celle des maquettes ; un nouveau projet est vert.
       sante: base?.sante ?? { niveau: "vert", raison: "Aucune condition d'alerte.", infoBulle: "Vert : aucune condition d'alerte." },
       prochaineEcheance: prochain ? { date: prochain.date, libelle: prochain.libelle } : null,
-      budget: budget(p),
+      budget: budget(p), suiviEnveloppe: p.mode !== "build",
       depuisLundi: base?.depuisLundi ?? "Aucune activité depuis lundi.", blocage: base?.blocage ?? "Aucun.",
       aDecider: base?.aDecider ?? "Aucune question ouverte.", attente: base?.attente ?? "Aucune attente client.",
       decisions: base?.decisions ?? [], echanges: base?.echanges ?? [],
@@ -340,7 +342,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
             throw new ErreurSaisie(`Une ligne « ${libelle} » existe déjà dans ce projet. La modifier, ou choisir un autre libellé.`, "libelle");
           }
           const existant = lots.find((l) => l.id === s.id);
-          const donnees = { projetId: s.projetId, libelle, prevu: s.prevu, consomme: s.consomme, resteAFaire: s.resteAFaire, majLe: AUJOURDHUI, module: moduleDe(s.projetId, s.module) };
+          const donnees = { projetId: s.projetId, libelle, prevu: s.prevu, consomme: s.consomme, resteAFaire: s.resteAFaire, majLe: AUJOURDHUI, module: moduleDe(s.projetId, s.module), etape: s.etape ?? existant?.etape ?? ("signe" as const) };
           if (existant) Object.assign(existant, donnees);
           else lots.push({ id: nouvelId("l"), ...donnees });
           modifie(s.projetId);

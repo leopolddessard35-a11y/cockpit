@@ -226,11 +226,11 @@ export function App({ pont }: { pont: Pont }) {
 
   const aujourdhui = donnees?.aujourdhui;
   // Date de mise à jour des budgets la plus récente : les chiffres sont toujours datés (CDC §4).
-  const majBudgets = donnees?.projets.map((p) => p.budget.majLe).filter((d): d is string => !!d).sort().at(-1);
+  const majBudgets = donnees?.projets.filter((p) => p.suiviEnveloppe).map((p) => p.budget.majLe).filter((d): d is string => !!d).sort().at(-1);
   const fiche = donnees?.projets.find((p) => p.id === ficheId);
   const titres: Record<Ecran, [string, string]> = {
     aujourdhui: ["Aujourd'hui", aujourdhui ? `${jourLong(aujourdhui)} · dernier import : ${donnees?.dernierImport}` : ""],
-    tableau: ["Tableau de bord", aujourdhui ? `${jourLong(aujourdhui)} · ${donnees?.projets.length} projets · ${majBudgets ? `budgets mis à jour le ${jourMois(majBudgets)}` : "aucun budget saisi"}` : ""],
+    tableau: ["Tableau de bord", aujourdhui ? `${jourLong(aujourdhui)} · ${donnees?.projets.length} projets · ${majBudgets ? `enveloppes mises à jour le ${jourMois(majBudgets)}` : "aucune enveloppe saisie"}` : ""],
     boite: ["Boîte d'entrée", boite ? (boite.elements.length ? `${boite.elements.length} élément${boite.elements.length > 1 ? "s" : ""} à valider` : "Rien à classer") : ""],
     reunion: ["Réunion du lundi", "Dossier de la semaine, projet par projet"],
     relances: ["Relances", "Cinq cartes au maximum, triées par score. Le score n'est jamais caché."],
@@ -331,7 +331,7 @@ export function App({ pont }: { pont: Pont }) {
                 navigator.clipboard?.writeText(csv).catch(() => {});
                 notifier(pont.source === "demonstration"
                   ? "Dans l'application, le CSV est enregistré dans Documents. Ici, il a été copié dans le presse-papiers."
-                  : "Budgets exportés en CSV dans le dossier Documents.");
+                  : "Enveloppes exportées en CSV dans le dossier Documents.");
               }}
             />
           )}

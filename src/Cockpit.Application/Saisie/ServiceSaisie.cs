@@ -206,6 +206,26 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
         return new ResultatSaisie($"{nature} « {libelle} » enregistré{(type == TypeEcheance.Livraison ? "e" : "")} au {Jour(s.Date)}.", jalon.Id.ToString());
     }
 
+    /// <summary>Identifiants d'étape échangés avec l'interface.</summary>
+    public static string IdEtape(EtapeLot etape) => etape switch
+    {
+        EtapeLot.SouhaitsRegroupes => "souhaits",
+        EtapeLot.EstimationInterne => "estimation",
+        EtapeLot.EstimationAValider => "validation",
+        EtapeLot.DevisTransmis => "devis",
+        _ => "signe",
+    };
+
+    private static EtapeLot EtapeDepuisId(string id) => id switch
+    {
+        "souhaits" => EtapeLot.SouhaitsRegroupes,
+        "estimation" => EtapeLot.EstimationInterne,
+        "validation" => EtapeLot.EstimationAValider,
+        "devis" => EtapeLot.DevisTransmis,
+        "signe" => EtapeLot.DevisSigne,
+        _ => throw new SaisieInvalideException("Choisir l'étape du lot dans la liste.", "etape"),
+    };
+
     public ResultatSaisie EnregistrerLot(SaisieLot s)
     {
         var projet = ProjetExistant(s.ProjetId);
@@ -220,9 +240,11 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
 
         var module = ModuleDuProjet(projet, s.Module);
         var existant = s.Id is { } id ? entrepot.Lire<LigneBudgetaire>(id) : null;
+        var etape = s.Etape is null ? existant?.Etape ?? EtapeLot.DevisSigne : EtapeDepuisId(s.Etape);
         var ligne = (existant ?? new LigneBudgetaire { ProjetId = projet.Id, Libelle = libelle, MajLe = horloge.Aujourdhui }) with
         {
             Module = module,
+            Etape = etape,
             Libelle = libelle,
             Prevu = s.Prevu,
             Consomme = s.Consomme,

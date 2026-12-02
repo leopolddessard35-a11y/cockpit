@@ -166,6 +166,25 @@ public sealed class SaisieTests : IDisposable
     }
 
     [Fact]
+    public void Suit_l_etape_d_un_lot_d_evolutions_du_souhait_au_devis_signe()
+    {
+        var projet = Projet();
+
+        var lot = Guid.Parse(_saisie.EnregistrerLot(new SaisieLot(null, projet, "Lot RSF 2027-1", 0, 0, 0, Etape: "souhaits")).Id!);
+        Assert.Equal(EtapeLot.SouhaitsRegroupes, _b.Entrepot.Lire<LigneBudgetaire>(lot)!.Etape);
+
+        _saisie.EnregistrerLot(new SaisieLot(lot, projet, "Lot RSF 2027-1", 12, 0, 12, Etape: "validation"));
+        Assert.Equal(EtapeLot.EstimationAValider, _b.Entrepot.Lire<LigneBudgetaire>(lot)!.Etape);
+
+        _saisie.EnregistrerLot(new SaisieLot(lot, projet, "Lot RSF 2027-1", 12, 0, 12));   // sans étape : elle ne change pas
+        Assert.Equal(EtapeLot.EstimationAValider, _b.Entrepot.Lire<LigneBudgetaire>(lot)!.Etape);
+
+        Assert.Equal("validation", _vues.Fiche(projet).Lots.Single().Etape);
+        var erreur = Assert.Throws<SaisieInvalideException>(() => _saisie.EnregistrerLot(new SaisieLot(lot, projet, "Lot RSF 2027-1", 12, 0, 12, Etape: "autre")));
+        Assert.Equal("etape", erreur.Champ);
+    }
+
+    [Fact]
     public void Precise_si_un_avenant_compte_dans_le_budget()
     {
         var projet = Projet();

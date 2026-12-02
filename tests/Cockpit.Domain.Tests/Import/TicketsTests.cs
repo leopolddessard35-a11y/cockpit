@@ -118,6 +118,10 @@ public class TicketsTests
         // Statuts relevés dans le Jira d'AidImpact : seul « 9- Terminé » est clos. « 6- Livré en preprod » et
         // « 8- Livré en prod » ne sont plus à faire : le client doit les valider (attente client, décision A40).
         var statuts = new[] { "1- A faire", "2- En cours de dev", "4- In Review", "6- Livré en preprod", "7- A livrer prod", "8- Livré en prod", "9- Terminé" };
+        // Process d'évolutions : l'estimation transmise au client attend sa validation, les autres étapes sont du travail interne.
+        Assert.All(new[] { "00- A Estimer", "01- Estimation en cours", "02- Estimation in review" }, st =>
+            Assert.False(Assert.Single(InterpretationTableau.Interpreter(T(["Clé de ticket", "Résumé", "État"], ["X-1", "t", st]), Reference).Tickets).EnAttenteClient));
+        Assert.True(Assert.Single(InterpretationTableau.Interpreter(T(["Clé de ticket", "Résumé", "État"], ["X-1", "t", "03- Estimation à valider client"]), Reference).Tickets).EnAttenteClient);
         var tableau = T(["Clé de ticket", "Résumé", "Statut", "Priorité"],
             statuts.Select((st, i) => new[] { $"SOL-{i}", "Ticket", st, "Medium" }).ToArray());
 

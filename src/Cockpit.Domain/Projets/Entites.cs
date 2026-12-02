@@ -89,6 +89,19 @@ public sealed record Jalon : IEntite
 }
 
 /// <summary>Ligne budgétaire en jours, datée pour signaler une donnée périmée (CDC §4).</summary>
+/// <summary>
+/// Étape d'un lot d'évolutions dans le process : le client regroupe ses souhaits, l'équipe estime en interne,
+/// l'estimation est transmise au client pour validation, puis un devis est transmis et signé (décision A41).
+/// </summary>
+public enum EtapeLot
+{
+    SouhaitsRegroupes,
+    EstimationInterne,
+    EstimationAValider,
+    DevisTransmis,
+    DevisSigne,
+}
+
 public sealed record LigneBudgetaire : IEntite
 {
     public Guid Id { get; init; } = Guid.NewGuid();
@@ -99,6 +112,9 @@ public sealed record LigneBudgetaire : IEntite
     public decimal ResteAFaire { get; init; }
     public required DateOnly MajLe { get; init; }
     public string? Module { get; init; }
+
+    /// <summary>Étape du lot d'évolutions ; un lot saisi avant cette décision est réputé signé, donc en cours de consommation.</summary>
+    public EtapeLot Etape { get; init; } = EtapeLot.DevisSigne;
 }
 
 /// <summary>Budget en plus du contrat initial : devis ou avenant (vocabulaire de l'utilisateur, décision A34).</summary>

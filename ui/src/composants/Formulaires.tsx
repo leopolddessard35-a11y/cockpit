@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type {
-  AbsenceFiche, AvenantFiche, ClientFiche, FicheProjet, JalonFiche, Lot, Methode, ModeProjet, Pont, Priorite, Reglages, ResultatSaisie, StatutProjet, TacheFiche,
+  AbsenceFiche, AvenantFiche, ClientFiche, EtapeLot, FicheProjet, JalonFiche, Lot, Methode, ModeProjet, Pont, Priorite, Reglages, ResultatSaisie, StatutProjet, TacheFiche,
 } from "../pont/contrat";
+import { ETAPES_LOT } from "../format";
 import { CaseACocher, ChampChoix, ChampTexte, PanneauFormulaire, lireNombre } from "./Formulaire";
 
 interface Commun {
@@ -134,22 +135,25 @@ export function FormulaireLot(props: Commun & { projetId: string; lot: Lot | nul
   const l = props.lot;
   const [module, setModule] = useState(l?.module ?? props.moduleParDefaut);
   const [libelle, setLibelle] = useState(l?.libelle ?? "");
+  const [etape, setEtape] = useState<EtapeLot>(l?.etape ?? "souhaits");
   const [prevu, setPrevu] = useState(texte(l?.prevu ?? 0));
   const [consomme, setConsomme] = useState(texte(l?.consomme ?? 0));
   const [reste, setReste] = useState(texte(l?.resteAFaire ?? 0));
   return (
     <PanneauFormulaire
-      titre={l ? `Modifier « ${l.libelle} »` : "Ajouter un lot ou une ligne budgétaire"}
-      sousTitre="En jours. En run, un lot d'évolutions par ligne ; le support n'est pas budgété."
+      titre={l ? `Modifier « ${l.libelle} »` : "Ajouter un lot d'évolutions"}
+      sousTitre="En jours. Le lot suit le process : souhaits du client, estimation interne, validation du client, devis. Seuls les lots signés comptent dans l'enveloppe."
       fermer={props.fermer}
       supprimer={props.supprimer}
       apresEnregistrement={props.termine}
       enregistrer={() => props.pont.executer({
         type: "lot.enregistrer",
-        saisie: { id: l?.id ?? null, projetId: props.projetId, libelle, prevu: nombreOuZero(prevu), consomme: nombreOuZero(consomme), resteAFaire: nombreOuZero(reste), module: module || null },
+        saisie: { id: l?.id ?? null, projetId: props.projetId, libelle, prevu: nombreOuZero(prevu), consomme: nombreOuZero(consomme), resteAFaire: nombreOuZero(reste), module: module || null, etape },
       })}
     >
       <ChampTexte id="lot-libelle" champ="libelle" libelle="Libellé" valeur={libelle} changer={setLibelle} aide="Par exemple : Lot d'évolutions AMS 2027-1" />
+      <ChampChoix id="lot-etape" champ="etape" libelle="Étape" valeur={etape} changer={(v) => setEtape(v as EtapeLot)}
+        options={ETAPES_LOT.map((e) => ({ valeur: e.valeur, libelle: e.libelle }))} />
       <ChampModule id="lot-module" modules={props.modules} valeur={module} changer={setModule} />
       <div className="trio">
         <ChampTexte id="lot-prevu" champ="prevu" libelle="Prévu (chiffrage)" valeur={prevu} changer={setPrevu} />

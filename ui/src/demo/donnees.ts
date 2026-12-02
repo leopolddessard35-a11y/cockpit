@@ -6,14 +6,14 @@
  * domaines de messagerie en .example, pour ne pas fabriquer de vraies adresses.
  * Ces valeurs simulent ce que le domaine C# calculera dans l'application (santé, ordre, budgets).
  */
-import type { Action, Budget, EcheanceProche, ElementBoite, Echange, Jalon, ModeProjet, NiveauSante, ProjetResume, Relance } from "../pont/contrat";
+import type { Action, Budget, EcheanceProche, ElementBoite, Echange, EtapeLot, Jalon, ModeProjet, NiveauSante, ProjetResume, Relance } from "../pont/contrat";
 
 export const AUJOURDHUI = "2026-12-01";
 export const SIGNATURE = "Léopold";
 
 const HL: Record<NiveauSante, string> = { rouge: "Rouge", orange: "Orange", vert: "Vert" };
 
-interface LigneSource { libelle: string; prevu: number; consomme: number; resteAFaire: number; module: string | null }
+interface LigneSource { libelle: string; prevu: number; consomme: number; resteAFaire: number; module: string | null; etape?: EtapeLot }
 interface Source {
   id: string; nom: string; client: string; mode: ModeProjet; modules: string[]; sante: NiveauSante; raison: string;
   ech: [string, string]; budgetInitial: number; lignes: LigneSource[]; maj: string; avenants: string;
@@ -34,14 +34,14 @@ const SOURCES: Source[] = [
     attente: "Validation des spécifications du tableau de bord bailleurs, demandée le 24/11 (5 jours ouvrés).",
     decisions: ["Gel du périmètre du lot PIFI 2026-2 jusqu'à la correction du ticket 4512 (26/11)."],
     echanges: [["2026-11-30", "Reçu", "TR: Export des engagements PIFI – message d'erreur", "Contrôle de gestion siège"], ["2026-11-24", "Envoyé", "Spécifications du tableau de bord bailleurs : merci de valider", "Moi → Référente AMS"], ["2026-11-20", "Reçu", "Retour sur la maquette du suivi des opportunités", "Référente AMS"]] },
-  { id: "p2", nom: "GARDP", client: "Global Antibiotic Research and Development Partnership", mode: "build", modules: [], sante: "rouge",
-    raison: "Budget consommé à 104 % du prévu (73 j sur 70 j).",
+  { id: "p2", nom: "GARDP", client: "Global Antibiotic Research and Development Partnership", mode: "build", modules: [], sante: "orange",
+    raison: "Relance client en retard : fichier de reprise des contrats attendu depuis 4 jours ouvrés.",
     ech: ["2026-12-04", "Livraison de la reprise des contrats (lot 2)"], budgetInitial: 70,
     lignes: [
       { libelle: "Paramétrage AMS", prevu: 30, consomme: 32, resteAFaire: 2, module: null },
       { libelle: "Reprise de données", prevu: 20, consomme: 24, resteAFaire: 4, module: null },
       { libelle: "Formation et accompagnement", prevu: 20, consomme: 17, resteAFaire: 3, module: null },
-    ], maj: "2026-11-27", avenants: "1 non signé",
+    ], maj: "2026-11-27", avenants: "aucun",
     since: "4 échanges importés, 3 tâches terminées.", blocage: "Le fichier de reprise des contrats (lot 2) n'est pas encore transmis.",
     adecider: "Faire signer le devis de 8 j pour la reprise complémentaire, ou réduire le périmètre repris ?",
     attente: "Fichier de reprise des contrats, demandé le 25/11 (4 jours ouvrés).",
@@ -50,7 +50,7 @@ const SOURCES: Source[] = [
   { id: "p3", nom: "IECD", client: "Institut Européen de Coopération et de Développement", mode: "run", modules: [], sante: "orange",
     raison: "Budget consommé à 88 % du prévu (35 j sur 40 j).",
     ech: ["2026-12-11", "Remise du chiffrage des évolutions 2027"], budgetInitial: 0,
-    lignes: [{ libelle: "Lot d'évolutions 2026", prevu: 40, consomme: 35, resteAFaire: 6, module: null }], maj: "2026-11-27", avenants: "aucun",
+    lignes: [{ libelle: "Lot d'évolutions 2026", prevu: 40, consomme: 35, resteAFaire: 6, module: null }], maj: "2026-11-27", avenants: "1 non signé",
     since: "3 échanges importés, 2 tickets traités.", blocage: "Aucun.", adecider: "Proposer un lot d'évolutions 2027 dédié au suivi des formations ?",
     attente: "Liste des besoins 2027, demandée le 26/11 (3 jours ouvrés).", decisions: ["Formation PIFI des équipes pays faite à distance (30/11)."],
     echanges: [["2026-11-30", "Envoyé", "Compte rendu de la formation PIFI", "Moi → Contrôleur de gestion"], ["2026-11-26", "Envoyé", "Évolutions 2027 : merci de nous transmettre vos besoins", "Moi → Contrôleur de gestion"]] },
@@ -76,10 +76,10 @@ const SOURCES: Source[] = [
     since: "1 échange importé.", blocage: "Aucun.", adecider: "Aucune question ouverte.", attente: "Aucune attente client.",
     decisions: ["Maquettes du suivi des essais présentées le 25/11."],
     echanges: [["2026-11-25", "Envoyé", "Maquettes du suivi des essais", "Moi → Direction R&D"]] },
-  { id: "p7", nom: "RSF", client: "Reporters sans frontières", mode: "run", modules: [], sante: "vert", raison: "Aucune condition d'alerte.",
+  { id: "p7", nom: "RSF", client: "Reporters sans frontières", mode: "run", modules: [], sante: "orange", raison: "Budget consommé à 90 % du prévu (27 j sur 30 j).",
     ech: ["2026-12-15", "COPIL semestriel"], budgetInitial: 0,
-    lignes: [{ libelle: "Lot d'évolutions 2026", prevu: 12, consomme: 5, resteAFaire: 4, module: null }], maj: "2026-11-27", avenants: "aucun",
-    since: "2 échanges importés, 3 tickets traités.", blocage: "Aucun.", adecider: "Aucune question ouverte.", attente: "Aucune attente client.",
+    lignes: [{ libelle: "Lot d'évolutions 2026", prevu: 30, consomme: 27, resteAFaire: 6, module: null }, { libelle: "Lot d'évolutions 2027-1", prevu: 9, consomme: 0, resteAFaire: 9, module: null, etape: "validation" }], maj: "2026-11-27", avenants: "aucun",
+    since: "2 échanges importés, 3 tickets traités.", blocage: "Aucun.", adecider: "Aucune question ouverte.", attente: "Estimation du lot 2027-1 transmise le 27/11, en attente de validation (2 jours ouvrés).",
     decisions: ["Accès des partenaires en lecture seule validé (20/11)."],
     echanges: [["2026-11-30", "Reçu", "Ticket 3381 – droits de lecture des partenaires", "Responsable administratif"], ["2026-11-24", "Envoyé", "Ordre du jour du COPIL semestriel", "Moi → Responsable administratif"]] },
   { id: "p8", nom: "FAGI", client: "FAGI", mode: "run", modules: [], sante: "vert", raison: "Aucune condition d'alerte.",
@@ -92,23 +92,25 @@ const SOURCES: Source[] = [
 ];
 
 function budget(s: Source): Budget {
-  const prevu = s.budgetInitial || s.lignes.reduce((t, l) => t + l.prevu, 0);
-  const consomme = s.lignes.reduce((t, l) => t + l.consomme, 0);
-  const resteAFaire = s.lignes.reduce((t, l) => t + l.resteAFaire, 0);
+  // Seuls les lots dont le devis est signé comptent dans l'enveloppe.
+  const signees = s.lignes.filter((l) => (l.etape ?? "signe") === "signe");
+  const prevu = s.budgetInitial || signees.reduce((t, l) => t + l.prevu, 0);
+  const consomme = signees.reduce((t, l) => t + l.consomme, 0);
+  const resteAFaire = signees.reduce((t, l) => t + l.resteAFaire, 0);
   const projection = consomme + resteAFaire;
   const ecart = projection - prevu;
   return {
     prevu, consomme, resteAFaire, projection, ecart,
     ecartPourcent: Math.round((ecart / prevu) * 100), pourcentage: Math.round((consomme / prevu) * 100),
     avenants: s.avenants, majLe: s.maj,
-    lignes: s.lignes.map(({ libelle, prevu: p, consomme: c, resteAFaire: r }) => ({ libelle, prevu: p, consomme: c, resteAFaire: r })),
+    lignes: signees.map(({ libelle, prevu: p, consomme: c, resteAFaire: r }) => ({ libelle, prevu: p, consomme: c, resteAFaire: r })),
   };
 }
 
 const RANG: Record<NiveauSante, number> = { rouge: 0, orange: 1, vert: 2 };
 
 /** Lignes budgétaires de démonstration avec leur module (lot d'évolutions par module). */
-export const LIGNES = SOURCES.flatMap((s) => s.lignes.map((l, i) => ({ id: `${s.id}-l${i + 1}`, projetId: s.id, majLe: s.maj, ...l })));
+export const LIGNES = SOURCES.flatMap((s) => s.lignes.map((l, i) => ({ id: `${s.id}-l${i + 1}`, projetId: s.id, majLe: s.maj, ...l, etape: l.etape ?? ("signe" as EtapeLot) })));
 
 export const PROJETS: ProjetResume[] = SOURCES
   .slice()
@@ -117,7 +119,7 @@ export const PROJETS: ProjetResume[] = SOURCES
     id: s.id, nom: s.nom, client: s.client, mode: s.mode, modules: s.modules,
     sante: { niveau: s.sante, raison: s.raison, infoBulle: `${HL[s.sante]} : ${s.raison.charAt(0).toLowerCase()}${s.raison.slice(1)}` },
     prochaineEcheance: { date: s.ech[0], libelle: s.ech[1] },
-    budget: budget(s),
+    budget: budget(s), suiviEnveloppe: s.mode !== "build",
     depuisLundi: s.since, blocage: s.blocage, aDecider: s.adecider, attente: s.attente, decisions: s.decisions,
     echanges: s.echanges.map(([date, sens, objet, contact]): Echange => ({ date, sens, objet, contact })),
   }));

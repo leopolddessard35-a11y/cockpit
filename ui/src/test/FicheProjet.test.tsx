@@ -51,10 +51,10 @@ describe("Fiche projet", () => {
   });
 
   it("affiche l'erreur sous le champ concerné et l'efface à la correction", async () => {
-    const u = await ouvrirFiche();
-    await u.click(screen.getByRole("tab", { name: "Budget" }));
+    const u = await ouvrirFiche("RSF");
+    await u.click(screen.getByRole("tab", { name: "Enveloppe" }));
     await u.click(screen.getByRole("button", { name: "Ajouter un lot" }));
-    const panneau = screen.getByRole("complementary", { name: "Ajouter un lot ou une ligne budgétaire" });
+    const panneau = screen.getByRole("complementary", { name: "Ajouter un lot d'évolutions" });
 
     await u.click(within(panneau).getByRole("button", { name: "Enregistrer" }));
 
@@ -65,13 +65,15 @@ describe("Fiche projet", () => {
     expect(libelle).toHaveAttribute("aria-invalid", "false");
   });
 
-  it("ajoute un lot d'évolutions et met à jour le budget du projet", async () => {
-    const u = await ouvrirFiche();
-    await u.click(screen.getByRole("tab", { name: "Budget" }));
+  it("ajoute un lot d'évolutions et ne le compte dans l'enveloppe qu'une fois le devis signé", async () => {
+    const u = await ouvrirFiche("RSF");
+    await u.click(screen.getByRole("tab", { name: "Enveloppe" }));
+    expect(screen.getByText("27 j consommés sur 30 j")).toBeInTheDocument();
     await u.click(screen.getByRole("button", { name: "Ajouter un lot" }));
-    const panneau = screen.getByRole("complementary", { name: "Ajouter un lot ou une ligne budgétaire" });
+    const panneau = screen.getByRole("complementary", { name: "Ajouter un lot d'évolutions" });
 
     await u.type(within(panneau).getByLabelText("Libellé"), "Lot d'évolutions 12");
+    expect(within(panneau).getByLabelText("Étape")).toHaveDisplayValue("Souhaits regroupés");
     for (const [champ, valeur] of [["Prévu (chiffrage)", "15"], ["Consommé", "9"], ["Reste à faire", "4,5"]] as const) {
       const entree = within(panneau).getByLabelText(champ);
       await u.clear(entree);
@@ -81,8 +83,23 @@ describe("Fiche projet", () => {
 
     expect(await screen.findByText("« Lot d'évolutions 12 » enregistré : 9 j consommés sur 15 j.")).toBeInTheDocument();
     const ligne = (await screen.findByRole("cell", { name: "Lot d'évolutions 12" })).closest("tr")!;
+    expect(ligne).toHaveTextContent("Souhaits regroupés");
     expect(ligne).toHaveTextContent("4.5");
-    expect(screen.getByText("13 j consommés sur 30 j")).toBeInTheDocument();
+    expect(screen.getByText("27 j consommés sur 30 j")).toBeInTheDocument();   // pas encore signé : l'enveloppe ne bouge pas
+
+    await u.click(within(ligne).getByRole("button", { name: "Modifier Lot d'évolutions 12" }));
+    const edition = screen.getByRole("complementary", { name: /Modifier « Lot d'évolutions 12 »/ });
+    await u.selectOptions(within(edition).getByLabelText("Étape"), "Devis signé");
+    await u.click(within(edition).getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText("36 j consommés sur 45 j")).toBeInTheDocument();
+  });
+
+  it("n'affiche aucune enveloppe pour un projet en build", async () => {
+    await ouvrirFiche("Agronutrition");
+
+    expect(screen.queryByRole("tab", { name: "Enveloppe" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Enveloppe ·/)).not.toBeInTheDocument();
   });
 
   it("crée une tâche en saisie rapide puis la coche", async () => {
@@ -153,9 +170,9 @@ describe("Fiche projet", () => {
 
 describe("Devis et avenants", () => {
   it("distingue un devis d'un avenant et précise s'il compte dans le budget", async () => {
-    const u = await ouvrirFiche("GARDP");
-    await u.click(screen.getByRole("tab", { name: "Budget" }));
-    expect(screen.getByText("Devis · 8 j · non signé")).toBeInTheDocument();
+    const u = await ouvrirFiche("IECD");
+    await u.click(screen.getByRole("tab", { name: "Enveloppe" }));
+    expect(screen.getByText("Devis · 6 j · non signé")).toBeInTheDocument();
 
     await u.click(screen.getByRole("button", { name: "Ajouter un devis ou un avenant" }));
     const panneau = screen.getByRole("complementary", { name: "Ajouter un devis ou un avenant" });

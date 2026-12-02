@@ -54,6 +54,8 @@ export interface ProjetResume {
   sante: Sante;
   prochaineEcheance: { date: DateIso; libelle: string } | null;
   budget: Budget;
+  /** Faux pour un projet en build : estimé et vendu tel quel, il n'a ni enveloppe ni alerte budgétaire. */
+  suiviEnveloppe: boolean;
   depuisLundi: string;
   blocage: string;
   aDecider: string;
@@ -192,6 +194,12 @@ export interface JalonFiche {
   module: string | null;
 }
 
+/**
+ * Étape d'un lot d'évolutions : souhaits regroupés par le client, estimation interne, estimation à valider par le client,
+ * devis transmis, devis signé. Seuls les lots signés comptent dans l'enveloppe.
+ */
+export type EtapeLot = "souhaits" | "estimation" | "validation" | "devis" | "signe";
+
 /** Lot d'évolutions ou ligne budgétaire, en jours. */
 export interface Lot {
   id: string;
@@ -201,6 +209,7 @@ export interface Lot {
   resteAFaire: number;
   majLe: DateIso;
   module: string | null;
+  etape: EtapeLot;
 }
 
 export interface AvenantFiche {
@@ -371,6 +380,7 @@ export interface SaisieLot {
   consomme: number;
   resteAFaire: number;
   module: string | null;
+  etape: EtapeLot | null;
 }
 
 export interface SaisieAvenant {

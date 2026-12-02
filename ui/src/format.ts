@@ -1,5 +1,5 @@
 /** Mises en forme d'affichage (aucune règle métier). */
-import type { DateIso, NiveauSante } from "./pont/contrat";
+import type { DateIso, EtapeLot, NiveauSante } from "./pont/contrat";
 
 const JOURS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 
@@ -22,3 +22,13 @@ export const CLASSE_SANTE: Record<NiveauSante, string> = { rouge: "h-bad", orang
 /** Accord simple : « 1 élément », « 3 éléments ». */
 export const pluriel = (n: number, singulier: string, plurielForme = `${singulier}s`) =>
   `${n} ${n > 1 ? plurielForme : singulier}`;
+
+/** Étapes d'un lot d'évolutions, dans l'ordre du process : souhaits, estimation interne, validation client, devis, signature. */
+export const ETAPES_LOT: { valeur: EtapeLot; libelle: string; chezLeClient: boolean }[] = [
+  { valeur: "souhaits", libelle: "Souhaits regroupés", chezLeClient: false },
+  { valeur: "estimation", libelle: "Estimation en cours (interne)", chezLeClient: false },
+  { valeur: "validation", libelle: "Estimation à valider par le client", chezLeClient: true },
+  { valeur: "devis", libelle: "Devis transmis", chezLeClient: true },
+  { valeur: "signe", libelle: "Devis signé", chezLeClient: false },
+];
+export const libelleEtape = (e: EtapeLot) => ETAPES_LOT.find((x) => x.valeur === e)?.libelle ?? e;

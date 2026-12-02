@@ -30,14 +30,14 @@ export function PanneauProjet({ projet, fermer, ouvrirFiche }: { projet: ProjetR
         <BadgeSante sante={projet.sante} />
         <p>{projet.sante.raison}</p>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {projet.suiviEnveloppe && <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <div className="meta">
-          <span className="t4">Budget</span>
+          <span className="t4">Enveloppe</span>
           <span className="strong mono">{b.consomme} j / {b.prevu} j</span>
         </div>
         <JaugeBudget pourcentage={b.pourcentage} />
-        <p className="t4">Projection {b.projection} j · écart {signe(b.ecart)} j ({signe(b.ecartPourcent)} %) · {b.majLe ? `mis à jour le ${jourMois(b.majLe)}` : "aucune ligne budgétaire saisie"}</p>
-      </div>
+        <p className="t4">Projection {b.projection} j · écart {signe(b.ecart)} j ({signe(b.ecartPourcent)} %) · {b.majLe ? `mis à jour le ${jourMois(b.majLe)}` : "aucun lot saisi"}</p>
+      </div>}
       {projet.prochaineEcheance && (
         <div>
           <p className="t4">Prochaine échéance</p>
