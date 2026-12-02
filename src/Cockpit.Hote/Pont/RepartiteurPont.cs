@@ -167,6 +167,10 @@ public sealed class RepartiteurPont : IDisposable
                 return ImporterArchive(ArchiveAutorisee(Lire<string>(p, "chemin")), Lire<List<string>>(p, "dossiers"),
                     p["depuis"] is { } d && DateOnly.TryParse(d.GetValue<string>(), out var depuis) ? depuis : null, p["total"]?.GetValue<int>() ?? 0,
                     p["rangerAuto"]?.GetValue<bool>() ?? false, p["ignorerSansProjet"]?.GetValue<bool>() ?? false);
+            case "analyserSuivi":
+                return _ctx.Suivi.Analyser(Lire<string>(p, "nom"), Convert.FromBase64String(Lire<string>(p, "contenuBase64")), LireDepuis(p));
+            case "initialiserSuivi": return _ctx.Suivi.Appliquer(LireDepuis(p));
+            case "annulerInitialisationSuivi": return Traitement(_ctx.Suivi.AnnulerDerniere());
             case "rangerSurs": return Rangement(_ctx.Boite.RangerLesSurs());
             case "annulerRangementAuto": return Traitement(_ctx.Boite.AnnulerRangementAutomatique());
             case "reporterRelance" or "marquerRelanceRecue" or "annulerRelance":
@@ -224,6 +228,9 @@ public sealed class RepartiteurPont : IDisposable
             doublons = compte.Doublons,
         };
     }
+
+    private static DateOnly LireDepuis(JsonObject p) =>
+        p["depuis"] is { } d && DateOnly.TryParse(d.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture, out var depuis) ? depuis : ServiceInitialisationSuivi.DepuisParDefaut;
 
     private static object Rangement(ResultatRangement r) => new { message = r.Message, ranges = r.Ranges };
 

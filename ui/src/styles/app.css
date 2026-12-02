@@ -405,3 +405,9 @@ kbd { background: var(--surface-2); border-color: var(--line); }
 }
 
 @tailwind utilities;
+
+/* Aperçu de l'initialisation des devis et des PV */
+.table-suivi { width: 100%; border-collapse: collapse; font-size: 13px; }
+.table-suivi th, .table-suivi td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.table-suivi th:first-child, .table-suivi thead th { text-align: left; }
+.table-suivi thead th { font-weight: 600; color: var(--ink-2, inherit); }

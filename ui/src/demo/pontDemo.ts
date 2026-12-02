@@ -269,6 +269,26 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
         surs: restants.filter(estSur).length, rangesAutomatiquement: rangesAuto.length,
       });
     },
+    async analyserSuivi(nom, _contenu, depuis) {
+      return {
+        fichier: nom, depuis,
+        projets: [
+          { projet: "ACF", aCreer: false, devis: 15, devisSignes: 14, pv: 10 },
+          { projet: "FHW", aCreer: false, devis: 11, devisSignes: 10, pv: 2 },
+          { projet: "GARDP", aCreer: false, devis: 7, devisSignes: 6, pv: 1 },
+          { projet: "FAGI", aCreer: false, devis: 5, devisSignes: 3, pv: 1 },
+        ],
+        devis: 38, pv: 14, dejaPresents: 0, avantLaDate: 71, annules: 8, autresClients: 2171,
+        message: "Aperçu : 38 devis et 14 PV à reprendre pour 4 projets. Dans l'application, le fichier est lu sur votre poste, sans envoi sur Internet.",
+      };
+    },
+    async initialiserSuivi() {
+      emettre({ type: "donnees.modifiees", projetId: null });
+      return { message: "Aperçu : rien n'est créé ici. Dans l'application, les devis et les PV sont repris dans vos projets. Annulable d'un geste.", devis: 38, pv: 14, projetsCrees: 0 };
+    },
+    async annulerInitialisationSuivi(): Promise<ResultatTraitement> {
+      return { message: "Aucune initialisation à annuler.", regleCreee: null };
+    },
     async rangerSurs() {
       const aRanger = BOITE.filter((b) => !traites.includes(b.element.id) && estSur(b));
       for (const b of aRanger) { traites.push(b.element.id); rangesAuto.push(b.element.id); }

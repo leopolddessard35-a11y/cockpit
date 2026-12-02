@@ -112,6 +112,14 @@ public partial class ContratInterfaceTests
     }
 
     [Fact]
+    public void Initialisation_du_suivi_a_les_memes_champs_des_deux_cotes()
+    {
+        Assert.Equal(ChampsTs("ProjetSuivi"), ChampsCs(new ProjetSuiviVue("", false, 0, 0, 0)));
+        Assert.Equal(ChampsTs("ApercuSuivi"), ChampsCs(new ApercuSuiviVue("", "", [], 0, 0, 0, 0, 0, 0, "")));
+        Assert.Equal(ChampsTs("ResultatSuivi"), ChampsCs(new ResultatSuiviVue("", 0, 0, 0)));
+    }
+
+    [Fact]
     public void Boite_d_entree_a_les_memes_champs_des_deux_cotes()
     {
         var element = new ElementBoiteVue("", "Mail reçu", "", "", null, "", null, "", [], false, false, "");

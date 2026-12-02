@@ -179,6 +179,37 @@ export interface VueBoite {
   rangesAutomatiquement: number;
 }
 
+/** Ce que l'initialisation reprendrait, pour un projet. */
+export interface ProjetSuivi {
+  projet: string;
+  /** Le projet n'existe pas encore : il sera créé. */
+  aCreer: boolean;
+  devis: number;
+  devisSignes: number;
+  pv: number;
+}
+
+/** Aperçu de l'initialisation des devis et des PV depuis le fichier de suivi partagé. */
+export interface ApercuSuivi {
+  fichier: string;
+  depuis: DateIso;
+  projets: ProjetSuivi[];
+  devis: number;
+  pv: number;
+  dejaPresents: number;
+  avantLaDate: number;
+  annules: number;
+  autresClients: number;
+  message: string;
+}
+
+export interface ResultatSuivi {
+  message: string;
+  devis: number;
+  pv: number;
+  projetsCrees: number;
+}
+
 /** Choix de l'import d'une archive Outlook. */
 export interface OptionsArchive {
   /** Ranger tout de suite les mails dont le projet est nommé entre crochets dans l'objet (sans tâche ni attente). */
@@ -666,6 +697,11 @@ export interface Pont {
   analyserArchive(chemin: string): Promise<ApercuArchive>;
   /** Importe les dossiers cochés, à partir d'une date : un seul import, annulable en bloc. */
   importerArchive(chemin: string, dossiers: string[], depuis: DateIso | null, total: number, options: OptionsArchive): Promise<ResultatImportArchive>;
+  /** Lit le fichier de suivi des devis et PV (.xlsx) et dit ce qui serait repris à partir d'une date ; n'écrit rien. */
+  analyserSuivi(nom: string, contenuBase64: string, depuis: DateIso): Promise<ApercuSuivi>;
+  /** Crée les projets manquants, les devis et les PV du fichier analysé. */
+  initialiserSuivi(depuis: DateIso): Promise<ResultatSuivi>;
+  annulerInitialisationSuivi(): Promise<ResultatTraitement>;
   /** Range d'un coup les mails dont l'objet nomme un projet entre crochets : ni tâche ni attente n'est créée. */
   rangerSurs(): Promise<{ message: string; ranges: number }>;
   /** Remet dans la boîte d'entrée les mails rangés automatiquement. */

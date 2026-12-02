@@ -366,6 +366,24 @@ public sealed class RangementPontTests : IDisposable
     }
 }
 
+public sealed class SuiviPontTests : IDisposable
+{
+    private readonly Poste _p = new();
+
+    public void Dispose() => _p.Dispose();
+
+    [Fact]
+    public async Task Un_fichier_qui_n_est_pas_un_classeur_est_refuse_sans_rien_creer()
+    {
+        var reponse = await _p.Appeler("analyserSuivi", new { nom = "faux.xlsx", contenuBase64 = Convert.ToBase64String(new byte[] { 1, 2, 3, 4 }), depuis = "2024-08-01" });
+
+        Assert.Contains("n'a pas pu être lu", reponse["erreur"]!.GetValue<string>(), StringComparison.Ordinal);
+        var refus = await _p.Appeler("initialiserSuivi", new { depuis = "2024-08-01" });
+        Assert.Contains("Aucun fichier de suivi", refus["erreur"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Equal("Aucune initialisation à annuler.", (await _p.Appeler("annulerInitialisationSuivi"))["resultat"]!["message"]!.GetValue<string>());
+    }
+}
+
 public sealed class LivraisonPontTests : IDisposable
 {
     private readonly Poste _p = new();
