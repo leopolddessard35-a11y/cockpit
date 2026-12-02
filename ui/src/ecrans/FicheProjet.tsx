@@ -1,24 +1,28 @@
 import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
-import { ErreurSaisie, type EntiteSupprimable, type FicheProjet as Fiche, type Pont, type Referentiel, type ResultatSaisie } from "../pont/contrat";
+import { LIBELLE_STATUT_TEST } from "../recette";
+import { ErreurSaisie, type StatutTest, type EntiteSupprimable, type FicheProjet as Fiche, type Pont, type Referentiel, type ResultatSaisie } from "../pont/contrat";
 import { jourMois, libelleEtape, signe } from "../format";
 import { Icone } from "../composants/Icones";
 import { JaugeBudget } from "../composants/Jauge";
 import { BadgeSante } from "../composants/Sante";
 import { useNotifier } from "../composants/Notifications";
+import { CartePreparation, LigneTest } from "../composants/Recette";
 import { BoutonsLivraison, EtatPv, type ActionsLivraison } from "../composants/Livraisons";
-import { FormulaireAvenant, FormulaireJalon, FormulaireLot, FormulaireProjet, FormulaireTache } from "../composants/Formulaires";
+import { FormulaireAvenant, FormulaireJalon, FormulaireLot, FormulaireProjet, FormulaireTache, FormulaireTest } from "../composants/Formulaires";
 
-type Onglet = "ensemble" | "planning" | "todos" | "budget" | "echanges" | "claude";
+type Onglet = "ensemble" | "planning" | "todos" | "recette" | "budget" | "echanges" | "claude";
 type Formulaire =
   | { type: "projet" }
   | { type: "jalon"; id: string | null }
   | { type: "lot"; id: string | null }
   | { type: "avenant"; id: string | null }
-  | { type: "tache"; id: string | null };
+  | { type: "tache"; id: string | null }
+  | { type: "test"; id: string | null };
 
 const ONGLETS: [Onglet, string][] = [
-  ["ensemble", "Vue d'ensemble"], ["planning", "Planning"], ["todos", "To-dos"], ["budget", "Enveloppe"], ["echanges", "Échanges"], ["claude", "Claude"],
+  ["ensemble", "Vue d'ensemble"], ["planning", "Planning"], ["todos", "To-dos"], ["recette", "Recette"], ["budget", "Enveloppe"], ["echanges", "Échanges"], ["claude", "Claude"],
 ];
+const jaugeDe = (ok: number, prevus: number) => (prevus === 0 ? "aucun test prévu" : `${ok} sur ${prevus} tests OK`);
 const PRIORITES = { haute: "Haute", normale: "Normale", basse: "Basse" } as const;
 
 /**
@@ -62,6 +66,18 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
     async copier(texte) {
       await navigator.clipboard?.writeText(texte).then(() => notifier("Message copié : le coller dans un mail à votre collègue.")).catch(() => notifier("La copie n'a pas abouti. Sélectionner le texte et le copier à la main."));
     },
+  };
+  const [filtreStatut, setFiltreStatut] = useState<"" | StatutTest>("");
+  const livraisonsProjet = fiche ? fiche.jalons.filter((j) => j.livrable && !j.atteint) : [];
+  const testsAffiches = fiche ? fiche.tests.filter((t) => !filtreStatut || t.statut === filtreStatut) : [];
+  const changerStatutTest = async (testId: string, statut: StatutTest) => {
+    try {
+      const r = await pont.executer({ type: "test.statut", saisie: { testId, statut, resultatObtenu: null, versionTestee: null } });
+      notifier(r.message);
+      charger();
+    } catch (e) {
+      notifier(e instanceof Error ? e.message : "Le statut n'a pas pu être changé. Réessayer.");
+    }
   };
   const termine = (r: ResultatSaisie) => {
     setFormulaire(null);
@@ -317,6 +333,42 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
           </>
         )}
 
+        {onglet === "recette" && (
+          <section className="sec" aria-labelledby="h-recette">
+            <div className="sec-head">
+              <h2 className="t2" id="h-recette">Recette</h2>
+              <button className="btn btn-primary" onClick={() => setFormulaire({ type: "test", id: null })}>Ajouter un test</button>
+            </div>
+            {livraisonsProjet.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                {livraisonsProjet.map((j) => (
+                  <CartePreparation key={j.id} pont={pont} apres={charger}
+                    d={{ jalonId: j.id, libelle: j.libelle, date: j.date, jauge: jaugeDe(j.testsOk, j.testsPrevus), testsPrevus: j.testsPrevus, testsOk: j.testsOk, testsKo: j.testsKo, pretLe: j.pretLe, forcageMotif: j.forcageMotif, obstaclePret: j.obstaclePret }} />
+                ))}
+              </div>
+            )}
+            <div className="chips" role="group" aria-label="Filtrer les tests par statut" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {(["", "a-preparer", "pret", "en-cours", "ok", "ko", "revalidation"] as const).map((s) => (
+                <button key={s} className={`chip${filtreStatut === s ? " is-on" : ""}`} aria-pressed={filtreStatut === s} onClick={() => setFiltreStatut(s)}>
+                  {s === "" ? `Tous (${fiche.tests.length})` : `${LIBELLE_STATUT_TEST[s]} (${fiche.tests.filter((t) => t.statut === s).length})`}
+                </button>
+              ))}
+            </div>
+            {testsAffiches.length === 0 ? (
+              <div className="card empty">
+                <p className="t2">{fiche.tests.length === 0 ? "Aucun test de recette" : "Aucun test avec ce statut"}</p>
+                <p className="t4">Ajoutez les cas à jouer avant une livraison : elle ne pourra être déclarée prête que si ses tests sont OK.</p>
+              </div>
+            ) : (
+              <div className="card" style={{ padding: "4px 16px" }}>
+                <ul className="list">
+                  {testsAffiches.map((t) => <LigneTest key={t.id} t={t} changer={changerStatutTest} modifier={(id) => setFormulaire({ type: "test", id })} />)}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
+
         {onglet === "echanges" && (
           fiche.echanges.length === 0 ? (
             <div className="card empty"><p className="t2">Aucun échange classé</p><p className="t4">Les mails, captures et textes validés dans la boîte d'entrée apparaîtront ici.</p></div>
@@ -358,6 +410,10 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
       {formulaire?.type === "avenant" && (
         <FormulaireAvenant pont={pont} projetId={projetId} avenant={avenantEdite} fermer={() => setFormulaire(null)} termine={termine}
           supprimer={avenantEdite ? () => void supprimer("avenant", avenantEdite.id) : undefined} />
+      )}
+      {formulaire?.type === "test" && (
+        <FormulaireTest pont={pont} projetId={projetId} test={fiche.tests.find((t) => t.id === formulaire.id) ?? null} livraisons={fiche.jalons.filter((j) => j.livrable)} fermer={() => setFormulaire(null)} termine={termine}
+          supprimer={formulaire.id ? () => void supprimer("test", formulaire.id!) : undefined} />
       )}
       {formulaire?.type === "tache" && (
         <FormulaireTache pont={pont} projetId={projetId} tache={tacheEditee} modules={fiche.modules} moduleParDefaut={module} fermer={() => setFormulaire(null)} termine={termine}

@@ -33,6 +33,16 @@ public sealed record SaisieTache(Guid? Id, Guid? ProjetId, string Titre, DateOnl
 
 public sealed record SaisieReglages(string Nom, IReadOnlyList<string> Adresses, bool LundiPentecoteTravaille, bool FeriesAlsaceMoselle, string NomFacturation = "");
 
+/// <summary>Test de recette (phase 2) : scénario, résultat attendu, rattaché à une livraison.</summary>
+public sealed record SaisieTest(
+    Guid? Id, Guid ProjetId, Guid? LivraisonId, string Titre, string Scenario, string ResultatAttendu, string ResultatObtenu, string? Exigence, string? VersionTestee);
+
+/// <summary>Changement de statut d'un test : « a-preparer », « pret », « en-cours », « ok », « ko », « revalidation ».</summary>
+public sealed record SaisieStatutTest(Guid TestId, string Statut, string? ResultatObtenu = null, string? VersionTestee = null);
+
+/// <summary>Déclare une livraison prête ; <c>Forcer</c> exige un motif consigné quand des tests sont KO ou non joués. <c>Annuler</c> retire l'état prêt.</summary>
+public sealed record SaisieLivraisonPrete(Guid JalonId, bool Forcer = false, string? Motif = null, bool Annuler = false);
+
 /// <summary>Avancement du PV d'une livraison : « pv-envoye », « pv-signe », « facturation-demandee » ou « retour » (annule la dernière étape).</summary>
 public sealed record SaisieLivraison(Guid JalonId, string Etape, DateOnly? Date = null, string? Numero = null);
 

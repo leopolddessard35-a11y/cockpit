@@ -35,7 +35,8 @@ public sealed class ContexteCockpit : IDisposable
         Coffre = new CoffreFichiers(emplacements.Coffre, cle);
         Sauvegardes = new ServiceSauvegarde(emplacements.Sauvegardes, cle, horloge);
 
-        Taches = new ServiceTaches(Entrepot, horloge, Bus);
+        Recette = new ServiceRecette(Entrepot, horloge, Bus);
+        Taches = new ServiceTaches(Entrepot, horloge, Bus, Recette.CorrectionFaite);
         Saisie = new ServiceSaisie(Entrepot, horloge, Bus);
         Calendrier = () => FournisseurCalendrier.Construire(Entrepot);
         Tableau = new ServiceTableauDeBord(Entrepot, horloge, Calendrier);
@@ -53,6 +54,7 @@ public sealed class ContexteCockpit : IDisposable
     public EntrepotSqlite Entrepot { get; }
     public CoffreFichiers Coffre { get; }
     public ServiceSauvegarde Sauvegardes { get; }
+    public ServiceRecette Recette { get; }
     public ServiceTaches Taches { get; }
     public ServiceSaisie Saisie { get; }
     public Func<Domain.Calendrier.CalendrierTravail> Calendrier { get; }

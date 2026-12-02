@@ -362,3 +362,36 @@ public sealed class LivraisonPontTests : IDisposable
         Assert.Empty((await _p.Appeler("instantane"))["resultat"]!["livraisons"]!.AsArray());
     }
 }
+
+public sealed class RecettePontTests : IDisposable
+{
+    private readonly Poste _p = new();
+
+    public void Dispose() => _p.Dispose();
+
+    [Fact]
+    public async Task La_recette_passe_par_le_pont_un_test_ko_verrouille_la_livraison_et_le_forcage_exige_un_motif()
+    {
+        var client = (await _p.Executer(new { type = "client.enregistrer", saisie = new { id = (string?)null, nom = "GARDP", domaines = Array.Empty<string>(), poids = 3, delaiRelance = 3 } }))["resultat"]!["id"]!.GetValue<string>();
+        var projet = (await _p.Executer(new { type = "projet.enregistrer", saisie = new { id = (string?)null, nom = "GARDP", clientId = client, methode = "Libre", mode = "build", modules = Array.Empty<string>(), statut = "actif", budgetInitial = 0, motsCles = Array.Empty<string>(), lienClaude = (string?)null, seuilAlerte = 85, seuilCritique = 100, joursEcheanceProche = 5, tachesEnRetard = true } }))["resultat"]!["id"]!.GetValue<string>();
+        var jalon = (await _p.Executer(new { type = "jalon.enregistrer", saisie = new { id = (string?)null, projetId = projet, libelle = "Livraison lot 2", date = "2026-12-10", type = "jalon", atteint = false, confirmerJourNonOuvre = true, module = (string?)null, typePv = (string?)null, devisId = (string?)null, sansPv = false, facturable = true } }))["resultat"]!["id"]!.GetValue<string>();
+        var test = (await _p.Executer(new { type = "test.enregistrer", saisie = new { id = (string?)null, projetId = projet, livraisonId = jalon, titre = "Export", scenario = "", resultatAttendu = "", resultatObtenu = "", exigence = (string?)null, versionTestee = (string?)null } }))["resultat"]!["id"]!.GetValue<string>();
+
+        foreach (var statut in new[] { "pret", "en-cours", "ko" })
+        {
+            Assert.Null((await _p.Executer(new { type = "test.statut", saisie = new { testId = test, statut, resultatObtenu = (string?)null, versionTestee = (string?)null } }))["erreur"]);
+        }
+
+        var refus = await _p.Executer(new { type = "livraison.prete", saisie = new { jalonId = jalon, forcer = false, motif = (string?)null, annuler = false } });
+        Assert.Contains("ne peut pas être prête", refus["erreur"]!.GetValue<string>(), StringComparison.Ordinal);
+        var sansMotif = await _p.Executer(new { type = "livraison.prete", saisie = new { jalonId = jalon, forcer = true, motif = " ", annuler = false } });
+        Assert.Equal("motif", sansMotif["champ"]!.GetValue<string>());
+
+        var fiche = (await _p.Appeler("fiche", new { projetId = projet }))["resultat"]!;
+        Assert.Equal("ko", fiche["tests"]![0]!["statut"]!.GetValue<string>());
+        var livraison = Assert.Single((await _p.Appeler("livraisons"))["resultat"]!.AsArray())!;
+        Assert.Equal("0 sur 1 tests OK", livraison["jauge"]!.GetValue<string>());
+        var sante = (await _p.Appeler("instantane"))["resultat"]!["projets"]![0]!["sante"]!;
+        Assert.Equal("rouge", sante["niveau"]!.GetValue<string>());
+    }
+}

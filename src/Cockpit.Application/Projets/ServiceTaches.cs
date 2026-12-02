@@ -5,7 +5,7 @@ using Cockpit.Domain.Projets;
 namespace Cockpit.Application.Projets;
 
 /// <summary>To-dos de la phase 1 : saisie rapide (Ctrl+Alt+N) et case « fait » de la vue Aujourd'hui (CDC §5).</summary>
-public sealed class ServiceTaches(IEntrepot entrepot, IHorloge horloge, BusEvenements bus)
+public sealed class ServiceTaches(IEntrepot entrepot, IHorloge horloge, BusEvenements bus, Action<Guid>? correctionFaite = null)
 {
     /// <summary>Un titre suffit ; le reste se complète plus tard (CDC §5).</summary>
     public Tache SaisieRapide(string titre, Guid? projetId = null, DateOnly? echeance = null)
@@ -31,6 +31,11 @@ public sealed class ServiceTaches(IEntrepot entrepot, IHorloge horloge, BusEvene
         var tache = entrepot.Lire<Tache>(tacheId)
             ?? throw new InvalidOperationException("Cette tâche n'existe plus. Actualiser la vue.");
         entrepot.Enregistrer(tache with { Faite = faite, FaiteLe = faite ? horloge.Aujourdhui : null });
+        if (faite && tache.TestId is { } testId)
+        {
+            correctionFaite?.Invoke(testId);   // la correction d'un test KO est faite : le test passe en revalidation
+        }
+
         bus.Publier(new DonneesProjetModifiees(tache.ProjetId));
     }
 }

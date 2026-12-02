@@ -1,4 +1,4 @@
-import { ErreurSaisie, type Commande, type Evenement, type FicheProjet, type Instantane, type Pont, type Referentiel, type ResultatRecherche, type ResultatSaisie, type ResultatTraitement, type VueBoite } from "./contrat";
+import { ErreurSaisie, type Commande, type Evenement, type FicheProjet, type Instantane, type LivraisonAVenir, type Pont, type Referentiel, type ResultatRecherche, type ResultatSaisie, type ResultatTraitement, type VueBoite } from "./contrat";
 
 /**
  * Pont vers l'hôte .NET, par la messagerie de WebView2 (JSON-RPC simplifié).
@@ -70,6 +70,7 @@ export function creerPontWebView2(canal: CanalWebView): Pont {
     annulerDernierClassement: () => appeler<ResultatTraitement | null>("annulerDernierClassement"),
     fiche: (projetId) => appeler<FicheProjet>("fiche", { projetId }),
     referentiel: () => appeler<Referentiel>("referentiel"),
+    livraisons: () => appeler<LivraisonAVenir[]>("livraisons"),
     rechercher: (texte) => appeler<ResultatRecherche[]>("rechercher", { texte }),
     executer: (commande: Commande) => appeler<ResultatSaisie>("executer", { commande }),
     abonner(ecouteur) {

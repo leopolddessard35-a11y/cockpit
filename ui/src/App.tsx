@@ -16,6 +16,7 @@ import { FormulaireProjet } from "./composants/Formulaires";
 import { PremiersPas } from "./composants/PremiersPas";
 import { ImportArchive } from "./composants/ImportArchive";
 import { estFormatAccepte, lireFichiers, lotsDeFichiers } from "./fichiers";
+import { Livraisons } from "./ecrans/Livraisons";
 import { SectionRelances, type ActionsRelance } from "./ecrans/SectionRelances";
 import { TableauDeBord } from "./ecrans/TableauDeBord";
 
@@ -245,6 +246,7 @@ export function App({ pont }: { pont: Pont }) {
     { libelle: "Aller au Tableau de bord", indice: "Navigation", executer: () => aller("tableau") },
     { libelle: "Aller à la Boîte d'entrée", indice: "Navigation", executer: () => aller("boite") },
     { libelle: "Aller à la Réunion du lundi", indice: "Navigation", executer: () => aller("reunion") },
+    { libelle: "Aller aux Livraisons", indice: "Navigation", executer: () => aller("livraisons") },
     { libelle: "Aller aux Relances", indice: "Navigation", executer: () => aller("relances") },
     { libelle: "Importer", indice: "Action", executer: () => aller("boite") },
     { libelle: "Créer un projet", indice: "Action", executer: creerProjet },
@@ -272,6 +274,7 @@ export function App({ pont }: { pont: Pont }) {
     tableau: ["Tableau de bord", aujourdhui ? `${jourLong(aujourdhui)} · ${donnees?.projets.length} projets · ${majBudgets ? `enveloppes mises à jour le ${jourMois(majBudgets)}` : "aucune enveloppe saisie"}` : ""],
     boite: ["Boîte d'entrée", boite ? (boite.elements.length ? `${boite.elements.length} élément${boite.elements.length > 1 ? "s" : ""} à valider` : "Rien à classer") : ""],
     reunion: ["Réunion du lundi", "Dossier de la semaine, projet par projet"],
+    livraisons: ["Livraisons", "Taux de préparation, verrouillage et forçage motivé de chaque livraison à venir"],
     relances: ["Relances", "Cinq cartes au maximum, triées par score. Le score n'est jamais caché."],
     fiche: [fiche?.nom ?? "Projet", fiche?.client ?? ""],
     reglages: ["Réglages", "Profil, calendrier, clients, règles de classement et imports"],
@@ -379,6 +382,7 @@ export function App({ pont }: { pont: Pont }) {
               }}
             />
           )}
+          {ecran === "livraisons" && <Livraisons pont={pont} />}
           {donnees && ecran === "relances" && <SectionRelances donnees={donnees} filtreProjet={null} detail actions={actionsRelance} />}
           {ecran === "boite" && erreursImport.length > 0 && (
             <div className="banner" role="alert">

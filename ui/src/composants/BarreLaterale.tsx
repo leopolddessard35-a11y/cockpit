@@ -5,7 +5,7 @@ import { PointSante } from "./Sante";
 import { Logo } from "./Logo";
 import { Info } from "./Formulaire";
 
-export type Ecran = "aujourdhui" | "tableau" | "boite" | "reunion" | "relances" | "fiche" | "reglages";
+export type Ecran = "aujourdhui" | "tableau" | "boite" | "reunion" | "relances" | "livraisons" | "fiche" | "reglages";
 
 interface ElementNav {
   id: Ecran;
@@ -33,6 +33,7 @@ export function BarreLaterale(props: {
   const bas: ElementNav[] = [
     { id: "boite", libelle: "Boîte d'entrée", icone: "inbox", compte: props.aClasser },
     { id: "reunion", libelle: "Réunion", icone: "meeting" },
+    { id: "livraisons", libelle: "Livraisons", icone: "check" },
     { id: "relances", libelle: "Relances", icone: "bell", compte: props.relances },
   ];
 

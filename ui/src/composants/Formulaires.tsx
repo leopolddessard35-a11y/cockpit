@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type {
-  AbsenceFiche, AvenantFiche, ClientFiche, EtapeLot, FicheProjet, JalonFiche, Lot, Methode, ModeProjet, Pont, Priorite, Reglages, ResultatSaisie, StatutProjet, TacheFiche,
+  AbsenceFiche, AvenantFiche, ClientFiche, EtapeLot, TestFiche, FicheProjet, JalonFiche, Lot, Methode, ModeProjet, Pont, Priorite, Reglages, ResultatSaisie, StatutProjet, TacheFiche,
 } from "../pont/contrat";
 import { ETAPES_LOT } from "../format";
 import { estLivrable, libellePv, typeDePv } from "../livraisons";
@@ -181,6 +181,42 @@ export function FormulaireLot(props: Commun & { projetId: string; lot: Lot | nul
         <ChampTexte id="lot-prevu" champ="prevu" libelle="Prévu (chiffrage)" info="Jours estimés pour ce lot." valeur={prevu} changer={setPrevu} />
         <ChampTexte id="lot-consomme" champ="consomme" libelle="Consommé" valeur={consomme} changer={setConsomme} />
         <ChampTexte id="lot-reste" champ="resteAFaire" libelle="Reste à faire" valeur={reste} changer={setReste} />
+      </div>
+    </PanneauFormulaire>
+  );
+}
+
+export function FormulaireTest(props: Commun & { projetId: string; test: TestFiche | null; livraisons: JalonFiche[] }) {
+  const t = props.test;
+  const [titre, setTitre] = useState(t?.titre ?? "");
+  const [livraisonId, setLivraisonId] = useState(t?.livraisonId ?? "");
+  const [scenario, setScenario] = useState(t?.scenario ?? "");
+  const [attendu, setAttendu] = useState(t?.resultatAttendu ?? "");
+  const [obtenu, setObtenu] = useState(t?.resultatObtenu ?? "");
+  const [exigence, setExigence] = useState(t?.exigence ?? "");
+  const [version, setVersion] = useState(t?.versionTestee ?? "");
+  return (
+    <PanneauFormulaire
+      titre={t ? "Modifier le test" : "Ajouter un test de recette"}
+      sousTitre="Un test KO crée une tâche de correction ; une fois corrigée, il repasse en revalidation."
+      fermer={props.fermer}
+      supprimer={props.supprimer}
+      apresEnregistrement={props.termine}
+      enregistrer={() => props.pont.executer({
+        type: "test.enregistrer",
+        saisie: { id: t?.id ?? null, projetId: props.projetId, livraisonId: livraisonId || null, titre, scenario, resultatAttendu: attendu, resultatObtenu: obtenu, exigence: exigence.trim() || null, versionTestee: version.trim() || null },
+      })}
+    >
+      <ChampTexte id="test-titre" champ="titre" libelle="Titre du test" valeur={titre} changer={setTitre} aide="Par exemple : Export des engagements PIFI multi-bailleurs" />
+      <ChampChoix id="test-livraison" champ="livraisonId" libelle="Livraison" info="La livraison que ce test conditionne : elle ne pourra être déclarée prête que si ses tests sont OK (ou en forçant, avec un motif)."
+        valeur={livraisonId} changer={setLivraisonId}
+        options={[{ valeur: "", libelle: props.livraisons.length ? "Aucune livraison" : "Aucune livraison dans ce projet" }, ...props.livraisons.map((l) => ({ valeur: l.id, libelle: l.libelle }))]} />
+      <ChampTexte id="test-scenario" champ="scenario" libelle="Scénario" valeur={scenario} changer={setScenario} aide="Les étapes à jouer, en une phrase." />
+      <ChampTexte id="test-attendu" champ="resultatAttendu" libelle="Résultat attendu" valeur={attendu} changer={setAttendu} />
+      <ChampTexte id="test-obtenu" champ="resultatObtenu" libelle="Résultat obtenu" valeur={obtenu} changer={setObtenu} />
+      <div className="duo">
+        <ChampTexte id="test-exigence" champ="exigence" libelle="Exigence couverte" info="Le ticket ou l'exigence que ce test vérifie (par exemple 4512)." valeur={exigence} changer={setExigence} />
+        <ChampTexte id="test-version" champ="versionTestee" libelle="Version testée" valeur={version} changer={setVersion} aide="Par exemple : 1.3.0.0" />
       </div>
     </PanneauFormulaire>
   );

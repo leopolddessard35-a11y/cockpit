@@ -89,6 +89,16 @@ public partial class ContratInterfaceTests
     }
 
     [Fact]
+    public void Recette_a_les_memes_champs_des_deux_cotes()
+    {
+        Assert.Equal(ChampsTs("TestFiche"), ChampsCs(new TestVue("", "", "", "", "", null, null, "ok", null, null, null, null, [])));
+        Assert.Equal(ChampsTs("LivraisonAVenir"), ChampsCs(new LivraisonAVenirVue("", "", "", "", "", "recette", 0, 0, 0, "", null, null, null, false, "")));
+        Assert.Equal(ChampsTs("SaisieTest"), ChampsCs(new SaisieTest(null, Guid.Empty, null, "", "", "", "", null, null)));
+        Assert.Equal(ChampsTs("SaisieStatutTest"), ChampsCs(new SaisieStatutTest(Guid.Empty, "ok")));
+        Assert.Equal(ChampsTs("SaisieLivraisonPrete"), ChampsCs(new SaisieLivraisonPrete(Guid.Empty)));
+    }
+
+    [Fact]
     public void Livraison_a_les_memes_champs_des_deux_cotes()
     {
         Assert.Equal(ChampsTs("Livraison"), ChampsCs(new LivraisonVue("", "", "", "facturation", "", "", "", 0, null, "")));
@@ -116,8 +126,8 @@ public partial class ContratInterfaceTests
         var resume = new ProjetResumeVue("id", "n", "c", "", [], Sante, null, Budget, true, "", "", "", "", [], []);
         var seuils = new SeuilsVue(85, 100, 5, true);
         Assert.Equal(ChampsTs("Seuils"), ChampsCs(seuils));
-        Assert.Equal(ChampsTs("FicheProjet"), ChampsCs(new FicheProjetVue("", "", "", "Libre", "run", ["AMS"], "actif", 0, [], null, seuils, resume, [], [], [], [], [])));
-        Assert.Equal(ChampsTs("JalonFiche"), ChampsCs(new JalonSaisiVue("", "", "", "jalon", false, null, false, null, null, false, true, null, null, null, null, null, null, "non-concernee")));
+        Assert.Equal(ChampsTs("FicheProjet"), ChampsCs(new FicheProjetVue("", "", "", "Libre", "run", ["AMS"], "actif", 0, [], null, seuils, resume, [], [], [], [], [], [])));
+        Assert.Equal(ChampsTs("JalonFiche"), ChampsCs(new JalonSaisiVue("", "", "", "jalon", false, null, false, null, null, false, true, null, null, null, null, null, null, "non-concernee", 0, 0, 0, null, null, null)));
         Assert.Equal(ChampsTs("Lot"), ChampsCs(new LotVue("", "", 0, 0, 0, "", null, "signe", null, 0)));
         Assert.Equal(ChampsTs("AvenantFiche"), ChampsCs(new AvenantVue("", "", 0, false, "avenant", null, null, null)));
         Assert.Equal(ChampsTs("TacheFiche"), ChampsCs(new TacheVue("", "", null, "normale", false, null, null, null)));

@@ -574,6 +574,7 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
             case "avenant": return SupprimerDeProjet<Avenant>(id, a => $"{NomNature(a.Nature)} « {a.Libelle} » supprimé.", a => a.ProjetId);
             case "tache": return SupprimerDeProjet<Tache>(id, t => $"Tâche « {t.Titre} » supprimée.", t => t.ProjetId);
             case "absence": return SupprimerDeProjet<Absence>(id, a => $"{LibelleAbsence(a.Type)} du {Jour(a.Debut)} supprimé.", _ => null);
+            case "test": return SupprimerDeProjet<Domain.Recette.TestRecette>(id, t => $"Test « {t.Titre} » supprimé.", t => t.ProjetId);
             case "regle": return SupprimerDeProjet<RegleClassement>(id, r => $"Règle « {r.Valeur} » supprimée.", _ => null);
             default: throw new SaisieInvalideException("Ce type d'élément ne peut pas être supprimé ici.");
         }
@@ -590,6 +591,7 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
             case "avenant": entrepot.Restaurer<Avenant>(id); break;
             case "tache": entrepot.Restaurer<Tache>(id); break;
             case "absence": entrepot.Restaurer<Absence>(id); break;
+            case "test": entrepot.Restaurer<Domain.Recette.TestRecette>(id); break;
             case "regle": entrepot.Restaurer<RegleClassement>(id); break;
             default: throw new SaisieInvalideException("Ce type d'élément ne peut pas être restauré ici.");
         }

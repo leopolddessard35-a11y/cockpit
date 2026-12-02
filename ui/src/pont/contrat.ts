@@ -202,6 +202,49 @@ export interface Seuils {
   tachesEnRetard: boolean;
 }
 
+/** Cycle de vie d'un test de recette (CDC §5). */
+export type StatutTest = "a-preparer" | "pret" | "en-cours" | "ok" | "ko" | "revalidation";
+
+export interface TestFiche {
+  id: string;
+  titre: string;
+  scenario: string;
+  resultatAttendu: string;
+  resultatObtenu: string;
+  exigence: string | null;
+  versionTestee: string | null;
+  statut: StatutTest;
+  livraisonId: string | null;
+  livraison: string | null;
+  /** Tâche de correction créée automatiquement quand le test est KO. */
+  tacheCorrectionId: string | null;
+  majLe: DateIso | null;
+  /** Statuts que le cycle de vie autorise ensuite. */
+  suivants: StatutTest[];
+}
+
+/** Une livraison à venir, pour la vue Livraisons : jauge de préparation, état prête, brouillon de message au client. */
+export interface LivraisonAVenir {
+  jalonId: string;
+  projetId: string;
+  projet: string;
+  libelle: string;
+  date: DateIso;
+  typePv: "recette" | "mep";
+  testsPrevus: number;
+  testsOk: number;
+  testsKo: number;
+  /** « 14 sur 18 tests OK ». */
+  jauge: string;
+  pretLe: DateIso | null;
+  forcageMotif: string | null;
+  /** Pourquoi la livraison ne peut pas être déclarée prête sans forcer ; null s'il n'y a pas d'obstacle. */
+  obstaclePret: string | null;
+  enRetard: boolean;
+  /** Brouillon de message au client, à copier : jamais envoyé automatiquement. */
+  brouillon: string;
+}
+
 /** Où en est une livraison : PV à émettre, PV chez le client, facturation à demander… */
 export type EtatLivraison = "non-concernee" | "a-venir" | "pv-a-emettre" | "pv-attendu" | "facturation" | "terminee";
 
@@ -227,6 +270,12 @@ export interface JalonFiche {
   pvNumero: string | null;
   facturationDemandeeLe: DateIso | null;
   etatLivraison: EtatLivraison;
+  testsPrevus: number;
+  testsOk: number;
+  testsKo: number;
+  pretLe: DateIso | null;
+  forcageMotif: string | null;
+  obstaclePret: string | null;
 }
 
 /**
@@ -294,6 +343,7 @@ export interface FicheProjet {
   avenants: AvenantFiche[];
   taches: TacheFiche[];
   echanges: Echange[];
+  tests: TestFiche[];
 }
 
 export interface ClientFiche {
@@ -421,6 +471,33 @@ export interface SaisieJalon {
   facturable: boolean;
 }
 
+export interface SaisieTest {
+  id: string | null;
+  projetId: string;
+  livraisonId: string | null;
+  titre: string;
+  scenario: string;
+  resultatAttendu: string;
+  resultatObtenu: string;
+  exigence: string | null;
+  versionTestee: string | null;
+}
+
+export interface SaisieStatutTest {
+  testId: string;
+  statut: StatutTest;
+  resultatObtenu: string | null;
+  versionTestee: string | null;
+}
+
+/** Déclare une livraison prête ; forcer exige un motif, consigné. annuler retire l'état prête. */
+export interface SaisieLivraisonPrete {
+  jalonId: string;
+  forcer: boolean;
+  motif: string | null;
+  annuler: boolean;
+}
+
 /** Avancement du PV d'une livraison. « retour » annule la dernière étape. */
 export interface SaisieLivraison {
   jalonId: string;
@@ -481,7 +558,7 @@ export interface SaisieAbsence {
   finMidi: boolean;
 }
 
-export type EntiteSupprimable = "projet" | "client" | "jalon" | "lot" | "avenant" | "tache" | "absence" | "regle";
+export type EntiteSupprimable = "test" | "projet" | "client" | "jalon" | "lot" | "avenant" | "tache" | "absence" | "regle";
 
 export type Commande =
   | { type: "projet.enregistrer"; saisie: SaisieProjet }
@@ -490,6 +567,9 @@ export type Commande =
   | { type: "lot.enregistrer"; saisie: SaisieLot }
   | { type: "avenant.enregistrer"; saisie: SaisieAvenant }
   | { type: "livraison.avancer"; saisie: SaisieLivraison }
+  | { type: "test.enregistrer"; saisie: SaisieTest }
+  | { type: "test.statut"; saisie: SaisieStatutTest }
+  | { type: "livraison.prete"; saisie: SaisieLivraisonPrete }
   | { type: "tache.enregistrer"; saisie: SaisieTache }
   | { type: "reglages.enregistrer"; saisie: SaisieReglages }
   | { type: "absence.enregistrer"; saisie: SaisieAbsence }
@@ -572,6 +652,8 @@ export interface Pont {
   annulerDernierClassement(): Promise<ResultatTraitement | null>;
   fiche(projetId: string): Promise<FicheProjet>;
   referentiel(): Promise<Referentiel>;
+  /** Livraisons à venir de tous les projets, avec leur jauge de préparation. */
+  livraisons(): Promise<LivraisonAVenir[]>;
   /** Recherche plein texte dans les échanges classés (mails, captures, textes collés). */
   rechercher(texte: string): Promise<ResultatRecherche[]>;
   /** Exécute une saisie ; rejette avec ErreurSaisie si elle est refusée. */

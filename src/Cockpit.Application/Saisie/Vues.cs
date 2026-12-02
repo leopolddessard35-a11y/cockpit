@@ -1,12 +1,14 @@
 using System.Globalization;
 using Cockpit.Application.Import;
 using Cockpit.Application.Ports;
+using Cockpit.Application.Projets;
 using Cockpit.Application.TableauDeBord;
 using Cockpit.Domain.Calendrier;
 using Cockpit.Domain.Commun;
 using Cockpit.Domain.Import;
 using Cockpit.Domain.Livraisons;
 using Cockpit.Domain.Projets;
+using Cockpit.Domain.Recette;
 using Cockpit.Domain.Sante;
 
 namespace Cockpit.Application.Saisie;
@@ -18,7 +20,21 @@ public sealed record SeuilsVue(int SeuilAlerte, int SeuilCritique, int JoursEche
 public sealed record JalonSaisiVue(
     string Id, string Libelle, string Date, string Type, bool Atteint, string? Module,
     bool Livrable, string? TypePv, string? TypePvChoisi, bool SansPv, bool Facturable, string? DevisId, string? DevisLibelle,
-    string? PvEnvoyeLe, string? PvSigneLe, string? PvNumero, string? FacturationDemandeeLe, string EtatLivraison);
+    string? PvEnvoyeLe, string? PvSigneLe, string? PvNumero, string? FacturationDemandeeLe, string EtatLivraison,
+    int TestsPrevus, int TestsOk, int TestsKo, string? PretLe, string? ForcageMotif, string? ObstaclePret);
+
+/// <summary>Test de recette dans la fiche : statut, preuve de cycle de vie, tâche de correction, statuts suivants autorisés.</summary>
+public sealed record TestVue(
+    string Id, string Titre, string Scenario, string ResultatAttendu, string ResultatObtenu, string? Exigence, string? VersionTestee,
+    string Statut, string? LivraisonId, string? Livraison, string? TacheCorrectionId, string? MajLe, IReadOnlyList<string> Suivants);
+
+/// <summary>
+/// Une livraison à venir, pour la vue Livraisons : date, jauge de préparation, état « prête », brouillon de message au client
+/// (jamais envoyé automatiquement, il se copie).
+/// </summary>
+public sealed record LivraisonAVenirVue(
+    string JalonId, string ProjetId, string Projet, string Libelle, string Date, string TypePv, int TestsPrevus, int TestsOk, int TestsKo,
+    string Jauge, string? PretLe, string? ForcageMotif, string? ObstaclePret, bool EnRetard, string Brouillon);
 
 public sealed record LotVue(string Id, string Libelle, decimal Prevu, decimal Consomme, decimal ResteAFaire, string MajLe, string? Module, string Etape, string? Etiquette, int TicketsOuverts);
 
@@ -43,7 +59,8 @@ public sealed record FicheProjetVue(
     IReadOnlyList<LotVue> Lots,
     IReadOnlyList<AvenantVue> Avenants,
     IReadOnlyList<TacheVue> Taches,
-    IReadOnlyList<EchangeVue> Echanges);
+    IReadOnlyList<EchangeVue> Echanges,
+    IReadOnlyList<TestVue> Tests);
 
 public sealed record ClientVue(string Id, string Nom, IReadOnlyList<string> Domaines, int Poids, int DelaiRelance, int Projets);
 
@@ -81,6 +98,8 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
         var resume = tableauDeBord.Construire(projet.Id).Projets.First(p => p.Id == projet.Id.ToString());
         var aujourdhui = horloge.Aujourdhui;
         var avenants = entrepot.ListerParProjet<Avenant>(projetId);
+        var tests = entrepot.ListerParProjet<TestRecette>(projetId);
+        var jalonsProjet = entrepot.ListerParProjet<Jalon>(projetId);
 
         return new FicheProjetVue(
             projet.Id.ToString(),
@@ -97,7 +116,7 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
                 projet.Seuils.JoursEcheanceProche, projet.Seuils.TachesEnRetard),
             resume,
             entrepot.ListerParProjet<Jalon>(projetId).OrderBy(j => j.Date)
-                .Select(j => VueJalon(j, aujourdhui, avenants)).ToList(),
+                .Select(j => VueJalon(j, aujourdhui, avenants, tests)).ToList(),
             entrepot.ListerParProjet<LigneBudgetaire>(projetId).OrderBy(l => l.Libelle, Alphabetique)
                 .Select(l => new LotVue(l.Id.ToString(), l.Libelle, l.Prevu, l.Consomme, l.ResteAFaire, Iso(l.MajLe), l.Module, ServiceSaisie.IdEtape(l.Etape), l.Etiquette,
                     l.Etiquette is null ? 0 : entrepot.ListerParProjet<Tache>(projetId).Count(t => !t.Faite && t.Etiquettes.Any(e => string.Equals(e, l.Etiquette, StringComparison.OrdinalIgnoreCase))))).ToList(),
@@ -108,7 +127,40 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
                 .Select(t => new TacheVue(t.Id.ToString(), t.Titre, t.Echeance is { } e ? Iso(e) : null, Priorite(t.Priorite), t.Faite, t.ReferenceExterne, t.StatutExterne, t.Module)).ToList(),
             entrepot.ListerParProjet<Echange>(projetId).OrderByDescending(e => e.Date)
                 .Select(e => new EchangeVue(e.Date is { } d ? Iso(horloge.JourLocal(d)) : "", e.Sens == Sens.Envoye ? "Envoyé" : "Reçu", e.Objet,
-                    e.Sens == Sens.Envoye ? $"Moi → {Nom(e.Destinataires.FirstOrDefault())}" : Nom(e.Expediteur))).ToList());
+                    e.Sens == Sens.Envoye ? $"Moi → {Nom(e.Destinataires.FirstOrDefault())}" : Nom(e.Expediteur))).ToList(),
+            tests.OrderBy(t => t.Statut == StatutTest.Ok).ThenBy(t => t.Titre, Alphabetique)
+                .Select(t => new TestVue(t.Id.ToString(), t.Titre, t.Scenario, t.ResultatAttendu, t.ResultatObtenu, t.Exigence, t.VersionTestee,
+                    ServiceRecette.IdStatut(t.Statut), t.LivraisonId?.ToString(), jalonsProjet.FirstOrDefault(j => j.Id == t.LivraisonId)?.Libelle,
+                    t.TacheCorrectionId?.ToString(), t.MajLe is { } m ? Iso(m) : null, CycleTest.Suivants(t.Statut).Select(ServiceRecette.IdStatut).ToList())).ToList());
+    }
+
+    /// <summary>
+    /// Livraisons à venir de tous les projets actifs, des plus proches aux plus lointaines, avec leur jauge de préparation
+    /// et un brouillon de message au client à copier (CDC §5).
+    /// </summary>
+    public IReadOnlyList<LivraisonAVenirVue> Livraisons()
+    {
+        var aujourdhui = horloge.Aujourdhui;
+        var profil = entrepot.Lire<Profil>(Profil.IdUnique) ?? new Profil();
+        var resultat = new List<LivraisonAVenirVue>();
+        foreach (var projet in entrepot.Lister<Projet>().Where(p => p.Statut == StatutProjet.Actif))
+        {
+            var tests = entrepot.ListerParProjet<TestRecette>(projet.Id);
+            foreach (var j in entrepot.ListerParProjet<Jalon>(projet.Id).Where(j => Livrables.EstLivrable(j) && !j.Atteint).OrderBy(j => j.Date))
+            {
+                var prep = Preparation.De(tests.Where(t => t.LivraisonId == j.Id));
+                var type = Livrables.TypeDePv(j) == TypePv.Mep ? "mep" : "recette";
+                var salut = string.IsNullOrWhiteSpace(profil.Nom) ? "" : $"\n{profil.Nom}";
+                var corps = prep.Prevus == 0
+                    ? $"Bonjour,\n\nLa livraison « {j.Libelle} » ({projet.Nom}) est disponible.\n\nCordialement,{salut}"
+                    : $"Bonjour,\n\nLa livraison « {j.Libelle} » ({projet.Nom}) est disponible : {prep.Ok} tests de recette sur {prep.Prevus} sont validés."
+                      + (j.ForcageMotif is { } motif ? $" Point d'attention : {motif}." : "") + $"\n\nCordialement,{salut}";
+                resultat.Add(new LivraisonAVenirVue(j.Id.ToString(), projet.Id.ToString(), projet.Nom, j.Libelle, Iso(j.Date), type, prep.Prevus, prep.Ok, prep.Ko, prep.Jauge,
+                    j.PretLe is { } p ? Iso(p) : null, j.ForcageMotif, prep.Obstacle(j.Libelle), j.Date < aujourdhui, corps));
+            }
+        }
+
+        return resultat.OrderBy(l => l.Date, StringComparer.Ordinal).ToList();
     }
 
     public ReferentielVue Referentiel()
@@ -147,8 +199,9 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
     }
 
     /// <summary>Une livraison dans la fiche : PV attendu, devis lié, étape de facturation (décision A49).</summary>
-    private static JalonSaisiVue VueJalon(Jalon j, DateOnly aujourdhui, IReadOnlyList<Avenant> devis)
+    private static JalonSaisiVue VueJalon(Jalon j, DateOnly aujourdhui, IReadOnlyList<Avenant> devis, IReadOnlyList<TestRecette> tests)
     {
+        var prep = Preparation.De(tests.Where(t => t.LivraisonId == j.Id));
         var livrable = Livrables.PvAttendu(j);
         var lie = j.DevisId is { } d ? devis.FirstOrDefault(a => a.Id == d) : null;
         string? Type(TypePv t) => t == TypePv.Mep ? "mep" : "recette";
@@ -157,7 +210,8 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
             livrable, livrable ? Type(Livrables.TypeDePv(j)) : null, j.TypePv is { } choisi ? Type(choisi) : null, j.SansPv, j.Facturable,
             j.DevisId?.ToString(), lie is null ? null : string.IsNullOrWhiteSpace(lie.Numero) ? lie.Libelle : $"{lie.Numero} · {lie.Libelle}",
             j.PvEnvoyeLe is { } e ? Iso(e) : null, j.PvSigneLe is { } s ? Iso(s) : null, j.PvNumero, j.FacturationDemandeeLe is { } f ? Iso(f) : null,
-            EtatLivraisonId(Livrables.Etat(j, aujourdhui)));
+            EtatLivraisonId(Livrables.Etat(j, aujourdhui)),
+            prep.Prevus, prep.Ok, prep.Ko, j.PretLe is { } pret ? Iso(pret) : null, j.ForcageMotif, Livrables.EstLivrable(j) ? prep.Obstacle(j.Libelle) : null);
     }
 
     public static string EtatLivraisonId(EtatLivraison etat) => etat switch

@@ -110,6 +110,14 @@ public sealed record Jalon : IEntite
 
     /// <summary>Jour où la facturation a été demandée à la collègue qui s'en charge.</summary>
     public DateOnly? FacturationDemandeeLe { get; init; }
+
+    // ----- Préparation de la livraison : recette et verrouillage (phase 2, décision A51) -----
+
+    /// <summary>La livraison est déclarée prête : tous ses tests sont OK, ou l'utilisateur a forcé avec un motif.</summary>
+    public DateOnly? PretLe { get; init; }
+
+    /// <summary>Motif consigné quand la livraison a été déclarée prête malgré des tests KO ou non joués.</summary>
+    public string? ForcageMotif { get; init; }
 }
 
 /// <summary>Ligne budgétaire en jours, datée pour signaler une donnée périmée (CDC §4).</summary>
@@ -202,6 +210,9 @@ public sealed record Tache : IEntite
 
     /// <summary>Référence du ticket d'origine (« SUP-15 », « 4512 ») : un réimport met la tâche à jour (décision A29).</summary>
     public string? ReferenceExterne { get; init; }
+
+    /// <summary>Test de recette en échec dont cette tâche est la correction : quand elle est faite, le test passe en revalidation (décision A51).</summary>
+    public Guid? TestId { get; init; }
 
     /// <summary>Statut lu dans l'outil de tickets, affiché tel quel.</summary>
     public string? StatutExterne { get; init; }

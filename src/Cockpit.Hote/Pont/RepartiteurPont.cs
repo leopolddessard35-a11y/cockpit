@@ -158,6 +158,7 @@ public sealed class RepartiteurPont : IDisposable
             case "annulerDernierClassement": return _ctx.Boite.AnnulerDernier() is { } r ? Traitement(r) : null;
             case "fiche": return _ctx.Vues.Fiche(Lire<Guid>(p, "projetId"));
             case "referentiel": return _ctx.Vues.Referentiel();
+            case "livraisons": return _ctx.Vues.Livraisons();
             case "rechercher": return _ctx.Vues.Rechercher(Lire<string>(p, "texte"));
             case "executer": return Executer(p["commande"] as JsonObject ?? throw new InvalidOperationException("Commande manquante."));
             case "choisirArchive": return await ChoisirArchiveAsync().ConfigureAwait(false);
@@ -264,6 +265,9 @@ public sealed class RepartiteurPont : IDisposable
             "jalon.enregistrer" => _ctx.Saisie.EnregistrerJalon(Saisie<SaisieJalon>()),
             "lot.enregistrer" => _ctx.Saisie.EnregistrerLot(Saisie<SaisieLot>()),
             "avenant.enregistrer" => _ctx.Saisie.EnregistrerAvenant(Saisie<SaisieAvenant>()),
+            "test.enregistrer" => _ctx.Recette.EnregistrerTest(Saisie<SaisieTest>()),
+            "test.statut" => _ctx.Recette.ChangerStatut(Saisie<SaisieStatutTest>()),
+            "livraison.prete" => _ctx.Recette.DeclarerPrete(Saisie<SaisieLivraisonPrete>()),
             "livraison.avancer" => _ctx.Saisie.AvancerLivraison(Saisie<SaisieLivraison>()),
             "tache.enregistrer" => _ctx.Saisie.EnregistrerTache(Saisie<SaisieTache>()),
             "reglages.enregistrer" => _ctx.Saisie.EnregistrerReglages(Saisie<SaisieReglages>()),

@@ -1,10 +1,11 @@
 import {
   ErreurSaisie,
   type AbsenceFiche, type Action, type ApercuArchive, type AvenantFiche, type ClientFiche, type Commande, type DateIso, type Evenement,
-  type FicheProjet, type ImportFiche, type Instantane, type JalonFiche, type Livraison, type Lot, type ModeProjet, type Pont, type Priorite,
-  type ProjetResume, type Referentiel, type RegleFiche, type ResultatSaisie, type ResultatTraitement, type StatutProjet,
+  type FicheProjet, type ImportFiche, type LivraisonAVenir, type Instantane, type JalonFiche, type Livraison, type Lot, type ModeProjet, type Pont, type Priorite,
+  type ProjetResume, type Referentiel, type RegleFiche, type ResultatSaisie, type ResultatTraitement, type StatutProjet, type StatutTest, type TestFiche,
 } from "../pont/contrat";
 import { estLivrable, etatLivraison, libellePv, typeDePv } from "../livraisons";
+import { LIBELLE_STATUT_TEST, SUIVANTS_TEST, obstacle, preparation, refusTransition, transitionAutorisee } from "../recette";
 import {
   ACTIONS, AUJOURDHUI, BOITE, BUDGETS_INITIAUX, CLIENTS, DEBUT_FRISE, ECHEANCES, FERIES, JALONS, JOURS_OUVRES_A_VENIR, LIGNES, PROJETS, RELANCES,
 } from "./donnees";
@@ -70,13 +71,24 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
     // Données d'exemple : la MEP 2026-3 de RSF a son PV signé, la facturation reste à demander.
     pvEnvoyeLe: j.libelle === "MEP 2026-3" ? "2026-11-26" : null, pvSigneLe: j.libelle === "MEP 2026-3" ? "2026-11-27" : null,
     pvNumero: j.libelle === "MEP 2026-3" ? "PV-2026-027" : null, facturationDemandeeLe: null, etatLivraison: "non-concernee",
+    testsPrevus: 0, testsOk: 0, testsKo: 0, pretLe: null, forcageMotif: null, obstaclePret: null,
   }));
-  /** Recalcule ce qui dépend des règles : livrable, type de PV, état, devis lié. */
+  // Tests de recette d'exemple : la livraison de la reprise des contrats (GARDP) a 3 tests OK, 1 KO et 1 prêt.
+  const livraisonGardp = jalons.find((j) => j.libelle.startsWith("Livraison de la reprise des contrats"))!.id;
+  const tests: (TestFiche & { projetId: string })[] = [
+    ["Import des contrats actifs depuis 2022", "ok"], ["Rapprochement par numéro de contrat", "ok"], ["Reprise des avenants", "ok"],
+    ["Reprise des pièces jointes volumineuses", "ko"], ["Contrôle des doublons", "pret"],
+  ].map(([titre, statut], i) => ({
+    id: `te${i + 1}`, projetId: "p2", titre: titre!, scenario: "", resultatAttendu: "", resultatObtenu: statut === "ko" ? "Délai dépassé au-delà de 50 Mo" : "", exigence: null,
+    versionTestee: "1.3.0.0", statut: statut as StatutTest, livraisonId: livraisonGardp, livraison: null, tacheCorrectionId: null, majLe: "2026-11-27", suivants: [],
+  }));
+  /** Recalcule ce qui dépend des règles : livrable, type de PV, état, devis lié, jauge de recette. */
   const completer = (j: JalonFiche): JalonFiche => {
     const livrable = estLivrable(j.libelle, j.type) && !j.sansPv;
     const devis = avenants.find((a) => a.id === j.devisId);
+    const prep = preparation(tests.filter((t) => t.livraisonId === j.id).map((t) => t.statut));
     return {
-      ...j, livrable, typePv: livrable ? typeDePv(j.libelle, j.type, j.typePvChoisi) : null,
+      ...j, livrable, testsPrevus: prep.prevus, testsOk: prep.ok, testsKo: prep.ko, obstaclePret: estLivrable(j.libelle, j.type) ? obstacle(prep, j.libelle) : null, typePv: livrable ? typeDePv(j.libelle, j.type, j.typePvChoisi) : null,
       devisLibelle: devis ? (devis.numero ? `${devis.numero} · ${devis.libelle}` : devis.libelle) : null, etatLivraison: etatLivraison(j, AUJOURDHUI),
     };
   };
@@ -308,6 +320,8 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
         seuils: { seuilAlerte: p.seuilAlerte, seuilCritique: p.seuilCritique, joursEcheanceProche: p.joursEcheanceProche, tachesEnRetard: p.tachesEnRetard },
         resume: resume(p),
         jalons: jalons.filter((j) => j.projetId === p.id).sort((a, b) => a.date.localeCompare(b.date)).map(({ projetId: _, ...j }) => completer(j)),
+        tests: tests.filter((t) => t.projetId === p.id).sort((a, b) => Number(a.statut === "ok") - Number(b.statut === "ok") || a.titre.localeCompare(b.titre, "fr"))
+          .map(({ projetId: _, ...t }) => ({ ...t, livraison: jalons.find((j) => j.id === t.livraisonId)?.libelle ?? null, suivants: SUIVANTS_TEST[t.statut] })),
         lots: lots.filter((l) => l.projetId === p.id).sort((a, b) => a.libelle.localeCompare(b.libelle, "fr")).map(({ projetId: _, ...l }) => l),
         avenants: avenants.filter((a) => a.projetId === p.id).map(({ projetId: _, ...a }) => a),
         taches: taches.filter((t) => t.projetId === p.id)
@@ -315,6 +329,19 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
           .sort((a, b) => Number(a.faite) - Number(b.faite) || (a.echeance ?? "9999").localeCompare(b.echeance ?? "9999")),
         echanges: resume(p).echanges,
       });
+    },
+    async livraisons(): Promise<LivraisonAVenir[]> {
+      return attendre(jalons.map((j) => ({ j, c: completer(j) })).filter(({ j, c }) => estLivrable(j.libelle, j.type) && !j.atteint && !c.etatLivraison.startsWith("termin"))
+        .sort((a, b) => a.j.date.localeCompare(b.j.date)).map(({ j, c }) => {
+          const p = projets.find((x) => x.id === j.projetId)!;
+          const prep = preparation(tests.filter((t) => t.livraisonId === j.id).map((t) => t.statut));
+          return {
+            jalonId: j.id, projetId: j.projetId, projet: p.nom, libelle: j.libelle, date: j.date, typePv: typeDePv(j.libelle, j.type, j.typePvChoisi),
+            testsPrevus: prep.prevus, testsOk: prep.ok, testsKo: prep.ko, jauge: prep.jauge, pretLe: j.pretLe, forcageMotif: j.forcageMotif, obstaclePret: c.obstaclePret,
+            enRetard: j.date < AUJOURDHUI,
+            brouillon: `Bonjour,\n\nLa livraison « ${j.libelle} » (${p.nom}) est disponible${prep.prevus ? ` : ${prep.ok} tests de recette sur ${prep.prevus} sont validés.${j.forcageMotif ? ` Point d'attention : ${j.forcageMotif}.` : ""}` : "."}\n\nCordialement,\n${reglages.nom}`,
+          };
+        }));
     },
     async referentiel(): Promise<Referentiel> {
       return attendre({
@@ -391,10 +418,54 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
             typePvChoisi: s.typePv, devisId: s.devisId, sansPv: s.sansPv, facturable: s.facturable,
           };
           if (existant) Object.assign(existant, donnees);
-          else jalons.push({ id: nouvelId("j"), ...donnees, livrable: false, typePv: null, devisLibelle: null, pvEnvoyeLe: null, pvSigneLe: null, pvNumero: null, facturationDemandeeLe: null, etatLivraison: "non-concernee" });
+          else jalons.push({ id: nouvelId("j"), ...donnees, livrable: false, typePv: null, devisLibelle: null, pvEnvoyeLe: null, pvSigneLe: null, pvNumero: null, facturationDemandeeLe: null, etatLivraison: "non-concernee", testsPrevus: 0, testsOk: 0, testsKo: 0, pretLe: null, forcageMotif: null, obstaclePret: null });
           modifie(s.projetId);
           const livraison = s.type === "livraison";
           return ok(`${livraison ? "MEP" : "Jalon"} « ${libelle} » enregistré${livraison ? "e" : ""} au ${jourLong(s.date)}.`, existant?.id ?? jalons.at(-1)!.id);
+        }
+        case "test.enregistrer": {
+          const s = commande.saisie;
+          projetExistant(s.projetId);
+          const titre = requis(s.titre, "titre", "Le titre du test est vide. Saisir par exemple « Export des engagements PIFI multi-bailleurs ».");
+          if (s.livraisonId && jalons.find((j) => j.id === s.livraisonId)?.projetId !== s.projetId) throw new ErreurSaisie("Cette livraison n'existe plus ou appartient à un autre projet. Choisir une livraison de ce projet.", "livraisonId");
+          const existant = tests.find((t) => t.id === s.id);
+          const donnees = { projetId: s.projetId, livraisonId: s.livraisonId, titre, scenario: s.scenario.trim(), resultatAttendu: s.resultatAttendu.trim(), resultatObtenu: s.resultatObtenu.trim(), exigence: s.exigence?.trim() || null, versionTestee: s.versionTestee?.trim() || null, majLe: AUJOURDHUI };
+          if (existant) Object.assign(existant, donnees);
+          else tests.push({ id: nouvelId("te"), statut: "a-preparer", livraison: null, tacheCorrectionId: null, suivants: [], ...donnees });
+          modifie(s.projetId);
+          return ok(`Test « ${titre} » ${existant ? "enregistré" : "ajouté"}.`, existant?.id ?? tests.at(-1)!.id);
+        }
+        case "test.statut": {
+          const s = commande.saisie;
+          const t = tests.find((x) => x.id === s.testId);
+          if (!t) throw new ErreurSaisie("Ce test n'existe plus. Actualiser la fiche du projet.");
+          if (!transitionAutorisee(t.statut, s.statut)) throw new ErreurSaisie(refusTransition(t.statut, s.statut), "statut");
+          let message = `Test « ${t.titre} » : ${LIBELLE_STATUT_TEST[s.statut]}.`;
+          if (s.statut === "ko" && t.statut !== "ko") {
+            const id = nouvelId("t");
+            taches.push({ id, projetId: t.projetId, titre: `Corriger : ${t.titre}`, type: "Tâche", echeance: null, priorite: "haute", faite: false, reference: null, statut: null, module: null });
+            Object.assign(t, { tacheCorrectionId: id });
+            message += " Une tâche de correction est créée ; une fois faite, le test passera en revalidation.";
+          }
+          Object.assign(t, { statut: s.statut, resultatObtenu: s.resultatObtenu?.trim() || t.resultatObtenu, versionTestee: s.versionTestee?.trim() || t.versionTestee, majLe: AUJOURDHUI });
+          modifie(t.projetId);
+          return ok(message, t.id);
+        }
+        case "livraison.prete": {
+          const s = commande.saisie;
+          const j = jalons.find((x) => x.id === s.jalonId);
+          if (!j) throw new ErreurSaisie("Cette livraison n'existe plus. Actualiser la fiche du projet.");
+          if (s.annuler) { Object.assign(j, { pretLe: null, forcageMotif: null }); modifie(j.projetId); return ok(`« ${j.libelle} » n'est plus déclarée prête.`, j.id); }
+          const obst = obstacle(preparation(tests.filter((t) => t.livraisonId === j.id).map((t) => t.statut)), j.libelle);
+          let motif: string | null = null;
+          if (obst) {
+            if (!s.forcer) throw new ErreurSaisie(obst, "livraison");
+            motif = (s.motif ?? "").trim();
+            if (!motif) throw new ErreurSaisie("Indiquer le motif du forçage : il est consigné avec la livraison (par exemple « accord du client pour livrer avec l'anomalie 4512 »).", "motif");
+          }
+          Object.assign(j, { pretLe: AUJOURDHUI, forcageMotif: motif });
+          modifie(j.projetId);
+          return ok(motif ? `« ${j.libelle} » déclarée prête par forçage. Motif consigné : ${motif}` : `« ${j.libelle} » est prête : tous ses tests sont OK.`, j.id);
         }
         case "livraison.avancer": {
           const s = commande.saisie;
@@ -524,6 +595,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
               if (c && n) throw new ErreurSaisie(`« ${c.nom} » a ${n} ${accord(n, "projet", "projets")}. Rattacher ces projets à un autre client avant de supprimer celui-ci.`);
               return retirer(clients, id, (x) => `Client « ${x.nom} » supprimé.`, () => null);
             }
+            case "test": return retirer(tests, id, (t) => `Test « ${t.titre} » supprimé.`, (t) => t.projetId);
             case "jalon": return retirer(jalons, id, (j) => `« ${j.libelle} » supprimé.`, (j) => j.projetId);
             case "lot": return retirer(lots, id, (l) => `« ${l.libelle} » supprimé.`, (l) => l.projetId);
             case "avenant": return retirer(avenants, id, (a) => `${a.nature === "devis" ? "Devis" : "Avenant"} « ${a.libelle} » supprimé.`, (a) => a.projetId);

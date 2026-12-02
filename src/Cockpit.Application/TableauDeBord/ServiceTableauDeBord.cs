@@ -5,6 +5,7 @@ using Cockpit.Domain.Commun;
 using Cockpit.Domain.Import;
 using Cockpit.Domain.Livraisons;
 using Cockpit.Domain.Projets;
+using Cockpit.Domain.Recette;
 using Cockpit.Domain.Sante;
 
 namespace Cockpit.Application.TableauDeBord;
@@ -47,6 +48,7 @@ public sealed class ServiceTableauDeBord(IEntrepot entrepot, IHorloge horloge, F
             var attentes = entrepot.ListerParProjet<Attente>(projet.Id).Where(a => !a.Close).ToList();
             var echanges = entrepot.ListerParProjet<Echange>(projet.Id);
             var budget = Budget(projet);
+            var testsKo = entrepot.ListerParProjet<TestRecette>(projet.Id).Where(t => t.Statut == StatutTest.Ko).ToList();
 
             var situation = new SituationProjet
             {
@@ -58,6 +60,10 @@ public sealed class ServiceTableauDeBord(IEntrepot entrepot, IHorloge horloge, F
                     a.DerniereRelance, a.RepousseeJusquAu)).ToList(),
                 Taches = ouvertes.Select(t => new TacheOuverte(t.Titre, t.Echeance, t.Priorite == Priorite.Haute)).ToList(),
                 Seuils = projet.Seuils,
+                // Une livraison à venir qui compte un test KO est bloquée, même si elle a été forcée (décision A12).
+                LivraisonsBloquees = jalons.Where(j => Livrables.EstLivrable(j) && !j.Atteint)
+                    .Select(j => new LivraisonBloquee(j.Libelle, testsKo.Where(t => t.LivraisonId == j.Id).Select(t => t.Titre).ToList()))
+                    .Where(l => l.TestsKo.Count > 0).ToList(),
             };
             var sante = calcul.Evaluer(situation, aujourdhui);
             var prochaine = jalons.Where(j => !j.Atteint && j.Date >= aujourdhui).OrderBy(j => j.Date).FirstOrDefault();
