@@ -26,7 +26,7 @@ public sealed record SaisieJalon(Guid? Id, Guid ProjetId, string Libelle, DateOn
 /// <summary>Lot d'évolutions ou ligne budgétaire, en jours (décisions n° 5 et A31).</summary>
 public sealed record SaisieLot(Guid? Id, Guid ProjetId, string Libelle, decimal Prevu, decimal Consomme, decimal ResteAFaire, string? Module = null);
 
-public sealed record SaisieAvenant(Guid? Id, Guid ProjetId, string Libelle, decimal Jours, bool Signe);
+public sealed record SaisieAvenant(Guid? Id, Guid ProjetId, string Libelle, decimal Jours, bool Signe, string Nature = "avenant");
 
 public sealed record SaisieTache(Guid? Id, Guid? ProjetId, string Titre, DateOnly? Echeance, string Priorite, bool Faite, bool ConfirmerJourNonOuvre, string? Module = null);
 

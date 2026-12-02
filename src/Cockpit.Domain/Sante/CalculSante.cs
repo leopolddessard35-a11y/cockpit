@@ -39,7 +39,8 @@ public sealed class CalculSante(CalendrierTravail calendrier)
     {
         foreach (var echeance in situation.Echeances.Where(e => !e.Atteinte && e.Date < aujourdhui).OrderBy(e => e.Date))
         {
-            var nature = echeance.Type == TypeEcheance.Livraison ? "livraison" : "jalon";
+            // Vocabulaire de l'utilisateur : une livraison est une MEP (mise en production).
+            var nature = echeance.Type == TypeEcheance.Livraison ? "MEP" : "jalon";
             var prevue = echeance.Type == TypeEcheance.Livraison ? "prévue" : "prévu";
             causes.Add(new CauseSante(NiveauSante.Rouge,
                 $"Échéance dépassée : {nature} « {echeance.Libelle} » {prevue} le {Formats.JourMois(echeance.Date)}."));

@@ -123,7 +123,7 @@ export function TableauDeBord(props: {
                           className={`mk${j.type === "livraison" ? " liv" : ""}`}
                           style={{ left: `calc(${position(j.date)}% - 8px)` }}
                           data-tip={tip}
-                          aria-label={`${j.type === "livraison" ? "Livraison" : "Jalon"} : ${tip}`}
+                          aria-label={`${j.type === "livraison" ? "MEP" : "Jalon"} : ${tip}`}
                           onClick={() => props.ouvrirPanneau(p.id)}
                         />
                       );
@@ -135,7 +135,7 @@ export function TableauDeBord(props: {
         </div>
         <div className="leg t4">
           <span><i className="lg-c" />Jalon</span>
-          <span><i className="lg-d" />Livraison</span>
+          <span><i className="lg-d" />MEP</span>
           <span><i style={{ width: 2, height: 12, background: "var(--accent)" }} />Aujourd'hui</span>
           <span><i style={{ width: 8, height: 12, background: "var(--surface-2)", border: "1px solid var(--line)" }} />Jour férié</span>
         </div>

@@ -124,7 +124,7 @@ describe("Fiche projet", () => {
     const panneau = await screen.findByRole("complementary", { name: "Créer un projet" });
     expect(within(panneau).getByRole("option", { name: "Kanban (disponible en phase 2)" })).toBeDisabled();
     await u.type(within(panneau).getByLabelText("Nom du projet"), "RSF – Impact");
-    await u.selectOptions(within(panneau).getByLabelText("Client"), "RSF");
+    await u.selectOptions(within(panneau).getByLabelText("Client"), "Reporters sans frontières");
     await u.selectOptions(within(panneau).getByLabelText("Mode"), "Run (support et évolutions)");
     await u.type(within(panneau).getByLabelText("Modules"), "AMS, PIFI");
     await u.click(within(panneau).getByRole("button", { name: "Créer le projet" }));
@@ -143,10 +143,40 @@ describe("Fiche projet", () => {
     await u.click(within(screen.getByRole("group", { name: "Filtrer par module" })).getByRole("button", { name: "PIFI" }));
 
     expect(screen.queryByRole("button", { name: "Modifier Recette du lot d'évolutions AMS 2026-2" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Modifier Mise en production PIFI – lot 2026-2" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Modifier MEP PIFI – lot 2026-2" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Modifier COPIL trimestriel" })).toBeInTheDocument();
 
     await u.click(screen.getAllByRole("button", { name: "Ajouter un jalon" })[0]!);
     expect(within(screen.getByRole("complementary", { name: "Ajouter un jalon" })).getByLabelText("Module")).toHaveDisplayValue("PIFI");
+  });
+});
+
+describe("Devis et avenants", () => {
+  it("distingue un devis d'un avenant et précise s'il compte dans le budget", async () => {
+    const u = await ouvrirFiche("GARDP");
+    await u.click(screen.getByRole("tab", { name: "Budget" }));
+    expect(screen.getByText("Devis · 8 j · non signé")).toBeInTheDocument();
+
+    await u.click(screen.getByRole("button", { name: "Ajouter un devis ou un avenant" }));
+    const panneau = screen.getByRole("complementary", { name: "Ajouter un devis ou un avenant" });
+    expect(within(panneau).getByLabelText("Nature")).toHaveDisplayValue("Devis");
+    await u.selectOptions(within(panneau).getByLabelText("Nature"), "Avenant");
+    await u.type(within(panneau).getByLabelText("Libellé"), "Formation complémentaire");
+    const jours = within(panneau).getByLabelText("Jours");
+    await u.clear(jours);
+    await u.type(jours, "3");
+    await u.click(within(panneau).getByLabelText("Signé par le client"));
+    await u.click(within(panneau).getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText("Avenant « Formation complémentaire » (3 j) enregistré, compté dans le budget prévu.")).toBeInTheDocument();
+    expect(screen.getByText("Avenant · 3 j · signé")).toBeInTheDocument();
+  });
+
+  it("appelle une livraison une MEP", async () => {
+    const u = await ouvrirFiche("GARDP");
+    await u.click(screen.getByRole("tab", { name: "Planning" }));
+
+    expect(screen.getByRole("heading", { name: "Jalons et MEP" })).toBeInTheDocument();
+    expect(screen.getAllByText("MEP").length).toBeGreaterThan(0);
   });
 });

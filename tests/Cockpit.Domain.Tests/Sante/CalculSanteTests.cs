@@ -116,7 +116,7 @@ public class CalculSanteTests
         var sante = Calcul.Evaluer(situation, Aujourdhui);
 
         Assert.Equal(NiveauSante.Rouge, sante.Niveau);
-        Assert.Equal("Échéance dépassée : livraison « Livraison v2.3 » prévue le 30/11.", sante.Raison);
+        Assert.Equal("Échéance dépassée : MEP « Livraison v2.3 » prévue le 30/11.", sante.Raison);
     }
 
     [Fact]

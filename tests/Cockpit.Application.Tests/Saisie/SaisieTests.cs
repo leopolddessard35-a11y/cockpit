@@ -129,7 +129,7 @@ public sealed class SaisieTests : IDisposable
 
         var garde = _saisie.EnregistrerJalon(new SaisieJalon(null, projet, "Livraison lot 3", J("2026-12-25"), "livraison", false, true));
         Assert.True(garde.Enregistre);
-        Assert.Equal("Livraison « Livraison lot 3 » enregistrée au vendredi 25/12.", garde.Message);
+        Assert.Equal("MEP « Livraison lot 3 » enregistrée au vendredi 25/12.", garde.Message);
     }
 
     [Fact]
@@ -172,6 +172,19 @@ public sealed class SaisieTests : IDisposable
 
         Assert.Equal("Avenant « DC-07 » (12 j) enregistré, non signé : pas encore compté dans le budget prévu.",
             _saisie.EnregistrerAvenant(new SaisieAvenant(null, projet, "DC-07", 12, false)).Message);
+    }
+
+    [Fact]
+    public void Distingue_un_devis_d_un_avenant()
+    {
+        var projet = Projet();
+
+        var devis = _saisie.EnregistrerAvenant(new SaisieAvenant(null, projet, "Évolutions 2027 – suivi des formations", 8, true, "devis"));
+
+        Assert.Equal("Devis « Évolutions 2027 – suivi des formations » (8 j) enregistré, compté dans le budget prévu.", devis.Message);
+        Assert.Equal("devis", Assert.Single(_vues.Fiche(projet).Avenants).Nature);
+        Assert.Equal("Devis « Évolutions 2027 – suivi des formations » supprimé.", _saisie.Supprimer("avenant", Guid.Parse(devis.Id!)).Message);
+        Assert.Throws<SaisieInvalideException>(() => _saisie.EnregistrerAvenant(new SaisieAvenant(null, projet, "X", 1, false, "bon de commande")));
     }
 
     [Fact]

@@ -201,7 +201,8 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
         };
         entrepot.Enregistrer(jalon);
         Modifie(projet.Id);
-        var nature = type == TypeEcheance.Livraison ? "Livraison" : "Jalon";
+        // Vocabulaire de l'utilisateur : une livraison est une MEP (mise en production).
+        var nature = type == TypeEcheance.Livraison ? "MEP" : "Jalon";
         return new ResultatSaisie($"{nature} « {libelle} » enregistré{(type == TypeEcheance.Livraison ? "e" : "")} au {Jour(s.Date)}.", jalon.Id.ToString());
     }
 
@@ -236,18 +237,25 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
     public ResultatSaisie EnregistrerAvenant(SaisieAvenant s)
     {
         var projet = ProjetExistant(s.ProjetId);
-        var libelle = Requis(s.Libelle, "libelle", "Le libellé de l'avenant est vide. Saisir par exemple « DC-07 – gestion des acomptes ».");
+        var nature = s.Nature switch
+        {
+            "avenant" => NatureAvenant.Avenant,
+            "devis" => NatureAvenant.Devis,
+            _ => throw new SaisieInvalideException("Choisir « Devis » ou « Avenant ».", "nature"),
+        };
+        var nom = NomNature(nature);
+        var libelle = Requis(s.Libelle, "libelle", $"Le libellé du {nom.ToLowerInvariant()} est vide. Saisir par exemple « Évolutions 2027 – suivi des formations ».");
         if (s.Jours <= 0)
         {
-            throw new SaisieInvalideException("Le nombre de jours de l'avenant doit être supérieur à zéro.", "jours");
+            throw new SaisieInvalideException($"Le nombre de jours du {nom.ToLowerInvariant()} doit être supérieur à zéro.", "jours");
         }
 
         var existant = s.Id is { } id ? entrepot.Lire<Avenant>(id) : null;
-        var avenant = (existant ?? new Avenant { ProjetId = projet.Id, Libelle = libelle }) with { Libelle = libelle, Jours = s.Jours, Signe = s.Signe };
+        var avenant = (existant ?? new Avenant { ProjetId = projet.Id, Libelle = libelle }) with { Libelle = libelle, Jours = s.Jours, Signe = s.Signe, Nature = nature };
         entrepot.Enregistrer(avenant);
         Modifie(projet.Id);
         var effet = s.Signe ? "compté dans le budget prévu" : "non signé : pas encore compté dans le budget prévu";
-        return new ResultatSaisie($"Avenant « {libelle} » ({Formats.Nombre(s.Jours)} j) enregistré, {effet}.", avenant.Id.ToString());
+        return new ResultatSaisie($"{nom} « {libelle} » ({Formats.Nombre(s.Jours)} j) enregistré, {effet}.", avenant.Id.ToString());
     }
 
     public ResultatSaisie EnregistrerTache(SaisieTache s)
@@ -382,7 +390,7 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
                 return Supprime($"Client « {client.Nom} » supprimé.", id, null);
             case "jalon": return SupprimerDeProjet<Jalon>(id, j => $"« {j.Libelle} » supprimé.", j => j.ProjetId);
             case "lot": return SupprimerDeProjet<LigneBudgetaire>(id, l => $"« {l.Libelle} » supprimé.", l => l.ProjetId);
-            case "avenant": return SupprimerDeProjet<Avenant>(id, a => $"Avenant « {a.Libelle} » supprimé.", a => a.ProjetId);
+            case "avenant": return SupprimerDeProjet<Avenant>(id, a => $"{NomNature(a.Nature)} « {a.Libelle} » supprimé.", a => a.ProjetId);
             case "tache": return SupprimerDeProjet<Tache>(id, t => $"Tâche « {t.Titre} » supprimée.", t => t.ProjetId);
             case "absence": return SupprimerDeProjet<Absence>(id, a => $"{LibelleAbsence(a.Type)} du {Jour(a.Debut)} supprimé.", _ => null);
             case "regle": return SupprimerDeProjet<RegleClassement>(id, r => $"Règle « {r.Valeur} » supprimée.", _ => null);
@@ -474,6 +482,8 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
     private static SaisieInvalideException Introuvable() => new("Cet élément n'existe plus. Actualiser la vue.");
 
     private static string Jour(DateOnly date) => date.ToString("dddd dd/MM", Francais);
+
+    private static string NomNature(NatureAvenant nature) => nature == NatureAvenant.Devis ? "Devis" : "Avenant";
 
     private static string LibelleAbsence(TypeAbsence type) => type switch
     {

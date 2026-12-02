@@ -74,7 +74,7 @@ describe("Boîte d'entrée", () => {
 
   it("demande de choisir un projet quand aucun n'est reconnu", async () => {
     await ouvrirBoite();
-    const tableur = screen.getByRole("listitem", { name: "Tableur : export-tickets-support-30-11.csv" });
+    const tableur = screen.getByRole("listitem", { name: "Tableur : export-jira-30-11.csv" });
 
     expect(within(tableur).getByRole("combobox", { name: "Projet" })).toHaveDisplayValue("Choisir un projet…");
     expect(within(tableur).getByRole("button", { name: "Valider" })).toBeDisabled();

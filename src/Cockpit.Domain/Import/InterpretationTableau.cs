@@ -46,9 +46,10 @@ public static class InterpretationTableau
     private static readonly string[] Titres = ["titre", "resume", "sujet", "objet", "summary", "title", "short description", "description courte"];
     private static readonly string[] Statuts = ["statut", "etat", "status", "state"];
     private static readonly string[] Priorites = ["priorite", "priority", "urgence", "urgency"];
-    private static readonly string[] ModulesTicket = ["module", "composant", "component", "application", "perimetre"];
+    // Jira exporte « Component/s » (anglais) ou « Composants » (français).
+    private static readonly string[] ModulesTicket = ["module", "composant", "composants", "composant/s", "component", "components", "component/s", "application", "perimetre"];
     private static readonly string[] Echeances = ["date d'echeance", "echeance", "date limite", "due date", "due", "date butoir", "date de resolution prevue"];
-    private static readonly string[] StatutsTermines = ["ferme", "clos", "close", "closed", "resolu", "resolved", "termine", "done", "livre", "annule", "cancelled", "canceled", "rejete"];
+    private static readonly string[] StatutsTermines = ["ferme", "clos", "close", "closed", "resolu", "resolved", "termine", "done", "livre", "annule", "cancelled", "canceled", "rejete", "won't"];
 
     public static TableauInterprete Interpreter(Tableau tableau, DateOnly reference)
     {
@@ -177,8 +178,8 @@ public static class InterpretationTableau
             return Priorite.Normale;
         }
 
-        string[] hautes = ["urgent", "critique", "bloquant", "tres haute", "haute", "elevee", "highest", "high", "critical", "blocker", "p1", "p2", "1 -", "2 -"];
-        string[] basses = ["tres basse", "basse", "faible", "lowest", "low", "minor", "p4", "p5", "4 -", "5 -"];
+        string[] hautes = ["urgent", "critique", "bloquant", "tres haute", "plus haute", "haute", "elevee", "highest", "high", "critical", "blocker", "p1", "p2", "1 -", "2 -"];
+        string[] basses = ["tres basse", "plus basse", "basse", "faible", "lowest", "low", "minor", "p4", "p5", "4 -", "5 -"];
         if (hautes.Any(h => v.StartsWith(h, StringComparison.Ordinal)))
         {
             return Priorite.Haute;

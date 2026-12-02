@@ -118,12 +118,12 @@ export function FormulaireJalon(props: Commun & { projetId: string; jalon: Jalon
         });
       }}
     >
-      <ChampTexte id="jalon-libelle" champ="libelle" libelle="Libellé" valeur={libelle} changer={setLibelle} aide="Par exemple : COPIL trimestriel, Mise en production PIFI – lot 2026-2" />
+      <ChampTexte id="jalon-libelle" champ="libelle" libelle="Libellé" valeur={libelle} changer={setLibelle} aide="Par exemple : COPIL trimestriel, PV de recette AMS 2026-2, MEP PIFI – lot 2026-2" />
       <ChampModule id="jalon-module" modules={props.modules} valeur={module} changer={setModule} />
       <div className="duo">
         <ChampTexte id="jalon-date" champ="date" libelle="Date" type="date" valeur={date} changer={setDate} />
         <ChampChoix id="jalon-type" champ="type" libelle="Type" valeur={type} changer={(v) => setType(v as "jalon" | "livraison")}
-          options={[{ valeur: "jalon", libelle: "Jalon" }, { valeur: "livraison", libelle: "Livraison" }]} />
+          options={[{ valeur: "jalon", libelle: "Jalon (COPIL, recette, PV…)" }, { valeur: "livraison", libelle: "MEP (mise en production)" }]} />
       </div>
       {j && <CaseACocher id="jalon-atteint" libelle="Jalon atteint" coche={atteint} changer={setAtteint} />}
     </PanneauFormulaire>
@@ -162,21 +162,24 @@ export function FormulaireLot(props: Commun & { projetId: string; lot: Lot | nul
 
 export function FormulaireAvenant(props: Commun & { projetId: string; avenant: AvenantFiche | null }) {
   const a = props.avenant;
+  const [nature, setNature] = useState<"devis" | "avenant">(a?.nature ?? "devis");
   const [libelle, setLibelle] = useState(a?.libelle ?? "");
   const [jours, setJours] = useState(texte(a?.jours ?? 0));
   const [signe, setSigne] = useState(a?.signe ?? false);
   return (
     <PanneauFormulaire
-      titre={a ? "Modifier l'avenant" : "Ajouter un avenant"}
-      sousTitre="Seuls les avenants signés s'ajoutent au budget prévu."
+      titre={a ? "Modifier le devis ou l'avenant" : "Ajouter un devis ou un avenant"}
+      sousTitre="Seuls les devis et avenants signés s'ajoutent au budget prévu."
       fermer={props.fermer}
       supprimer={props.supprimer}
       apresEnregistrement={props.termine}
-      enregistrer={() => props.pont.executer({ type: "avenant.enregistrer", saisie: { id: a?.id ?? null, projetId: props.projetId, libelle, jours: nombreOuZero(jours), signe } })}
+      enregistrer={() => props.pont.executer({ type: "avenant.enregistrer", saisie: { id: a?.id ?? null, projetId: props.projetId, libelle, jours: nombreOuZero(jours), signe, nature } })}
     >
-      <ChampTexte id="avenant-libelle" champ="libelle" libelle="Libellé" valeur={libelle} changer={setLibelle} />
+      <ChampChoix id="avenant-nature" champ="nature" libelle="Nature" valeur={nature} changer={(v) => setNature(v as "devis" | "avenant")}
+        options={[{ valeur: "devis", libelle: "Devis" }, { valeur: "avenant", libelle: "Avenant" }]} />
+      <ChampTexte id="avenant-libelle" champ="libelle" libelle="Libellé" valeur={libelle} changer={setLibelle} aide="Par exemple : Évolutions 2027 – suivi des formations" />
       <ChampTexte id="avenant-jours" champ="jours" libelle="Jours" valeur={jours} changer={setJours} />
-      <CaseACocher id="avenant-signe" libelle="Avenant signé" coche={signe} changer={setSigne} />
+      <CaseACocher id="avenant-signe" libelle="Signé par le client" coche={signe} changer={setSigne} />
     </PanneauFormulaire>
   );
 }

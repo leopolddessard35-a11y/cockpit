@@ -65,7 +65,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
   }));
   const jalons: (JalonFiche & { projetId: string })[] = JALONS.map((j, i) => ({ id: `j${i + 1}`, projetId: j.projetId, libelle: j.libelle, date: j.date, type: j.type, atteint: false, module: j.module }));
   const lots: (Lot & { projetId: string })[] = LIGNES.map((l) => ({ ...l }));
-  const avenants: (AvenantFiche & { projetId: string })[] = [{ id: "av1", projetId: "p2", libelle: "Devis reprise complémentaire des contrats", jours: 8, signe: false }];
+  const avenants: (AvenantFiche & { projetId: string })[] = [{ id: "av1", projetId: "p2", libelle: "Reprise complémentaire des contrats", jours: 8, signe: false, nature: "devis" }];
   const taches: TacheDemo[] = ACTIONS.map((a) => ({
     id: a.id, projetId: a.projetId, titre: a.titre, type: a.type, echeance: a.echeance, priorite: a.prioritaire ? "haute" : "normale", faite: false,
     reference: a.reference, statut: a.reference ? "En cours" : null, module: a.module,
@@ -75,7 +75,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
   const regles: RegleFiche[] = [{ id: "r-1", type: "expediteur", valeur: "controle.gestion@acf.example", projetId: "p1", projet: "", libelle: "" }];
   const imports: ImportFiche[] = [
     { id: "im1", date: "2026-11-30T17:02", nomFichier: "Éléments reçus du 30-11 (6 mails).msg", compteRendu: "6 nouveaux, 2 doublons", annule: false, annulable: true },
-    { id: "im2", date: "2026-11-27T09:14", nomFichier: "export-tickets-support-27-11.csv", compteRendu: "1 nouveau, 0 doublon", annule: false, annulable: true },
+    { id: "im2", date: "2026-11-27T09:14", nomFichier: "export-jira-27-11.csv", compteRendu: "1 nouveau, 0 doublon", annule: false, annulable: true },
     { id: "im3", date: "2026-10-20T08:51", nomFichier: "suivi-lots-evolutions-octobre.xlsx", compteRendu: "1 nouveau, 0 doublon", annule: false, annulable: false },
   ];
   const corbeille = new Map<string, () => void>();
@@ -327,7 +327,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
           else jalons.push({ id: nouvelId("j"), ...donnees });
           modifie(s.projetId);
           const livraison = s.type === "livraison";
-          return ok(`${livraison ? "Livraison" : "Jalon"} « ${libelle} » enregistré${livraison ? "e" : ""} au ${jourLong(s.date)}.`, existant?.id ?? jalons.at(-1)!.id);
+          return ok(`${livraison ? "MEP" : "Jalon"} « ${libelle} » enregistré${livraison ? "e" : ""} au ${jourLong(s.date)}.`, existant?.id ?? jalons.at(-1)!.id);
         }
         case "lot.enregistrer": {
           const s = commande.saisie;
@@ -349,14 +349,15 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
         case "avenant.enregistrer": {
           const s = commande.saisie;
           projetExistant(s.projetId);
-          const libelle = requis(s.libelle, "libelle", "Le libellé de l'avenant est vide. Saisir par exemple « DC-07 – gestion des acomptes ».");
-          if (s.jours <= 0) throw new ErreurSaisie("Le nombre de jours de l'avenant doit être supérieur à zéro.", "jours");
+          const nom = s.nature === "devis" ? "Devis" : "Avenant";
+          const libelle = requis(s.libelle, "libelle", `Le libellé du ${nom.toLowerCase()} est vide. Saisir par exemple « Évolutions 2027 – suivi des formations ».`);
+          if (s.jours <= 0) throw new ErreurSaisie(`Le nombre de jours du ${nom.toLowerCase()} doit être supérieur à zéro.`, "jours");
           const existant = avenants.find((a) => a.id === s.id);
-          const donnees = { projetId: s.projetId, libelle, jours: s.jours, signe: s.signe };
+          const donnees = { projetId: s.projetId, libelle, jours: s.jours, signe: s.signe, nature: s.nature };
           if (existant) Object.assign(existant, donnees);
           else avenants.push({ id: nouvelId("av"), ...donnees });
           modifie(s.projetId);
-          return ok(`Avenant « ${libelle} » (${nombre(s.jours)} j) enregistré, ${s.signe ? "compté dans le budget prévu" : "non signé : pas encore compté dans le budget prévu"}.`, existant?.id ?? avenants.at(-1)!.id);
+          return ok(`${nom} « ${libelle} » (${nombre(s.jours)} j) enregistré, ${s.signe ? "compté dans le budget prévu" : "non signé : pas encore compté dans le budget prévu"}.`, existant?.id ?? avenants.at(-1)!.id);
         }
         case "tache.enregistrer": {
           const s = commande.saisie;
@@ -422,7 +423,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
             }
             case "jalon": return retirer(jalons, id, (j) => `« ${j.libelle} » supprimé.`, (j) => j.projetId);
             case "lot": return retirer(lots, id, (l) => `« ${l.libelle} » supprimé.`, (l) => l.projetId);
-            case "avenant": return retirer(avenants, id, (a) => `Avenant « ${a.libelle} » supprimé.`, (a) => a.projetId);
+            case "avenant": return retirer(avenants, id, (a) => `${a.nature === "devis" ? "Devis" : "Avenant"} « ${a.libelle} » supprimé.`, (a) => a.projetId);
             case "tache": return retirer(taches, id, (t) => `Tâche « ${t.titre} » supprimée.`, (t) => t.projetId);
             case "absence": return retirer(absences, id, (a) => `${a.type === "conge" ? "Congé" : a.type === "rtt" ? "RTT" : "Absence"} du ${jourLong(a.debut)} supprimé.`, () => null);
             case "regle": return retirer(regles, id, (r) => `Règle « ${r.valeur} » supprimée.`, () => null);

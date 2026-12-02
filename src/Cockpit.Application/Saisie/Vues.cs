@@ -18,7 +18,7 @@ public sealed record JalonSaisiVue(string Id, string Libelle, string Date, strin
 
 public sealed record LotVue(string Id, string Libelle, decimal Prevu, decimal Consomme, decimal ResteAFaire, string MajLe, string? Module);
 
-public sealed record AvenantVue(string Id, string Libelle, decimal Jours, bool Signe);
+public sealed record AvenantVue(string Id, string Libelle, decimal Jours, bool Signe, string Nature);
 
 public sealed record TacheVue(string Id, string Titre, string? Echeance, string Priorite, bool Faite, string? Reference, string? Statut, string? Module);
 
@@ -95,7 +95,7 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
             entrepot.ListerParProjet<LigneBudgetaire>(projetId).OrderBy(l => l.Libelle, Alphabetique)
                 .Select(l => new LotVue(l.Id.ToString(), l.Libelle, l.Prevu, l.Consomme, l.ResteAFaire, Iso(l.MajLe), l.Module)).ToList(),
             entrepot.ListerParProjet<Avenant>(projetId).OrderBy(a => a.Libelle, Alphabetique)
-                .Select(a => new AvenantVue(a.Id.ToString(), a.Libelle, a.Jours, a.Signe)).ToList(),
+                .Select(a => new AvenantVue(a.Id.ToString(), a.Libelle, a.Jours, a.Signe, a.Nature == NatureAvenant.Devis ? "devis" : "avenant")).ToList(),
             entrepot.ListerParProjet<Tache>(projetId)
                 .OrderBy(t => t.Faite).ThenBy(t => t.Priorite).ThenBy(t => t.Echeance ?? DateOnly.MaxValue)
                 .Select(t => new TacheVue(t.Id.ToString(), t.Titre, t.Echeance is { } e ? Iso(e) : null, Priorite(t.Priorite), t.Faite, t.ReferenceExterne, t.StatutExterne, t.Module)).ToList(),

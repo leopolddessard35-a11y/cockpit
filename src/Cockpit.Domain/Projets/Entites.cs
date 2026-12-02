@@ -101,8 +101,16 @@ public sealed record LigneBudgetaire : IEntite
     public string? Module { get; init; }
 }
 
+/// <summary>Budget en plus du contrat initial : devis ou avenant (vocabulaire de l'utilisateur, décision A34).</summary>
+public enum NatureAvenant
+{
+    Avenant,
+    Devis,
+}
+
 public sealed record Avenant : IEntite
 {
+    public NatureAvenant Nature { get; init; } = NatureAvenant.Avenant;
     public Guid Id { get; init; } = Guid.NewGuid();
     public required Guid ProjetId { get; init; }
     public required string Libelle { get; init; }

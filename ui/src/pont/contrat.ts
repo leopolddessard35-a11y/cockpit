@@ -208,6 +208,8 @@ export interface AvenantFiche {
   libelle: string;
   jours: number;
   signe: boolean;
+  /** Budget en plus du contrat : devis ou avenant (vocabulaire de l'utilisateur). */
+  nature: "devis" | "avenant";
 }
 
 export interface TacheFiche {
@@ -377,6 +379,7 @@ export interface SaisieAvenant {
   libelle: string;
   jours: number;
   signe: boolean;
+  nature: "devis" | "avenant";
 }
 
 export interface SaisieTache {

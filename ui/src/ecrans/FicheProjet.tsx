@@ -181,13 +181,13 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
         {onglet === "planning" && (
           <section className="sec" aria-labelledby="h-planning">
             <div className="sec-head">
-              <h2 className="t2" id="h-planning">Jalons et livraisons</h2>
+              <h2 className="t2" id="h-planning">Jalons et MEP</h2>
               <button className="btn btn-primary" onClick={() => setFormulaire({ type: "jalon", id: null })}>Ajouter un jalon</button>
             </div>
             {jalons.length === 0 ? (
               <div className="card empty">
                 <p className="t2">Aucun jalon pour ce projet</p>
-                <p className="t4">Posez les étapes clés : comités, mises en production, recettes. Elles apparaîtront sur la frise et dans la santé du projet.</p>
+                <p className="t4">Posez les étapes clés : COPIL, recettes, PV, MEP. Elles apparaîtront sur la frise et dans la santé du projet.</p>
                 <button className="btn btn-primary" onClick={() => setFormulaire({ type: "jalon", id: null })}>Ajouter un jalon</button>
               </div>
             ) : (
@@ -197,7 +197,7 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
                     <li key={j.id} className="row" style={{ gridTemplateColumns: "56px minmax(0,1fr) auto auto" }}>
                       <span className="strong mono">{jourMois(j.date)}</span>
                       <span className={j.atteint ? "done-t" : ""}>{j.libelle} {etiquetteModule(j.module)}</span>
-                      <span className="tag">{j.type === "livraison" ? "Livraison" : "Jalon"}{j.atteint ? " · atteint" : ""}</span>
+                      <span className="tag">{j.type === "livraison" ? "MEP" : "Jalon"}{j.atteint ? " · atteint" : ""}</span>
                       <button className="btn btn-quiet" onClick={() => setFormulaire({ type: "jalon", id: j.id })} aria-label={`Modifier ${j.libelle}`}>Modifier</button>
                     </li>
                   ))}
@@ -273,16 +273,16 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
             </section>
             <section className="sec" aria-labelledby="h-avenants">
               <div className="sec-head">
-                <h2 className="t2" id="h-avenants">Avenants</h2>
-                <button className="btn" onClick={() => setFormulaire({ type: "avenant", id: null })}>Ajouter un avenant</button>
+                <h2 className="t2" id="h-avenants">Devis et avenants</h2>
+                <button className="btn" onClick={() => setFormulaire({ type: "avenant", id: null })}>Ajouter un devis ou un avenant</button>
               </div>
-              {fiche.avenants.length === 0 ? <p className="t4">Aucun avenant.</p> : (
+              {fiche.avenants.length === 0 ? <p className="t4">Aucun devis ni avenant.</p> : (
                 <div className="card" style={{ padding: "4px 16px" }}>
                   <ul className="list">
                     {fiche.avenants.map((a) => (
                       <li key={a.id} className="row">
                         <span>{a.libelle}</span>
-                        <span className="tag">{a.jours} j · {a.signe ? "signé" : "non signé"}</span>
+                        <span className="tag">{a.nature === "devis" ? "Devis" : "Avenant"} · {a.jours} j · {a.signe ? "signé" : "non signé"}</span>
                         <button className="btn btn-quiet" onClick={() => setFormulaire({ type: "avenant", id: a.id })} aria-label={`Modifier ${a.libelle}`}>Modifier</button>
                       </li>
                     ))}

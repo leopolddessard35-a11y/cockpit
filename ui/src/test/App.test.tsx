@@ -91,13 +91,13 @@ describe("Cockpit, aperçu avec les données de démonstration", () => {
 
   it("reporte une relance en jours ouvrés, puis l'annule", async () => {
     const u = monter();
-    const carte = await screen.findByRole("article", { name: "Relance FHW" });
+    const carte = await screen.findByRole("article", { name: "Relance Fondation Hans Wilsdorf" });
     await u.click(within(carte).getByRole("button", { name: "3 jours" }));
     // 01/12 + 3 jours ouvrés = vendredi 04/12
     expect(await screen.findByText("Relance reportée de 3 jours ouvrés, reprise le 04/12.")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("article", { name: "Relance FHW" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("article", { name: "Relance Fondation Hans Wilsdorf" })).not.toBeInTheDocument());
     await u.click(screen.getByRole("button", { name: "Annuler" }));
-    expect(await screen.findByRole("article", { name: "Relance FHW" })).toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "Relance Fondation Hans Wilsdorf" })).toBeInTheDocument();
   });
 
   it("n'affiche jamais plus de 5 relances, et détaille le score sur l'écran Relances", async () => {

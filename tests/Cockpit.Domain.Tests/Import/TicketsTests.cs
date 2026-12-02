@@ -93,4 +93,36 @@ public class TicketsTests
         Assert.Equal("PIFI", tickets[0].Module);
         Assert.Null(tickets[1].Module);
     }
+
+    [Fact]
+    public void Reconnait_un_export_Jira_en_francais()
+    {
+        var tableau = T(["Type de ticket", "Clé de ticket", "Résumé", "Statut", "Priorité", "Composants", "Date d'échéance", "Créé"],
+            ["Bug", "AIDP-512", "Export des engagements PIFI en erreur", "En cours", "Plus haute", "PIFI", "27/11/2026", "20/11/2026"],
+            ["Tâche", "AIDP-518", "Filtre par bailleur", "Terminé(e)", "Moyenne", "AMS", "", "21/11/2026"],
+            ["Tâche", "AIDP-520", "Abandonné", "Won't Do", "Plus basse", "", "", "22/11/2026"]);
+
+        var resultat = InterpretationTableau.Interpreter(tableau, Reference);
+
+        Assert.Equal(GenreTableau.Tickets, resultat.Genre);
+        Assert.Equal(["AIDP-512", "AIDP-518", "AIDP-520"], resultat.Tickets.Select(t => t.Reference));
+        Assert.Equal(Priorite.Haute, resultat.Tickets[0].Priorite);
+        Assert.Equal("PIFI", resultat.Tickets[0].Module);
+        Assert.Equal([false, true, true], resultat.Tickets.Select(t => t.Termine));
+        Assert.Equal(Priorite.Basse, resultat.Tickets[2].Priorite);
+    }
+
+    [Fact]
+    public void Reconnait_un_export_Jira_en_anglais_avec_Component_s()
+    {
+        var tableau = T(["Issue Type", "Issue key", "Summary", "Status", "Priority", "Component/s", "Due Date"],
+            ["Bug", "AIDP-601", "Contract amendment fails", "To Do", "Highest", "AMS", "2026-12-03"]);
+
+        var ticket = Assert.Single(InterpretationTableau.Interpreter(tableau, Reference).Tickets);
+
+        Assert.Equal("AIDP-601", ticket.Reference);
+        Assert.Equal("AMS", ticket.Module);
+        Assert.Equal(Priorite.Haute, ticket.Priorite);
+        Assert.Equal(new DateOnly(2026, 12, 3), ticket.Echeance);
+    }
 }
