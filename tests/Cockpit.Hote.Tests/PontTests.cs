@@ -336,6 +336,36 @@ public sealed class ArchivePstReellePontTests : IDisposable
     }
 }
 
+public sealed class RangementPontTests : IDisposable
+{
+    private readonly Poste _p = new();
+
+    public void Dispose() => _p.Dispose();
+
+    [Fact]
+    public async Task Un_mail_dont_l_objet_nomme_le_projet_se_range_d_un_coup_et_l_annulation_le_remet_dans_la_boite()
+    {
+        var client = (await _p.Executer(new { type = "client.enregistrer", saisie = new { id = (string?)null, nom = "RSF", domaines = Array.Empty<string>(), poids = 3, delaiRelance = 3 } }))["resultat"]!["id"]!.GetValue<string>();
+        await _p.Executer(new { type = "projet.enregistrer", saisie = new { id = (string?)null, nom = "RSF", clientId = client, methode = "Libre", mode = "run", modules = Array.Empty<string>(), statut = "actif", budgetInitial = 0, motsCles = Array.Empty<string>(), lienClaude = (string?)null, seuilAlerte = 85, seuilCritique = 100, joursEcheanceProche = 5, tachesEnRetard = true } });
+        var eml = "From: Contact <contact@rsf.example>\r\nTo: moi@aidimpact.example\r\nSubject: RE: [rsf] Point du lundi\r\nMessage-ID: <a1@rsf.example>\r\nDate: Mon, 30 Nov 2026 09:00:00 +0100\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nBonjour, voici le point.\r\n";
+        var depose = new[] { new { nom = "point.eml", contenuBase64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(eml)) } };
+        await _p.Appeler("importerFichiers", new { fichiers = depose });
+
+        var avant = (await _p.Appeler("boite"))["resultat"]!;
+        Assert.Equal(1, avant["surs"]!.GetValue<int>());
+
+        var rangement = (await _p.Appeler("rangerSurs"))["resultat"]!;
+        Assert.Equal(1, rangement["ranges"]!.GetValue<int>());
+        var apres = (await _p.Appeler("boite"))["resultat"]!;
+        Assert.Empty(apres["elements"]!.AsArray());
+        Assert.Equal(1, apres["rangesAutomatiquement"]!.GetValue<int>());
+
+        var annule = (await _p.Appeler("annulerRangementAuto"))["resultat"]!;
+        Assert.Equal("1 mail remis dans la boîte d'entrée.", annule["message"]!.GetValue<string>());
+        Assert.Single((await _p.Appeler("boite"))["resultat"]!["elements"]!.AsArray());
+    }
+}
+
 public sealed class LivraisonPontTests : IDisposable
 {
     private readonly Poste _p = new();

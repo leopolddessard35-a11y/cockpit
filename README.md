@@ -197,12 +197,24 @@ Lancer l'application Windows depuis les sources (sur Windows, après `npm run bu
 - **Design en verre façon macOS 27** (décision A36) : tuiles translucides, barre latérale flottante, onglets segmentés, thèmes clair et sombre, replis opaques (réglage « moins de transparence », contraste élevé), contraste AA vérifié par test. Vocabulaire de l'utilisateur : MEP, PV, devis, avenant ; exports Jira reconnus (A34).
 - **Modules et mode** (décision A32) : un projet par client, découpé en modules (AMS et PIFI pour ACF), mode Run ou Build ; filtre par module dans la fiche ; données de démonstration sur les 8 clients AidPortfolio (A33, A40).
 - **Projets en run** (décisions A28 à A31) : tâches en retard prises en compte dans la santé (orange, rouge si prioritaire, réglable par projet) ; export de tickets (GLPI, Jira, ServiceNow…) importé en tâches, mises à jour au réimport.
-- **Tests** : 441 tests .NET (248 domaine, 53 infrastructure, 109 application, 31 hôte) et 120 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
+- **Tests** : 468 tests .NET (265 domaine, 53 infrastructure, 118 application, 32 hôte) et 122 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
 
 - **Écrans de saisie** : fiche projet (vue d'ensemble, planning des jalons et livraisons, to-dos avec saisie rapide, budget par lot d'évolutions et avenants, échanges), création et modification de projet (méthode, statut, seuils de santé, mots-clés d'import, lien Claude), réglages (profil et adresses, calendrier et congés avec demi-journées, clients, projets terminés ou archivés, règles de classement, journal des imports annulables), recherche plein texte dans la palette Ctrl+K. Une échéance posée un jour non ouvré est signalée avec le jour ouvré précédent à proposer (CDC §16). Les erreurs s'affichent sous le champ concerné ; les suppressions sont annulables.
 
+- **Rangement automatique par l'objet** (A52) : un mail dont l'objet contient le nom du projet entre crochets (« [ACF] … ») est reconnu à coup sûr (nom du projet, de son client, d'un module, ou mot-clé d'import) et peut être rangé d'un coup, sans tâche ni attente, annulable en bloc. À l'import d'une archive : cases « Ranger tout de suite… » et « Ne pas importer les mails sans projet entre crochets ».
+
 ### Reste à faire en phase 1
-- **Hôte Windows** : fenêtre WPF + WebView2 verrouillée sur l'interface locale, pont .NET ↔ interface (testé de bout en bout sur base chiffrée), clé protégée par DPAPI, OCR `Windows.Media.Ocr`, sauvegarde chiffrée quotidienne au lancement : **vérifiés à chaque modification sur un vrai Windows (GitHub) : l'application se lance, crée sa clé et sa base chiffrée, charge l'interface et la fait lire la base. Pas encore essayés à la main : OCR des captures, glisser-déposer, Ctrl+V, utilisation prolongée**. Rappel d'import à 9 h (jour ouvré, une fois, seulement si rien n'a été importé), valable tant que l'application est ouverte. Restent à faire : dossier de dépôt surveillé, raccourci global Ctrl+Alt+N, verrouillage après inactivité, Mica, relances (phase 3).
+Moteur, interface, hôte Windows, imports (dont .pst) et sauvegardes sont faits. Il manque, par rapport au cahier des charges :
+- **Dossier de dépôt surveillé** (mails déposés dans un dossier, importés d'eux-mêmes).
+- **Raccourci global Ctrl+Alt+N** (saisie rapide depuis n'importe quelle application ; la saisie rapide existe dans la fenêtre).
+- **Verrouillage après inactivité.**
+- **Restauration guidée d'une sauvegarde** : le moteur sait restaurer (testé), il n'y a pas encore d'écran.
+- **Mesures prévues par le cahier des charges** : temps d'import et taux de corrections du classement.
+- **Contacts** par client : l'entité existe, sans écran de saisie.
+- **Export CSV des enveloppes** : copié dans le presse-papiers, pas encore écrit dans un fichier.
+- Finitions : effet Mica de Windows 11.
+- **À essayer à la main sur le PC** (vérifiés seulement par le lancement automatique sur Windows) : OCR des captures, glisser-déposer, Ctrl+V, lecture du .pst réel, utilisation prolongée. Exécutable non signé (antivirus possible ; signature en phase 4).
+- Rappel d'import à 9 h : fait (jour ouvré, application ouverte). Relances : phase 3.
 
 ### Écarts encore ouverts
 - M6 : un clic sur le bandeau du tableau de bord ouvre la vue correspondante, comme dans la maquette. Le CDC prévoit plutôt un filtre de la vue ; à trancher.

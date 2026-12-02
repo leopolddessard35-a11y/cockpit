@@ -24,15 +24,15 @@ describe("Boîte d'entrée", () => {
     await ouvrirBoite();
 
     expect(screen.getByRole("heading", { level: 1, name: "Boîte d'entrée" })).toBeInTheDocument();
-    expect(screen.getByText("6 éléments à valider")).toBeInTheDocument();
-    const mail = screen.getByRole("listitem", { name: "Mail reçu : Demande d'évolution : suivi des formations en ligne" });
+    expect(screen.getByText("7 éléments à valider")).toBeInTheDocument();
+    const mail = screen.getByRole("listitem", { name: "Mail reçu : [IECD] Demande d'évolution : suivi des formations en ligne" });
     expect(within(mail).getByRole("combobox", { name: "Projet proposé" })).toHaveDisplayValue("IECD");
-    expect(within(mail).getByText("Expéditeur du domaine iecd.example, client de « IECD ».")).toBeInTheDocument();
+    expect(within(mail).getByText("Objet : [IECD] désigne « IECD ».")).toBeInTheDocument();
   });
 
   it("indique le nombre d'éléments à classer dans la barre latérale", async () => {
     await ouvrirBoite();
-    expect(within(screen.getByRole("navigation", { name: "Traitement" })).getByRole("button", { name: /Boîte d'entrée/ })).toHaveTextContent("6");
+    expect(within(screen.getByRole("navigation", { name: "Traitement" })).getByRole("button", { name: /Boîte d'entrée/ })).toHaveTextContent("7");
   });
 
   it("valide avec Entrée puis passe le focus à l'élément suivant", async () => {
@@ -43,7 +43,7 @@ describe("Boîte d'entrée", () => {
     await u.keyboard("{Enter}");
 
     expect(await screen.findByText(/^Classé dans ACF · 2 actions ajoutées\./)).toBeInTheDocument();
-    await waitFor(() => expect(lignes()).toHaveLength(5));
+    await waitFor(() => expect(lignes()).toHaveLength(6));
     await waitFor(() => expect(lignes()[0]).toHaveFocus());
   });
 
@@ -54,16 +54,16 @@ describe("Boîte d'entrée", () => {
     expect(lignes()[1]).toHaveFocus();
 
     await u.keyboard("{Enter}");
-    await waitFor(() => expect(lignes()).toHaveLength(5));
+    await waitFor(() => expect(lignes()).toHaveLength(6));
     await u.keyboard("{Backspace}");
 
     expect(await screen.findByText("Classement annulé : l'élément est de retour dans la boîte d'entrée.")).toBeInTheDocument();
-    await waitFor(() => expect(lignes()).toHaveLength(6));
+    await waitFor(() => expect(lignes()).toHaveLength(7));
   });
 
   it("crée une règle quand l'utilisateur corrige le projet, et l'annonce avant de valider", async () => {
     const u = await ouvrirBoite();
-    const mail = screen.getByRole("listitem", { name: /^Mail reçu : Demande d'évolution/ });
+    const mail = screen.getByRole("listitem", { name: /^Mail reçu : \[IECD\] Demande d'évolution/ });
 
     await u.selectOptions(within(mail).getByRole("combobox"), "GARDP");
     expect(within(mail).getByText(/une règle sera créée à la validation/)).toBeInTheDocument();
@@ -97,12 +97,12 @@ describe("Boîte d'entrée", () => {
 
     expect(await screen.findByText("Élément ignoré. Il reste dans l'historique d'import pendant 30 jours.")).toBeInTheDocument();
     await u.click(screen.getByRole("button", { name: "Annuler" }));
-    await waitFor(() => expect(lignes()).toHaveLength(6));
+    await waitFor(() => expect(lignes()).toHaveLength(7));
   });
 
   it("affiche « Rien à classer » quand tout est traité", async () => {
     const u = await ouvrirBoite();
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       const premiere = lignes()[0]!;
       const valider = within(premiere).getByRole("button", { name: "Valider" });
       if ((valider as HTMLButtonElement).disabled) {
@@ -110,11 +110,11 @@ describe("Boîte d'entrée", () => {
       } else {
         await u.click(valider);
       }
-      await waitFor(() => expect(lignes()).toHaveLength(5 - i));
+      await waitFor(() => expect(lignes()).toHaveLength(7 - i - 1));
     }
 
     expect(screen.getByText("Rien à classer", { selector: ".empty p" })).toBeInTheDocument();
-    expect(screen.getByText(/6 éléments traités depuis l'ouverture/)).toBeInTheDocument();
+    expect(screen.getByText(/7 éléments traités depuis l'ouverture/)).toBeInTheDocument();
   });
 
   it("transmet les fichiers choisis et affiche le compte rendu", async () => {
@@ -124,5 +124,21 @@ describe("Boîte d'entrée", () => {
     await u.upload(screen.getByLabelText("Choisir des fichiers à importer"), fichier);
 
     expect(await screen.findByText(/^1 fichier reçu\. Aperçu : les fichiers ne sont pas analysés ici/)).toBeInTheDocument();
+  });
+
+  it("propose de ranger d'un coup les mails dont le projet est entre crochets, sans créer d'action, et de l'annuler", async () => {
+    const u = await ouvrirBoite();
+    expect(screen.getByText(/2 mails nomment/)).toBeInTheDocument();
+
+    await u.click(screen.getByRole("button", { name: "Ranger les 2 mails" }));
+
+    expect(await screen.findByText(/2 mails rangés .*Aucune tâche ni attente n'a été créée/)).toBeInTheDocument();
+    await waitFor(() => expect(lignes()).toHaveLength(5));
+    expect(screen.getByText(/2 mails rangés automatiquement, annulables en bloc/)).toBeInTheDocument();
+
+    await u.click(screen.getByRole("button", { name: "Annuler le rangement automatique" }));
+
+    expect(await screen.findByText("2 mails remis dans la boîte d'entrée.")).toBeInTheDocument();
+    await waitFor(() => expect(lignes()).toHaveLength(7));
   });
 });

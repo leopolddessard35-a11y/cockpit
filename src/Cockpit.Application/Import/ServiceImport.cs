@@ -8,7 +8,12 @@ using Cockpit.Domain.Projets;
 namespace Cockpit.Application.Import;
 
 /// <summary>Compte rendu d'un import : « 12 nouveaux, 3 doublons » (CDC §15).</summary>
-public sealed record CompteRenduImport(Guid ImportId, int Nouveaux, int Doublons, string Message);
+/// <param name="Ecartes">Messages non importés parce que l'objet ne nomme aucun projet (option de l'import d'archive).</param>
+public sealed record CompteRenduImport(Guid ImportId, int Nouveaux, int Doublons, string Message, int Ecartes = 0);
+
+/// <summary>Choix propres à un import d'archive.</summary>
+/// <param name="IgnorerSansProjetReconnu">Ne garder que les messages dont l'objet nomme un projet entre crochets.</param>
+public sealed record OptionsImport(bool IgnorerSansProjetReconnu = false);
 
 /// <summary>
 /// Import d'un fichier ou d'un texte collé (CDC §3) : lecture locale, archivage de l'original,
@@ -64,26 +69,27 @@ public sealed class ServiceImport(
 
     private CompteRenduImport Enregistrer(ResultatLecture lecture) =>
         EnregistrerFlux(lecture.NomFichier, lecture.EmpreinteOriginal, lecture.Original, lecture.PiecesJointes,
-            lecture.Contenus.Select(c => (c, (IReadOnlyDictionary<string, byte[]>)new Dictionary<string, byte[]>())), null);
+            lecture.Contenus.Select(c => (c, (IReadOnlyDictionary<string, byte[]>)new Dictionary<string, byte[]>())), null, null);
 
     /// <summary>
     /// Import d'une archive Outlook (.pst) : un seul import, annulable en bloc, quel que soit le nombre de messages (décision A48).
     /// L'archive elle-même n'est pas copiée : un court descriptif tient lieu d'original. Les pièces jointes de chaque message
     /// sont rangées dans le coffre chiffré au fil de l'eau. <paramref name="progression"/> reçoit le nombre de messages traités.
     /// </summary>
-    public CompteRenduImport ImporterArchive(string nomArchive, IEnumerable<(ContenuImporte Contenu, IReadOnlyDictionary<string, byte[]> Pieces)> messages, Action<int>? progression = null)
+    public CompteRenduImport ImporterArchive(string nomArchive, IEnumerable<(ContenuImporte Contenu, IReadOnlyDictionary<string, byte[]> Pieces)> messages, Action<int>? progression = null, OptionsImport? options = null)
     {
         var descriptif = System.Text.Encoding.UTF8.GetBytes($"Archive Outlook « {nomArchive} » importée le {horloge.Maintenant:O}. L'archive n'est pas copiée dans Cockpit : elle reste où elle est.");
-        return EnregistrerFlux(nomArchive, Empreinte.DepuisOctets(descriptif), descriptif, new Dictionary<string, byte[]>(), messages, progression);
+        return EnregistrerFlux(nomArchive, Empreinte.DepuisOctets(descriptif), descriptif, new Dictionary<string, byte[]>(), messages, progression, options);
     }
 
     private CompteRenduImport EnregistrerFlux(
         string nomFichier, string empreinteOriginal, byte[] original, IReadOnlyDictionary<string, byte[]> piecesJointes,
-        IEnumerable<(ContenuImporte Contenu, IReadOnlyDictionary<string, byte[]> Pieces)> flux, Action<int>? progression)
+        IEnumerable<(ContenuImporte Contenu, IReadOnlyDictionary<string, byte[]> Pieces)> flux, Action<int>? progression, OptionsImport? options)
     {
         var import = new Domain.Import.Import { Date = horloge.Maintenant, NomFichier = nomFichier, EmpreinteOriginal = empreinteOriginal };
         var nouveaux = 0;
         var doublons = 0;
+        var ecartes = 0;
 
         entrepot.EnTransaction(() =>
         {
@@ -100,7 +106,7 @@ public sealed class ServiceImport(
             {
                 AdressesUtilisateur = profil.Adresses,
                 Projets = projets.Select(p => new ProjetClassable(p.Id, p.Nom,
-                    clients.TryGetValue(p.ClientId, out var c) ? c.Domaines : [], p.MotsCles)).ToList(),
+                    clients.TryGetValue(p.ClientId, out var c) ? c.Domaines : [], p.MotsCles) { Alias = NomsAlternatifs(p, projets, clients) }).ToList(),
                 Regles = entrepot.Lister<RegleClassement>(),
             };
             var projetParFil = new Dictionary<Guid, Guid>();
@@ -130,6 +136,12 @@ public sealed class ServiceImport(
                 }
 
                 progression?.Invoke(++traites);
+                if (options?.IgnorerSansProjetReconnu == true && EtiquettesObjet.Reconnaitre(contenu.Objet, contexte.Projets) is null)
+                {
+                    ecartes++;
+                    continue;
+                }
+
                 var empreinte = Empreinte.Calculer(contenu);
                 if (!vus.Add(empreinte) || entrepot.ElementParEmpreinte(empreinte) is not null)
                 {
@@ -189,6 +201,18 @@ public sealed class ServiceImport(
 
         var final = import with { Nouveaux = nouveaux, Doublons = doublons };
         bus.Publier(new ImportTermine(import.Id, nouveaux, doublons));
-        return new CompteRenduImport(import.Id, nouveaux, doublons, final.CompteRendu);
+        return new CompteRenduImport(import.Id, nouveaux, doublons, final.CompteRendu, ecartes);
+    }
+
+    /// <summary>Noms, autres que celui du projet, qui le désignent dans un objet : son client (s'il n'a qu'un projet) et ses modules.</summary>
+    private static List<string> NomsAlternatifs(Projet projet, IReadOnlyList<Projet> projets, IReadOnlyDictionary<Guid, Client> clients)
+    {
+        var noms = new List<string>(projet.Modules);
+        if (clients.TryGetValue(projet.ClientId, out var client) && projets.Count(p => p.ClientId == projet.ClientId) == 1)
+        {
+            noms.Add(client.Nom);
+        }
+
+        return noms;
     }
 }

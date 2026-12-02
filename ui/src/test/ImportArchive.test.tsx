@@ -45,10 +45,10 @@ describe("Import d'une archive Outlook", () => {
     await within(panneau).findByText(/2390 messages/);
 
     await u.click(within(panneau).getByRole("checkbox", { name: /^ACF/ }));
-    expect(within(panneau).queryByText(/messages à valider un par un/)).not.toBeInTheDocument();   // 940 : sous le seuil
+    expect(within(panneau).queryByText(/à valider un par un/)).not.toBeInTheDocument();   // 940 : sous le seuil
     await u.click(within(panneau).getByRole("checkbox", { name: /^RSF/ }));
 
-    expect(within(panneau).getByRole("status", { name: "" })).toHaveTextContent("Jusqu'à 1700 messages à valider un par un");
+    expect(within(panneau).getByRole("status", { name: "" })).toHaveTextContent("Jusqu'à 1700 messages dont ceux sans projet entre crochets resteront à valider un par un");
   });
 
   it("n'importe rien si l'utilisateur annule dans le sélecteur de fichier", async () => {
@@ -70,5 +70,22 @@ describe("Import d'une archive Outlook", () => {
     await u.click(within(panneau).getByRole("button", { name: "Choisir une archive" }));
 
     expect(await within(panneau).findByRole("alert")).toHaveTextContent("Le fichier est resté intact");
+  });
+
+  it("range par défaut les mails dont le projet est entre crochets, et transmet le choix « ne pas importer les autres »", async () => {
+    const pont = creerPontDemo();
+    const importer = vi.spyOn(pont, "importerArchive");
+    const { u, panneau } = await ouvrir(pont);
+    await u.click(within(panneau).getByRole("button", { name: "Choisir une archive" }));
+    await within(panneau).findByText(/2390 messages/);
+    await u.click(within(panneau).getByRole("checkbox", { name: /^ACF/ }));
+    expect(within(panneau).getByRole("checkbox", { name: /Ranger tout de suite/ })).toBeChecked();
+    expect(within(panneau).getByRole("checkbox", { name: /Ne pas importer les mails sans projet/ })).not.toBeChecked();
+
+    await u.click(within(panneau).getByRole("checkbox", { name: /Ne pas importer les mails sans projet/ }));
+    await u.click(within(panneau).getByRole("button", { name: /^Importer jusqu'à/ }));
+
+    await waitFor(() => expect(importer).toHaveBeenCalled());
+    expect(importer.mock.calls[0]![4]).toEqual({ rangerAuto: true, ignorerSansProjet: true });
   });
 });

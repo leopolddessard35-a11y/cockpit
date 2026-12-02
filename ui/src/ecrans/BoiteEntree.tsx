@@ -8,6 +8,9 @@ const ICONES: Record<string, NomIcone> = {
   "Mail reçu": "mail", "Mail envoyé": "send", Capture: "image", Tableur: "table", Document: "copy", Réunion: "meeting", "Texte collé": "copy", "Synthèse Claude": "copy",
 };
 
+/** Éléments affichés à la fois : une grosse archive peut en laisser des milliers à valider. */
+const PAGE = 50;
+
 /**
  * Boîte d'entrée (CDC §3, §10) : l'application propose, l'utilisateur valide d'un geste.
  * Entrée valide, Tab passe au suivant, Retour arrière annule le dernier classement.
@@ -20,11 +23,15 @@ export function BoiteEntree(props: {
   valider: (id: string, projetId: string, attente: boolean) => Promise<void>;
   ignorer: (id: string) => Promise<void>;
   annulerDernier: () => void;
+  rangerSurs: () => Promise<void>;
+  annulerRangement: () => Promise<void>;
 }) {
   const { vue } = props;
   const [choix, setChoix] = useState<Record<string, string>>({});
   const [attentes, setAttentes] = useState<Record<string, boolean>>({});
   const [survol, setSurvol] = useState(false);
+  const [limite, setLimite] = useState(PAGE);
+  const [occupe, setOccupe] = useState(false);
   const [courant, setCourant] = useState<string | null>(vue.elements[0]?.id ?? null);
   const liste = useRef<HTMLUListElement>(null);
   const selecteur = useRef<HTMLInputElement>(null);
@@ -148,6 +155,30 @@ export function BoiteEntree(props: {
         </div>
       )}
 
+      {(vue.surs > 0 || vue.rangesAutomatiquement > 0) && (
+        <div className="banner" role="status">
+          <span className="t4">
+            {vue.surs > 0 && <>
+              <b>{vue.surs} {vue.surs > 1 ? "mails nomment" : "mail nomme"}</b> leur projet entre crochets dans l'objet (« [ACF] … »). Les ranger d'un coup crée le classement seul, sans tâche ni attente.{" "}
+            </>}
+            {vue.rangesAutomatiquement > 0 && <>{vue.rangesAutomatiquement} {vue.rangesAutomatiquement > 1 ? "mails rangés" : "mail rangé"} automatiquement, annulable{vue.rangesAutomatiquement > 1 ? "s" : ""} en bloc.</>}
+          </span>
+          <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {vue.surs > 0 && (
+              <button className="btn btn-primary" disabled={occupe} onClick={() => { setOccupe(true); void props.rangerSurs().finally(() => setOccupe(false)); }}>
+                Ranger les {vue.surs} mails
+              </button>
+            )}
+            {vue.rangesAutomatiquement > 0 && (
+              <button className="btn" disabled={occupe} onClick={() => { setOccupe(true); void props.annulerRangement().finally(() => setOccupe(false)); }}>
+                <Icone nom="undo" />
+                Annuler le rangement automatique
+              </button>
+            )}
+          </span>
+        </div>
+      )}
+
       {vue.elements.length > 0 && (
         <>
           <div className="sec-head">
@@ -155,7 +186,7 @@ export function BoiteEntree(props: {
             <span className="t4"><kbd>Entrée</kbd> valide · <kbd>Tab</kbd> passe au suivant · <kbd>Retour arrière</kbd> annule le dernier classement</span>
           </div>
           <ul className="in-list" ref={liste} onKeyDown={touche}>
-            {vue.elements.map((el) => {
+            {vue.elements.slice(0, limite).map((el) => {
               const projet = projetDe(el.id, el.projetPropose);
               const corrige = !!el.projetPropose && projet !== el.projetPropose;
               return (
@@ -215,6 +246,12 @@ export function BoiteEntree(props: {
               );
             })}
           </ul>
+          {vue.elements.length > limite && (
+            <div className="banner">
+              <span className="t4">{limite} éléments affichés sur {vue.elements.length}. Les plus récents sont en premier.</span>
+              <button className="btn" onClick={() => setLimite((n) => n + PAGE)}>Afficher {Math.min(PAGE, vue.elements.length - limite)} de plus</button>
+            </div>
+          )}
         </>
       )}
 

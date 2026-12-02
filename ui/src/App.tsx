@@ -376,9 +376,7 @@ export function App({ pont }: { pont: Pont }) {
               creerProjet={creerProjet}
               exporterCsv={(csv) => {
                 navigator.clipboard?.writeText(csv).catch(() => {});
-                notifier(pont.source === "demonstration"
-                  ? "Dans l'application, le CSV est enregistré dans Documents. Ici, il a été copié dans le presse-papiers."
-                  : "Enveloppes exportées en CSV dans le dossier Documents.");
+                notifier("Enveloppes copiées au format CSV : coller (Ctrl+V) dans Excel ou dans un fichier texte.");
               }}
             />
           )}
@@ -410,6 +408,14 @@ export function App({ pont }: { pont: Pont }) {
                 notifier(r.message, () => void annulerDernier());
               }}
               annulerDernier={() => void annulerDernier()}
+              rangerSurs={async () => {
+                const r = await pont.rangerSurs();
+                notifier(r.message);
+              }}
+              annulerRangement={async () => {
+                const r = await pont.annulerRangementAuto();
+                notifier(r.message);
+              }}
             />
           )}
           {ecran === "reglages" && donnees && (

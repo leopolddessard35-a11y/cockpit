@@ -165,7 +165,10 @@ public sealed class RepartiteurPont : IDisposable
             case "analyserArchive": return _ctx.Pst.Analyser(ArchiveAutorisee(Lire<string>(p, "chemin")));
             case "importerArchive":
                 return ImporterArchive(ArchiveAutorisee(Lire<string>(p, "chemin")), Lire<List<string>>(p, "dossiers"),
-                    p["depuis"] is { } d && DateOnly.TryParse(d.GetValue<string>(), out var depuis) ? depuis : null, p["total"]?.GetValue<int>() ?? 0);
+                    p["depuis"] is { } d && DateOnly.TryParse(d.GetValue<string>(), out var depuis) ? depuis : null, p["total"]?.GetValue<int>() ?? 0,
+                    p["rangerAuto"]?.GetValue<bool>() ?? false, p["ignorerSansProjet"]?.GetValue<bool>() ?? false);
+            case "rangerSurs": return Rangement(_ctx.Boite.RangerLesSurs());
+            case "annulerRangementAuto": return Traitement(_ctx.Boite.AnnulerRangementAutomatique());
             case "reporterRelance" or "marquerRelanceRecue" or "annulerRelance":
                 throw new InvalidOperationException("Les relances arrivent en phase 3 : cette action n'est pas encore disponible.");
             default:
@@ -195,7 +198,7 @@ public sealed class RepartiteurPont : IDisposable
         return new { chemin, nom = Path.GetFileName(chemin) };
     }
 
-    private object ImporterArchive(string chemin, List<string> dossiers, DateOnly? depuis, int total)
+    private object ImporterArchive(string chemin, List<string> dossiers, DateOnly? depuis, int total, bool rangerAuto, bool ignorerSansProjet)
     {
         var erreurs = new List<string>();
         var messages = _ctx.Pst.Lire(chemin, dossiers.ToHashSet(StringComparer.Ordinal), depuis, erreurs)
@@ -206,15 +209,23 @@ public sealed class RepartiteurPont : IDisposable
             {
                 Evenement?.Invoke(new JsonObject { ["evenement"] = new JsonObject { ["type"] = "import.progression", ["fait"] = fait, ["total"] = total } }.ToJsonString(Json));
             }
-        });
+        }, new OptionsImport(ignorerSansProjet));
+        var rangement = rangerAuto ? _ctx.Boite.RangerLesSurs(compte.ImportId) : null;
+        var ecartes = compte.Ecartes > 0 ? $", {compte.Ecartes} {Formats.Accorder(compte.Ecartes, "écarté (aucun projet entre crochets)", "écartés (aucun projet entre crochets)")}" : "";
+        var aValider = compte.Nouveaux - (rangement?.Ranges ?? 0);
         return new
         {
-            message = $"{compte.Nouveaux} {Formats.Accorder(compte.Nouveaux, "nouveau", "nouveaux")}, {compte.Doublons} {Formats.Accorder(compte.Doublons, "doublon", "doublons")}",
+            message = $"{compte.Nouveaux} {Formats.Accorder(compte.Nouveaux, "nouveau", "nouveaux")}, {compte.Doublons} {Formats.Accorder(compte.Doublons, "doublon", "doublons")}{ecartes}" +
+                (rangement is { Ranges: > 0 } ? $" · {rangement.Ranges} rangés automatiquement, {aValider} à valider" : ""),
+            ranges = rangement?.Ranges ?? 0,
+            ecartes = compte.Ecartes,
             erreurs = erreurs.Take(20).Concat(erreurs.Count > 20 ? [$"… et {erreurs.Count - 20} autres messages ignorés."] : []).ToList(),
             nouveaux = compte.Nouveaux,
             doublons = compte.Doublons,
         };
     }
+
+    private static object Rangement(ResultatRangement r) => new { message = r.Message, ranges = r.Ranges };
 
     private static object Traitement(ResultatTraitement r) => new { r.Message, r.RegleCreee };
 

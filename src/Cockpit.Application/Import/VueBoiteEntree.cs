@@ -25,7 +25,9 @@ public sealed record ElementBoiteVue(
 
 public sealed record ProjetChoixVue(string Id, string Nom);
 
-public sealed record VueBoite(IReadOnlyList<ElementBoiteVue> Elements, IReadOnlyList<ProjetChoixVue> Projets);
+/// <param name="Surs">Mails à valider dont le projet est nommé entre crochets dans l'objet : rangeables d'un coup.</param>
+/// <param name="RangesAutomatiquement">Mails déjà rangés automatiquement, annulables en bloc.</param>
+public sealed record VueBoite(IReadOnlyList<ElementBoiteVue> Elements, IReadOnlyList<ProjetChoixVue> Projets, int Surs, int RangesAutomatiquement);
 
 /// <summary>Mise en forme de la boîte d'entrée pour l'interface (CDC §3, maquette « Boîte d'entrée »).</summary>
 public static class VueBoiteEntree
@@ -41,7 +43,9 @@ public static class VueBoiteEntree
             .OrderBy(p => p.Nom, StringComparer.Create(CultureInfo.GetCultureInfo("fr-FR"), ignoreCase: true))
             .Select(p => new ProjetChoixVue(p.Id.ToString(), p.Nom))
             .ToList();
-        return new VueBoite(boite.AValider().Select(e => Element(e, horloge)).ToList(), projets);
+        var aValider = boite.AValider();
+        return new VueBoite(aValider.Select(e => Element(e, horloge)).ToList(), projets, boite.NombreDeSurs(),
+            entrepot.Lister<ElementBoite>().Count(e => e.Etat == EtatElement.Valide && e.RangeAutomatiquement));
     }
 
     public static ElementBoiteVue Element(ElementBoite e, IHorloge horloge)

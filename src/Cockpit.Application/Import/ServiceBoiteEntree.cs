@@ -12,6 +12,9 @@ namespace Cockpit.Application.Import;
 /// <param name="Attente">Case « J'attends une réponse » ; la proposition de l'application si <c>null</c>.</param>
 public sealed record ChoixValidation(IReadOnlySet<int>? ActionsRetenues = null, bool? Attente = null);
 
+/// <summary>Rangement automatique : combien de mails, dans quels projets.</summary>
+public sealed record ResultatRangement(int Ranges, IReadOnlyList<(string Projet, int Nombre)> ParProjet, string Message);
+
 /// <summary>Résultat affiché à l'utilisateur après un traitement, avec un message prêt à afficher.</summary>
 public sealed record ResultatTraitement(Guid ElementId, string Message, string? RegleCreee = null);
 
@@ -35,7 +38,81 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
 
     public ResultatTraitement Valider(Guid elementId, Guid projetId, ChoixValidation? choix = null)
     {
-        choix ??= new ChoixValidation();
+        var resultat = ValiderSansAnnoncer(elementId, projetId, choix ?? new ChoixValidation(), automatique: false);
+        _historique.Push(elementId);
+        bus.Publier(new ElementTraite(elementId));
+        bus.Publier(new DonneesProjetModifiees(projetId));
+        return resultat;
+    }
+
+    /// <summary>
+    /// Range d'un coup les mails dont le projet est nommé entre crochets dans l'objet (décision A52). Seul le classement est
+    /// fait : ni tâche ni attente n'est créée, pour qu'une archive de plusieurs années ne remplisse pas les listes du jour.
+    /// Annulable en bloc avec <see cref="AnnulerRangementAutomatique"/>.
+    /// </summary>
+    public ResultatRangement RangerLesSurs(Guid? importId = null)
+    {
+        var parProjet = new Dictionary<Guid, int>();
+        entrepot.EnTransaction(() =>
+        {
+            foreach (var element in AValider().Where(e => (importId is null || e.ImportId == importId) && EstSur(e)).ToList())
+            {
+                var projetId = element.Proposition.ProjetId!.Value;
+                ValiderSansAnnoncer(element.Id, projetId, new ChoixValidation(new HashSet<int>(), false), automatique: true);
+                parProjet[projetId] = parProjet.GetValueOrDefault(projetId) + 1;
+            }
+        });
+
+        var total = parProjet.Values.Sum();
+        if (total > 0)
+        {
+            bus.Publier(new DonneesProjetModifiees(null));
+            bus.Publier(new ElementTraite(Guid.Empty));
+        }
+
+        var noms = entrepot.Lister<Projet>().ToDictionary(p => p.Id, p => p.Nom);
+        var detail = parProjet.OrderByDescending(x => x.Value)
+            .Select(x => (Projet: noms.GetValueOrDefault(x.Key, "projet inconnu"), Nombre: x.Value)).ToList();
+        var message = total == 0
+            ? "Aucun mail à ranger automatiquement : l'objet doit contenir le nom du projet entre crochets, par exemple [ACF]."
+            : $"{total} {Formats.Accorder(total, "mail rangé", "mails rangés")} dans {detail.Count} {Formats.Accorder(detail.Count, "projet", "projets")} " +
+              $"({string.Join(", ", detail.Take(6).Select(d => $"{d.Projet} {d.Nombre}"))}{(detail.Count > 6 ? ", …" : "")}). " +
+              "Aucune tâche ni attente n'a été créée ; chaque mail est retrouvable dans la fiche de son projet.";
+        return new ResultatRangement(total, detail, message);
+    }
+
+    /// <summary>Nombre de mails à valider que <see cref="RangerLesSurs"/> rangerait.</summary>
+    public int NombreDeSurs() => AValider().Count(EstSur);
+
+    /// <summary>Remet dans la boîte d'entrée tout ce qui a été rangé automatiquement (d'un import, ou de tous).</summary>
+    public ResultatTraitement AnnulerRangementAutomatique(Guid? importId = null)
+    {
+        var remis = 0;
+        entrepot.EnTransaction(() =>
+        {
+            foreach (var element in entrepot.Lister<ElementBoite>()
+                         .Where(e => e.Etat == EtatElement.Valide && e.RangeAutomatiquement && (importId is null || e.ImportId == importId)).ToList())
+            {
+                Defaire(element);
+                remis++;
+            }
+        });
+
+        if (remis > 0)
+        {
+            bus.Publier(new ClassementAnnule(Guid.Empty));
+            bus.Publier(new DonneesProjetModifiees(null));
+        }
+
+        return new ResultatTraitement(Guid.Empty, remis == 0
+            ? "Aucun rangement automatique à annuler."
+            : $"{remis} {Formats.Accorder(remis, "mail remis", "mails remis")} dans la boîte d'entrée.");
+    }
+
+    private static bool EstSur(ElementBoite e) => Classement.EstSure(e.Proposition, e.Contenu);
+
+    private ResultatTraitement ValiderSansAnnoncer(Guid elementId, Guid projetId, ChoixValidation choix, bool automatique)
+    {
         ResultatTraitement? resultat = null;
 
         entrepot.EnTransaction(() =>
@@ -111,15 +188,13 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
                 ProjetRetenu = projetId,
                 TraiteLe = horloge.Maintenant,
                 Effets = effets,
+                RangeAutomatiquement = automatique,
             });
 
             var message = $"Classé dans {projet.Nom} · {appliquees} {Formats.Accorder(appliquees, "action ajoutée", "actions ajoutées")}.";
             resultat = new ResultatTraitement(elementId, message, regle);
         });
 
-        _historique.Push(elementId);
-        bus.Publier(new ElementTraite(elementId));
-        bus.Publier(new DonneesProjetModifiees(projetId));
         return resultat!;
     }
 
@@ -496,7 +571,7 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
             }
         }
 
-        entrepot.Enregistrer(element with { Etat = EtatElement.AValider, ProjetRetenu = null, TraiteLe = null, Effets = [] });
+        entrepot.Enregistrer(element with { Etat = EtatElement.AValider, ProjetRetenu = null, TraiteLe = null, Effets = [], RangeAutomatiquement = false });
     }
 
     private void Revenir<T>(Effet effet) where T : class, IEntite

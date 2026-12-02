@@ -173,6 +173,27 @@ export interface VueBoite {
   elements: ElementBoite[];
   /** Projets actifs, par ordre alphabétique, pour corriger la proposition. */
   projets: { id: string; nom: string }[];
+  /** Mails à valider dont le projet est nommé entre crochets dans l'objet : rangeables d'un coup. */
+  surs: number;
+  /** Mails déjà rangés automatiquement, annulables en bloc. */
+  rangesAutomatiquement: number;
+}
+
+/** Choix de l'import d'une archive Outlook. */
+export interface OptionsArchive {
+  /** Ranger tout de suite les mails dont le projet est nommé entre crochets dans l'objet (sans tâche ni attente). */
+  rangerAuto: boolean;
+  /** Ne pas importer les mails dont l'objet ne nomme aucun projet entre crochets. */
+  ignorerSansProjet: boolean;
+}
+
+export interface ResultatImportArchive {
+  message: string;
+  erreurs: string[];
+  nouveaux?: number;
+  doublons?: number;
+  ranges?: number;
+  ecartes?: number;
 }
 
 /** Message prêt à afficher après une action, et règle de classement créée s'il y en a une. */
@@ -644,7 +665,11 @@ export interface Pont {
   /** Dossiers de l'archive et nombre de messages, sans rien importer. */
   analyserArchive(chemin: string): Promise<ApercuArchive>;
   /** Importe les dossiers cochés, à partir d'une date : un seul import, annulable en bloc. */
-  importerArchive(chemin: string, dossiers: string[], depuis: DateIso | null, total: number): Promise<{ message: string; erreurs: string[]; nouveaux?: number; doublons?: number }>;
+  importerArchive(chemin: string, dossiers: string[], depuis: DateIso | null, total: number, options: OptionsArchive): Promise<ResultatImportArchive>;
+  /** Range d'un coup les mails dont l'objet nomme un projet entre crochets : ni tâche ni attente n'est créée. */
+  rangerSurs(): Promise<{ message: string; ranges: number }>;
+  /** Remet dans la boîte d'entrée les mails rangés automatiquement. */
+  annulerRangementAuto(): Promise<ResultatTraitement>;
   importerTexte(texte: string): Promise<{ message: string; erreurs: string[] }>;
   validerElement(id: string, projetId: string, attente: boolean): Promise<ResultatTraitement>;
   ignorerElement(id: string): Promise<ResultatTraitement>;

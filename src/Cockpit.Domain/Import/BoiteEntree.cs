@@ -81,4 +81,7 @@ public sealed record ElementBoite : IEntite
     public Guid? ProjetRetenu { get; init; }
     public DateTimeOffset? TraiteLe { get; init; }
     public IReadOnlyList<Effet> Effets { get; init; } = [];
+
+    /// <summary>Classé sans question parce que le projet est nommé dans l'objet ; aucune action n'a été créée.</summary>
+    public bool RangeAutomatiquement { get; init; }
 }

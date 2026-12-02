@@ -224,10 +224,15 @@ export const BOITE: ElementDemo[] = [
     raison: "Aucun projet reconnu : choisir le projet dans la liste.",
     actions: [{ libelle: "Créer ou mettre à jour les tâches des tickets (les tickets fermés et inconnus sont ignorés)" }],
     estEnvoye: false, attenteProposee: false, indiceAttente: "" } },
-  { adresse: "responsable.programmes@iecd.example", element: { id: "i6", type: "Mail reçu", titre: "Demande d'évolution : suivi des formations en ligne", de: "Responsable programmes · iecd.example", date: "2026-11-30",
+  { adresse: "responsable.programmes@iecd.example", element: { id: "i6", type: "Mail reçu", titre: "[IECD] Demande d'évolution : suivi des formations en ligne", de: "Responsable programmes · iecd.example", date: "2026-11-30",
     extrait: "« Nous aimerions suivre les sessions de formation en ligne dans AidPortfolio ; pouvez-vous nous transmettre un chiffrage avant le 11/12 ? »", projetPropose: "p3",
-    raison: "Expéditeur du domaine iecd.example, client de « IECD ».",
+    raison: "Objet : [IECD] désigne « IECD ».",
     actions: [{ libelle: "Créer la tâche « Traiter : pouvez-vous nous transmettre un chiffrage avant le 11/12 ? » pour le 11/12" }],
+    estEnvoye: false, attenteProposee: false, indiceAttente: "" } },
+  { adresse: "referente.ams@acf.example", element: { id: "i7", type: "Mail reçu", titre: "RE: [ACF] Planning de la recette de décembre", de: "Référente AMS · acf.example", date: "2026-11-27",
+    extrait: "« Bonjour, voici les disponibilités de l'équipe pour la recette de décembre. »", projetPropose: "p1",
+    raison: "Objet : [ACF] désigne « ACF ».",
+    actions: [{ libelle: "Rattacher au projet et archiver les pièces jointes" }],
     estEnvoye: false, attenteProposee: false, indiceAttente: "" } },
 ];
 

@@ -26,6 +26,8 @@ export function ImportArchive(props: {
     d.setUTCMonth(d.getUTCMonth() - 3);
     return jourIso(d);
   });
+  const [rangerAuto, setRangerAuto] = useState(true);
+  const [ignorerSansProjet, setIgnorerSansProjet] = useState(false);
   const [etat, setEtat] = useState<"attente" | "lecture" | "import">("attente");
   const [erreur, setErreur] = useState<string | null>(null);
   const [progres, setProgres] = useState<{ fait: number; total: number } | null>(null);
@@ -64,7 +66,7 @@ export function ImportArchive(props: {
     setProgres({ fait: 0, total });
     setEtat("import");
     try {
-      const resultat = await pont.importerArchive(archive.chemin, [...cochees], depuis || null, total);
+      const resultat = await pont.importerArchive(archive.chemin, [...cochees], depuis || null, total, { rangerAuto, ignorerSansProjet });
       props.termine(resultat.message, resultat.erreurs);
     } catch (e) {
       setErreur(e instanceof Error ? e.message : "L'import n'a pas abouti. Les messages déjà importés restent annulables dans Réglages, Imports.");
@@ -128,9 +130,26 @@ export function ImportArchive(props: {
               <input id="archive-depuis" className="inp" type="date" value={depuis} max={props.aujourdhui} onChange={(e) => setDepuis(e.target.value)} disabled={occupe} />
             </div>
 
-            {total > SEUIL_ALERTE && (
+            <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+              <legend className="t4" style={{ marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
+                Classement par l'objet
+                <Info texte="Si l'objet d'un mail contient le nom d'un projet entre crochets, par exemple « [ACF] Point du lundi », le projet est reconnu sans ambiguïté. Le nom du projet, de son client ou d'un module (AMS, PIFI) est accepté, ainsi que les mots-clés d'import du projet." />
+              </legend>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <label className="chk" htmlFor="archive-ranger">
+                  <input id="archive-ranger" type="checkbox" checked={rangerAuto} disabled={occupe} onChange={(e) => setRangerAuto(e.target.checked)} />
+                  <span>Ranger tout de suite les mails dont le projet est entre crochets<span className="t4"> · classement seul, sans tâche ni attente</span></span>
+                </label>
+                <label className="chk" htmlFor="archive-ignorer">
+                  <input id="archive-ignorer" type="checkbox" checked={ignorerSansProjet} disabled={occupe} onChange={(e) => setIgnorerSansProjet(e.target.checked)} />
+                  <span>Ne pas importer les mails sans projet entre crochets<span className="t4"> · ils pourront être importés plus tard</span></span>
+                </label>
+              </div>
+            </fieldset>
+
+            {total > SEUIL_ALERTE && !ignorerSansProjet && (
               <p className="avertissement" role="status">
-                Jusqu'à {total} messages à valider un par un dans la boîte d'entrée. Importer client par client, ou raccourcir la période, évite de s'y noyer. L'import reste annulable en bloc.
+                Jusqu'à {total} messages dont {rangerAuto ? "ceux sans projet entre crochets resteront" : "tous resteront"} à valider un par un dans la boîte d'entrée. Importer client par client, raccourcir la période ou cocher « Ne pas importer les mails sans projet entre crochets » évite de s'y noyer. L'import reste annulable en bloc.
               </p>
             )}
 

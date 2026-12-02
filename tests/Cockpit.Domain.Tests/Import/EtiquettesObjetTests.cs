@@ -1,0 +1,91 @@
+using Cockpit.Domain.Import;
+
+namespace Cockpit.Domain.Tests.Import;
+
+/// <summary>Le nom du projet entre crochets dans l'objet décide du classement (décision A52).</summary>
+public class EtiquettesObjetTests
+{
+    private static readonly Guid Acf = Guid.NewGuid();
+    private static readonly Guid Fhw = Guid.NewGuid();
+    private static readonly Guid Rsf = Guid.NewGuid();
+
+    private static readonly IReadOnlyList<ProjetClassable> Projets =
+    [
+        new(Acf, "ACF", ["acf.example"], []) { Alias = ["AMS", "PIFI"] },
+        new(Fhw, "FHW", ["fhw.example"], ["Wilsdorf"]) { Alias = ["Fondation Hans Wilsdorf"] },
+        new(Rsf, "RSF", ["rsf.example"], []),
+    ];
+
+    private static ContenuImporte Mail(string objet) => new() { Source = TypeSource.Mail, Objet = objet, De = new Adresse("", "x@y.example") };
+
+    [Theory]
+    [InlineData("[ACF] Point du lundi", "ACF")]
+    [InlineData("RE: [acf] point", "ACF")]
+    [InlineData("TR : [Fhw] MEP de décembre", "FHW")]
+    [InlineData("[FHW - MEP] Recette", "FHW")]
+    [InlineData("[ACF / AMS] Ticket 214", "ACF")]
+    [InlineData("[AMS] Évolution", "ACF")]
+    [InlineData("[Fondation Hans Wilsdorf] Devis", "FHW")]
+    [InlineData("[Wilsdorf] Devis", "FHW")]
+    public void Reconnait_le_projet_nomme_entre_crochets(string objet, string attendu)
+    {
+        var reconnu = EtiquettesObjet.Reconnaitre(objet, Projets);
+
+        Assert.NotNull(reconnu);
+        Assert.Equal(attendu, reconnu.Projet.Nom);
+    }
+
+    [Theory]
+    [InlineData("ACF sans crochets")]
+    [InlineData("[Urgent] Point")]
+    [InlineData("[EXTERNE] Information")]
+    [InlineData("")]
+    public void Ne_decide_rien_sans_etiquette_connue(string objet) =>
+        Assert.Null(EtiquettesObjet.Reconnaitre(objet, Projets));
+
+    [Fact]
+    public void Ne_decide_rien_si_deux_projets_sont_nommes()
+    {
+        Assert.Null(EtiquettesObjet.Reconnaitre("[ACF] [RSF] Réunion commune", Projets));
+        Assert.Null(EtiquettesObjet.Reconnaitre("[ACF - RSF] Réunion commune", Projets));
+    }
+
+    [Fact]
+    public void Ne_decide_rien_si_un_nom_designe_deux_projets()
+    {
+        var doubles = new List<ProjetClassable>(Projets) { new(Guid.NewGuid(), "ACF bis", [], []) { Alias = ["AMS"] } };
+
+        Assert.Null(EtiquettesObjet.Reconnaitre("[AMS] Évolution", doubles));
+    }
+
+    [Fact]
+    public void Plusieurs_etiquettes_du_meme_projet_suffisent_et_les_autres_sont_ignorees()
+    {
+        var reconnu = EtiquettesObjet.Reconnaitre("[Urgent] [ACF] [AMS] Point", Projets);
+
+        Assert.Equal("ACF", reconnu?.Projet.Nom);
+        Assert.Equal("ACF", reconnu?.Etiquette);
+    }
+
+    [Fact]
+    public void L_etiquette_passe_avant_le_fil_et_les_regles_et_se_justifie()
+    {
+        var contexte = new ContexteClassement { Projets = Projets, ProjetDuFil = Rsf };
+
+        var proposition = Classement.Proposer(Mail("RE: [ACF] Point"), contexte);
+
+        Assert.Equal(Acf, proposition.ProjetId);
+        Assert.Equal(OrigineProposition.Crochets, proposition.Origine);
+        Assert.Equal("Objet : [ACF] désigne « ACF ».", proposition.Raison);
+    }
+
+    [Fact]
+    public void Seuls_les_mails_et_les_reunions_sont_surs()
+    {
+        var proposition = Classement.Proposer(Mail("[ACF] Point"), new ContexteClassement { Projets = Projets });
+
+        Assert.True(Classement.EstSure(proposition, Mail("[ACF] Point")));
+        Assert.False(Classement.EstSure(proposition, Mail("[ACF] Budget") with { Source = TypeSource.Tableur }));
+        Assert.False(Classement.EstSure(proposition with { Origine = OrigineProposition.MotCle }, Mail("[ACF] Point")));
+    }
+}

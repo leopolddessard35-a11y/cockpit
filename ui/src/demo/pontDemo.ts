@@ -110,6 +110,9 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
   const faites = new Set<string>();
   const masquees = new Set<string>();
   const traites: string[] = [];
+  const rangesAuto: string[] = [];
+  const estSur = (b: { element: { titre: string; type: string; projetPropose: string | null } }) =>
+    /\[[^\]]+\]/.test(b.element.titre) && !!b.element.projetPropose && b.element.type.startsWith("Mail");
 
   const nomProjet = (id: string) => projets.find((p) => p.id === id)?.nom ?? "ce projet";
   const projetExistant = (id: string | null) => {
@@ -260,7 +263,29 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
     },
     async boite() {
       const liste = actifs().map((p) => ({ id: p.id, nom: p.nom })).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
-      return attendre({ elements: BOITE.filter((b) => !traites.includes(b.element.id)).map((b) => b.element), projets: liste });
+      const restants = BOITE.filter((b) => !traites.includes(b.element.id));
+      return attendre({
+        elements: restants.map((b) => b.element), projets: liste,
+        surs: restants.filter(estSur).length, rangesAutomatiquement: rangesAuto.length,
+      });
+    },
+    async rangerSurs() {
+      const aRanger = BOITE.filter((b) => !traites.includes(b.element.id) && estSur(b));
+      for (const b of aRanger) { traites.push(b.element.id); rangesAuto.push(b.element.id); }
+      emettre({ type: "boite.modifiee" });
+      const n = aRanger.length;
+      return {
+        ranges: n,
+        message: n === 0
+          ? "Aucun mail à ranger automatiquement : l'objet doit contenir le nom du projet entre crochets, par exemple [ACF]."
+          : `${n} ${accord(n, "mail rangé", "mails rangés")} (aperçu). Aucune tâche ni attente n'a été créée ; chaque mail est retrouvable dans la fiche de son projet.`,
+      };
+    },
+    async annulerRangementAuto(): Promise<ResultatTraitement> {
+      const n = rangesAuto.length;
+      for (const id of rangesAuto.splice(0)) traites.splice(traites.indexOf(id), 1);
+      emettre({ type: "boite.modifiee" });
+      return { message: n === 0 ? "Aucun rangement automatique à annuler." : `${n} ${accord(n, "mail remis", "mails remis")} dans la boîte d'entrée.`, regleCreee: null };
     },
     async importerFichiers(fichiers) {
       const apercu = "Aperçu : les fichiers ne sont pas analysés ici. Dans l'application, ils sont lus sur votre poste, sans envoi sur Internet.";

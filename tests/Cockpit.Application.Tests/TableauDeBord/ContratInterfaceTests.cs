@@ -116,7 +116,7 @@ public partial class ContratInterfaceTests
     {
         var element = new ElementBoiteVue("", "Mail reçu", "", "", null, "", null, "", [], false, false, "");
         Assert.Equal(ChampsTs("ElementBoite"), ChampsCs(element));
-        Assert.Equal(ChampsTs("VueBoite"), ChampsCs(new VueBoite([], [])));
+        Assert.Equal(ChampsTs("VueBoite"), ChampsCs(new VueBoite([], [], 0, 0)));
         Assert.Equal(ChampsTs("ResultatTraitement"), ChampsCs(new ResultatTraitement(Guid.Empty, "", null)).Where(c => c != "elementId").ToHashSet());
     }
 

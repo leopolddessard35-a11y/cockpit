@@ -22,7 +22,11 @@ public enum TypeCondition
 public sealed record RegleClassement(Guid Id, TypeCondition Type, string Valeur, Guid ProjetId) : IEntite;
 
 /// <summary>Ce qu'il faut savoir d'un projet pour proposer un classement.</summary>
-public sealed record ProjetClassable(Guid Id, string Nom, IReadOnlyList<string> DomainesClient, IReadOnlyList<string> MotsCles);
+public sealed record ProjetClassable(Guid Id, string Nom, IReadOnlyList<string> DomainesClient, IReadOnlyList<string> MotsCles)
+{
+    /// <summary>Autres noms qui désignent le projet dans un objet : son client, ses modules.</summary>
+    public IReadOnlyList<string> Alias { get; init; } = [];
+}
 
 public sealed record ContexteClassement
 {
@@ -37,6 +41,8 @@ public sealed record ContexteClassement
 
 public enum OrigineProposition
 {
+    /// <summary>Le nom du projet est entre crochets dans l'objet : proposition sûre.</summary>
+    Crochets,
     Fil,
     Regle,
     DomaineClient,
@@ -53,6 +59,18 @@ public sealed record Proposition(Guid? ProjetId, string Raison, OriginePropositi
 /// </summary>
 public static class Classement
 {
+    /// <summary>
+    /// Proposition sûre, que l'on peut ranger sans question : le projet est nommé dans l'objet d'un mail.
+    /// Les tableurs, documents et captures restent à valider (ils créent des données).
+    /// </summary>
+    public static bool EstSure(Proposition proposition, ContenuImporte contenu)
+    {
+        ArgumentNullException.ThrowIfNull(proposition);
+        ArgumentNullException.ThrowIfNull(contenu);
+        return proposition.Origine == OrigineProposition.Crochets && proposition.ProjetId is not null
+            && contenu.Source is TypeSource.Mail or TypeSource.Calendrier;
+    }
+
     public static Sens DeterminerSens(ContenuImporte contenu, IReadOnlyList<string> adressesUtilisateur)
     {
         ArgumentNullException.ThrowIfNull(contenu);
@@ -67,6 +85,12 @@ public static class Classement
         ArgumentNullException.ThrowIfNull(contenu);
         ArgumentNullException.ThrowIfNull(contexte);
         string Nom(Guid id) => contexte.Projets.FirstOrDefault(p => p.Id == id)?.Nom ?? "projet inconnu";
+
+        if (EtiquettesObjet.Reconnaitre(contenu.Objet, contexte.Projets) is { } etiquette)
+        {
+            return new Proposition(etiquette.Projet.Id,
+                $"Objet : [{etiquette.Etiquette}] désigne « {etiquette.Projet.Nom} ».", OrigineProposition.Crochets);
+        }
 
         if (contexte.ProjetDuFil is { } fil)
         {
