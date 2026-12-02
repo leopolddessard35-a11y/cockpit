@@ -1,0 +1,189 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Cockpit.Application.Evenements;
+using Cockpit.Application.Import;
+using Cockpit.Application.Ports;
+using Cockpit.Application.Saisie;
+using Cockpit.Domain.Commun;
+
+namespace Cockpit.Hote.Pont;
+
+/// <summary>
+/// Reçoit les requêtes de l'interface (JSON-RPC simplifié, voir <c>ui/src/pont/pontWebView2.ts</c>), les confie aux
+/// services d'application et renvoie la réponse. Sans Windows : la fenêtre ne fait que transporter les messages.
+/// Les appels sont traités l'un après l'autre : la base n'a qu'une connexion.
+/// </summary>
+public sealed class RepartiteurPont : IDisposable
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = false };
+    private readonly ContexteCockpit _ctx;
+    private readonly Action<string>? _journaliser;
+    private readonly SemaphoreSlim _un = new(1, 1);
+    private readonly IDisposable _abonnement;
+
+    public RepartiteurPont(ContexteCockpit contexte, Action<string>? journaliser = null)
+    {
+        _ctx = contexte;
+        _journaliser = journaliser;
+        _abonnement = contexte.Bus.Abonner(SurEvenement);
+    }
+
+    /// <summary>Événement du bus à pousser vers l'interface, déjà en JSON.</summary>
+    public event Action<string>? Evenement;
+
+    public void Dispose()
+    {
+        _abonnement.Dispose();
+        _un.Dispose();
+    }
+
+    private void SurEvenement(EvenementCockpit e)
+    {
+        var message = e switch
+        {
+            ImportTermine i => new JsonObject { ["type"] = "import.termine", ["nouveaux"] = i.Nouveaux, ["doublons"] = i.Doublons },
+            ElementTraite or ClassementAnnule or ImportAnnule => new JsonObject { ["type"] = "boite.modifiee" },
+            DonneesProjetModifiees d => new JsonObject { ["type"] = "donnees.modifiees", ["projetId"] = d.ProjetId?.ToString() },
+            _ => null,
+        };
+        if (message is not null)
+        {
+            Evenement?.Invoke(new JsonObject { ["evenement"] = message }.ToJsonString(Json));
+        }
+    }
+
+    /// <summary>Traite une requête et renvoie la réponse JSON. Ne lève jamais : toute erreur devient une réponse.</summary>
+    public async Task<string> TraiterAsync(string requete)
+    {
+        int? id = null;
+        try
+        {
+            var message = JsonNode.Parse(requete)?.AsObject() ?? throw new JsonException("Requête vide.");
+            id = message["id"]?.GetValue<int>();
+            var methode = message["methode"]?.GetValue<string>() ?? "";
+            var parametres = message["parametres"] as JsonObject ?? [];
+
+            await _un.WaitAsync().ConfigureAwait(false);
+            object? resultat;
+            try
+            {
+                resultat = await AppelerAsync(methode, parametres).ConfigureAwait(false);
+            }
+            finally
+            {
+                _un.Release();
+            }
+
+            return new JsonObject { ["id"] = id, ["resultat"] = JsonSerializer.SerializeToNode(resultat, Json) }.ToJsonString(Json);
+        }
+        catch (SaisieInvalideException e)
+        {
+            return Erreur(id, e.Message, e.Champ);
+        }
+        catch (InvalidOperationException e)
+        {
+            // Messages écrits pour l'utilisateur (« Cet élément a déjà été traité. Actualiser… »).
+            return Erreur(id, e.Message, null);
+        }
+        catch (Exception e)
+        {
+            _journaliser?.Invoke($"{DateTimeOffset.Now:O} {e}");
+            return Erreur(id,
+                "Une erreur imprévue est survenue : l'opération n'a pas été appliquée et vos données sont intactes. " +
+                "Réessayer ; si cela se reproduit, joindre le fichier journal.log du dossier Cockpit à votre message.", null);
+        }
+    }
+
+    private static string Erreur(int? id, string message, string? champ) =>
+        new JsonObject { ["id"] = id, ["erreur"] = message, ["champ"] = champ }.ToJsonString(Json);
+
+    private static T Lire<T>(JsonObject p, string nom) =>
+        p[nom] is { } n ? n.Deserialize<T>(Json)! : throw new InvalidOperationException($"Paramètre « {nom} » manquant.");
+
+    private async Task<object?> AppelerAsync(string methode, JsonObject p)
+    {
+        switch (methode)
+        {
+            case "instantane": return _ctx.Tableau.Construire();
+            case "marquerAction": _ctx.Taches.Marquer(Lire<Guid>(p, "id"), Lire<bool>(p, "faite")); return null;
+            case "boite": return VueBoiteEntree.Construire(_ctx.Entrepot, _ctx.Boite, _ctx.Horloge);
+            case "importerFichiers": return await ImporterFichiersAsync(Lire<List<FichierDepose>>(p, "fichiers")).ConfigureAwait(false);
+            case "importerTexte": return Compte([_ctx.Import.ImporterTexte(Lire<string>(p, "texte"))], []);
+            case "validerElement":
+                var attente = Lire<bool>(p, "attente");
+                return Traitement(_ctx.Boite.Valider(Lire<Guid>(p, "id"), Lire<Guid>(p, "projetId"), new ChoixValidation(Attente: attente)));
+            case "ignorerElement": return Traitement(_ctx.Boite.Ignorer(Lire<Guid>(p, "id")));
+            case "annulerDernierClassement": return _ctx.Boite.AnnulerDernier() is { } r ? Traitement(r) : null;
+            case "fiche": return _ctx.Vues.Fiche(Lire<Guid>(p, "projetId"));
+            case "referentiel": return _ctx.Vues.Referentiel();
+            case "rechercher": return _ctx.Vues.Rechercher(Lire<string>(p, "texte"));
+            case "executer": return Executer(p["commande"] as JsonObject ?? throw new InvalidOperationException("Commande manquante."));
+            case "reporterRelance" or "marquerRelanceRecue" or "annulerRelance":
+                throw new InvalidOperationException("Les relances arrivent en phase 3 : cette action n'est pas encore disponible.");
+            default:
+                throw new InvalidOperationException($"Action « {methode} » inconnue. Mettre l'application à jour, puis réessayer.");
+        }
+    }
+
+    private static object Traitement(ResultatTraitement r) => new { r.Message, r.RegleCreee };
+
+    private async Task<object> ImporterFichiersAsync(List<FichierDepose> fichiers)
+    {
+        var comptes = new List<CompteRenduImport>();
+        var erreurs = new List<string>();
+        foreach (var f in fichiers)
+        {
+            try
+            {
+                comptes.Add(await _ctx.Import.ImporterFichierAsync(f.Nom, Convert.FromBase64String(f.ContenuBase64)).ConfigureAwait(false));
+            }
+            catch (LectureImpossibleException e)
+            {
+                erreurs.Add(e.Message);
+            }
+            catch (FormatException)
+            {
+                erreurs.Add($"« {f.Nom} » n'a pas pu être lu : le contenu reçu est incomplet. Réessayer de le déposer.");
+            }
+        }
+
+        return Compte(comptes, erreurs);
+    }
+
+    private static object Compte(IReadOnlyList<CompteRenduImport> comptes, List<string> erreurs)
+    {
+        var nouveaux = comptes.Sum(c => c.Nouveaux);
+        var doublons = comptes.Sum(c => c.Doublons);
+        var message = comptes.Count == 0
+            ? "Aucun fichier importé."
+            : $"{nouveaux} {Formats.Accorder(nouveaux, "nouveau", "nouveaux")}, {doublons} {Formats.Accorder(doublons, "doublon", "doublons")}";
+        return new { message, erreurs };
+    }
+
+    private ResultatSaisie Executer(JsonObject commande)
+    {
+        var type = commande["type"]?.GetValue<string>() ?? "";
+        T Saisie<T>() => commande["saisie"] is { } n ? n.Deserialize<T>(Json)! : throw new InvalidOperationException("Saisie manquante.");
+        Guid Id(string nom) => Guid.TryParse(commande[nom]?.GetValue<string>(), out var g) ? g : throw new InvalidOperationException($"Identifiant « {nom} » invalide.");
+        string Texte(string nom) => commande[nom]?.GetValue<string>() ?? "";
+
+        return type switch
+        {
+            "projet.enregistrer" => _ctx.Saisie.EnregistrerProjet(Saisie<SaisieProjet>()),
+            "client.enregistrer" => _ctx.Saisie.EnregistrerClient(Saisie<SaisieClient>()),
+            "jalon.enregistrer" => _ctx.Saisie.EnregistrerJalon(Saisie<SaisieJalon>()),
+            "lot.enregistrer" => _ctx.Saisie.EnregistrerLot(Saisie<SaisieLot>()),
+            "avenant.enregistrer" => _ctx.Saisie.EnregistrerAvenant(Saisie<SaisieAvenant>()),
+            "tache.enregistrer" => _ctx.Saisie.EnregistrerTache(Saisie<SaisieTache>()),
+            "reglages.enregistrer" => _ctx.Saisie.EnregistrerReglages(Saisie<SaisieReglages>()),
+            "absence.enregistrer" => _ctx.Saisie.EnregistrerAbsence(Saisie<SaisieAbsence>()),
+            "regle.modifier" => _ctx.Saisie.ModifierRegle(Id("id"), Id("projetId")),
+            "supprimer" => _ctx.Saisie.Supprimer(Texte("entite"), Id("id")),
+            "restaurer" => _ctx.Saisie.Restaurer(Texte("entite"), Id("id")),
+            "import.annuler" => new ResultatSaisie(_ctx.Boite.AnnulerImport(Id("id")).Message),
+            _ => throw new InvalidOperationException($"Commande « {type} » inconnue. Mettre l'application à jour, puis réessayer."),
+        };
+    }
+
+    private sealed record FichierDepose(string Nom, string ContenuBase64);
+}

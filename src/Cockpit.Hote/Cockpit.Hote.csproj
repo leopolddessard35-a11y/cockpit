@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Cœur de l'hôte : clé de chiffrement, composition des services et répartiteur du pont interface ↔ .NET.
+    Sans aucune dépendance à Windows : il se teste sur n'importe quelle machine. La fenêtre WPF + WebView2,
+    la protection DPAPI et l'OCR Windows sont dans Cockpit.Windows et n'en sont que la coque.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Cockpit.Hote</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Cockpit.Domain\Cockpit.Domain.csproj" />
+    <ProjectReference Include="..\Cockpit.Application\Cockpit.Application.csproj" />
+    <ProjectReference Include="..\Cockpit.Infrastructure\Cockpit.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
