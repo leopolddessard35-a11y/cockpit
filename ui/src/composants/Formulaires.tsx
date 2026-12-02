@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type {
-  AbsenceFiche, AvenantFiche, ClientFiche, FicheProjet, JalonFiche, Lot, Methode, Pont, Priorite, Reglages, ResultatSaisie, StatutProjet, TacheFiche,
+  AbsenceFiche, AvenantFiche, ClientFiche, FicheProjet, JalonFiche, Lot, Methode, ModeProjet, Pont, Priorite, Reglages, ResultatSaisie, StatutProjet, TacheFiche,
 } from "../pont/contrat";
 import { CaseACocher, ChampChoix, ChampTexte, PanneauFormulaire, lireNombre } from "./Formulaire";
 
@@ -12,6 +12,15 @@ interface Commun {
   supprimer?: () => void;
 }
 
+/** Liste de choix du module, si le projet en a (décision A32). */
+function ChampModule({ id, modules, valeur, changer }: { id: string; modules: string[]; valeur: string; changer: (v: string) => void }) {
+  if (modules.length === 0) return null;
+  return (
+    <ChampChoix id={id} champ="module" libelle="Module" valeur={valeur} changer={changer}
+      options={[{ valeur: "", libelle: "Tout le projet" }, ...modules.map((m) => ({ valeur: m, libelle: m }))]} />
+  );
+}
+
 const nombreOuZero = (v: string) => (Number.isNaN(lireNombre(v)) ? 0 : lireNombre(v));
 const texte = (n: number) => String(n).replace(".", ",");
 
@@ -21,6 +30,8 @@ export function FormulaireProjet(props: Commun & { projet: FicheProjet | null; c
   const [nom, setNom] = useState(p?.nom ?? "");
   const [clientId, setClientId] = useState(p?.clientId ?? props.clients[0]?.id ?? "");
   const [methode, setMethode] = useState(p?.methode ?? "Libre");
+  const [mode, setMode] = useState<ModeProjet>(p?.mode ?? "");
+  const [modules, setModules] = useState((p?.modules ?? []).join(", "));
   const [statut, setStatut] = useState<StatutProjet>(p?.statut ?? "actif");
   const [budget, setBudget] = useState(texte(p?.budgetInitial ?? 0));
   const [motsCles, setMotsCles] = useState((p?.motsCles ?? []).join(", "));
@@ -44,16 +55,23 @@ export function FormulaireProjet(props: Commun & { projet: FicheProjet | null; c
           id: p?.id ?? null, nom, clientId, methode, statut, budgetInitial: nombreOuZero(budget),
           motsCles: motsCles.split(/[,;]/).map((m) => m.trim()).filter(Boolean), lienClaude: lien.trim() || null,
           seuilAlerte: nombreOuZero(alerte), seuilCritique: nombreOuZero(critique), joursEcheanceProche: nombreOuZero(proche), tachesEnRetard: retard,
+          mode, modules: modules.split(/[,;]/).map((m) => m.trim()).filter(Boolean),
         },
       })}
     >
-      <ChampTexte id="projet-nom" champ="nom" libelle="Nom du projet" valeur={nom} changer={setNom} requis />
+      <ChampTexte id="projet-nom" champ="nom" libelle="Nom du projet" valeur={nom} changer={setNom} requis aide="Le sigle du client suffit, par exemple « ACF »." />
       {props.clients.length === 0 ? (
         <p className="t4">Aucun client n'est encore saisi. Créer d'abord le client dans Réglages, Clients.</p>
       ) : (
         <ChampChoix id="projet-client" champ="clientId" libelle="Client" valeur={clientId} changer={setClientId}
           options={props.clients.map((c) => ({ valeur: c.id, libelle: c.nom }))} />
       )}
+      <div className="duo">
+        <ChampChoix id="projet-mode" champ="mode" libelle="Mode" valeur={mode} changer={(v) => setMode(v as ModeProjet)}
+          options={[{ valeur: "", libelle: "Non précisé" }, { valeur: "run", libelle: "Run (support et évolutions)" }, { valeur: "build", libelle: "Build (déploiement)" }]} />
+        <ChampTexte id="projet-modules" champ="modules" libelle="Modules" valeur={modules} changer={setModules}
+          aide="Séparés par des virgules, par exemple : AMS, PIFI" />
+      </div>
       <div className="duo">
         <ChampChoix id="projet-methode" champ="methode" libelle="Méthode" valeur={methode} changer={setMethode}
           aide="Libre : jalons et tâches, sans structure imposée."
@@ -79,8 +97,9 @@ export function FormulaireProjet(props: Commun & { projet: FicheProjet | null; c
   );
 }
 
-export function FormulaireJalon(props: Commun & { projetId: string; jalon: JalonFiche | null; aujourdhui: string }) {
+export function FormulaireJalon(props: Commun & { projetId: string; jalon: JalonFiche | null; aujourdhui: string; modules: string[]; moduleParDefaut: string }) {
   const j = props.jalon;
+  const [module, setModule] = useState(j?.module ?? props.moduleParDefaut);
   const [libelle, setLibelle] = useState(j?.libelle ?? "");
   const [date, setDate] = useState(j?.date ?? props.aujourdhui);
   const [type, setType] = useState<"jalon" | "livraison">(j?.type ?? "jalon");
@@ -95,11 +114,12 @@ export function FormulaireJalon(props: Commun & { projetId: string; jalon: Jalon
         if (proposee) setDate(proposee);
         return props.pont.executer({
           type: "jalon.enregistrer",
-          saisie: { id: j?.id ?? null, projetId: props.projetId, libelle, date: proposee ?? date, type, atteint, confirmerJourNonOuvre: confirmer },
+          saisie: { id: j?.id ?? null, projetId: props.projetId, libelle, date: proposee ?? date, type, atteint, confirmerJourNonOuvre: confirmer, module: module || null },
         });
       }}
     >
-      <ChampTexte id="jalon-libelle" champ="libelle" libelle="Libellé" valeur={libelle} changer={setLibelle} aide="Par exemple : Comité de pilotage, Mise en production lot 12" />
+      <ChampTexte id="jalon-libelle" champ="libelle" libelle="Libellé" valeur={libelle} changer={setLibelle} aide="Par exemple : COPIL trimestriel, Mise en production PIFI – lot 2026-2" />
+      <ChampModule id="jalon-module" modules={props.modules} valeur={module} changer={setModule} />
       <div className="duo">
         <ChampTexte id="jalon-date" champ="date" libelle="Date" type="date" valeur={date} changer={setDate} />
         <ChampChoix id="jalon-type" champ="type" libelle="Type" valeur={type} changer={(v) => setType(v as "jalon" | "livraison")}
@@ -110,8 +130,9 @@ export function FormulaireJalon(props: Commun & { projetId: string; jalon: Jalon
   );
 }
 
-export function FormulaireLot(props: Commun & { projetId: string; lot: Lot | null }) {
+export function FormulaireLot(props: Commun & { projetId: string; lot: Lot | null; modules: string[]; moduleParDefaut: string }) {
   const l = props.lot;
+  const [module, setModule] = useState(l?.module ?? props.moduleParDefaut);
   const [libelle, setLibelle] = useState(l?.libelle ?? "");
   const [prevu, setPrevu] = useState(texte(l?.prevu ?? 0));
   const [consomme, setConsomme] = useState(texte(l?.consomme ?? 0));
@@ -125,10 +146,11 @@ export function FormulaireLot(props: Commun & { projetId: string; lot: Lot | nul
       apresEnregistrement={props.termine}
       enregistrer={() => props.pont.executer({
         type: "lot.enregistrer",
-        saisie: { id: l?.id ?? null, projetId: props.projetId, libelle, prevu: nombreOuZero(prevu), consomme: nombreOuZero(consomme), resteAFaire: nombreOuZero(reste) },
+        saisie: { id: l?.id ?? null, projetId: props.projetId, libelle, prevu: nombreOuZero(prevu), consomme: nombreOuZero(consomme), resteAFaire: nombreOuZero(reste), module: module || null },
       })}
     >
-      <ChampTexte id="lot-libelle" champ="libelle" libelle="Libellé" valeur={libelle} changer={setLibelle} aide="Par exemple : Lot d'évolutions 12" />
+      <ChampTexte id="lot-libelle" champ="libelle" libelle="Libellé" valeur={libelle} changer={setLibelle} aide="Par exemple : Lot d'évolutions AMS 2027-1" />
+      <ChampModule id="lot-module" modules={props.modules} valeur={module} changer={setModule} />
       <div className="trio">
         <ChampTexte id="lot-prevu" champ="prevu" libelle="Prévu (chiffrage)" valeur={prevu} changer={setPrevu} />
         <ChampTexte id="lot-consomme" champ="consomme" libelle="Consommé" valeur={consomme} changer={setConsomme} />
@@ -159,8 +181,9 @@ export function FormulaireAvenant(props: Commun & { projetId: string; avenant: A
   );
 }
 
-export function FormulaireTache(props: Commun & { projetId: string | null; tache: TacheFiche | null }) {
+export function FormulaireTache(props: Commun & { projetId: string | null; tache: TacheFiche | null; modules: string[]; moduleParDefaut: string }) {
   const t = props.tache;
+  const [module, setModule] = useState(t?.module ?? props.moduleParDefaut);
   const [titre, setTitre] = useState(t?.titre ?? "");
   const [echeance, setEcheance] = useState(t?.echeance ?? "");
   const [priorite, setPriorite] = useState<Priorite>(t?.priorite ?? "normale");
@@ -176,11 +199,12 @@ export function FormulaireTache(props: Commun & { projetId: string | null; tache
         if (date) setEcheance(date);
         return props.pont.executer({
           type: "tache.enregistrer",
-          saisie: { id: t?.id ?? null, projetId: props.projetId, titre, echeance: (date ?? echeance) || null, priorite, faite, confirmerJourNonOuvre: confirmer },
+          saisie: { id: t?.id ?? null, projetId: props.projetId, titre, echeance: (date ?? echeance) || null, priorite, faite, confirmerJourNonOuvre: confirmer, module: module || null },
         });
       }}
     >
       <ChampTexte id="tache-titre" champ="titre" libelle="Titre" valeur={titre} changer={setTitre} />
+      <ChampModule id="tache-module" modules={props.modules} valeur={module} changer={setModule} />
       <div className="duo">
         <ChampTexte id="tache-echeance" champ="echeance" libelle="Échéance (facultative)" type="date" valeur={echeance} changer={setEcheance} />
         <ChampChoix id="tache-priorite" champ="priorite" libelle="Priorité" valeur={priorite} changer={(v) => setPriorite(v as Priorite)}

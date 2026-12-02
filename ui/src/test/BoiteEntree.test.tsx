@@ -11,7 +11,7 @@ async function ouvrirBoite() {
       <App pont={creerPontDemo()} />
     </FournisseurNotifications>,
   );
-  await screen.findByText("6 à faire");
+  await screen.findByText("7 à faire");
   await u.click(screen.getByRole("button", { name: /^Boîte d'entrée/ }));
   await screen.findByRole("heading", { name: "À valider" });
   return u;
@@ -25,9 +25,9 @@ describe("Boîte d'entrée", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Boîte d'entrée" })).toBeInTheDocument();
     expect(screen.getByText("6 éléments à valider")).toBeInTheDocument();
-    const mail = screen.getByRole("listitem", { name: "Mail reçu : TR: Demande de changement DC-07 – impact budget" });
-    expect(within(mail).getByRole("combobox", { name: "Projet proposé" })).toHaveDisplayValue("Portail Fournisseurs");
-    expect(within(mail).getByText("Expéditeur du domaine cordier-logistique.example, client de « Portail Fournisseurs ».")).toBeInTheDocument();
+    const mail = screen.getByRole("listitem", { name: "Mail reçu : Demande d'évolution : suivi des formations en ligne" });
+    expect(within(mail).getByRole("combobox", { name: "Projet proposé" })).toHaveDisplayValue("IECD");
+    expect(within(mail).getByText("Expéditeur du domaine iecd.example, client de « IECD ».")).toBeInTheDocument();
   });
 
   it("indique le nombre d'éléments à classer dans la barre latérale", async () => {
@@ -42,7 +42,7 @@ describe("Boîte d'entrée", () => {
 
     await u.keyboard("{Enter}");
 
-    expect(await screen.findByText(/^Classé dans Suivi de chantiers · 2 actions ajoutées\./)).toBeInTheDocument();
+    expect(await screen.findByText(/^Classé dans ACF · 2 actions ajoutées\./)).toBeInTheDocument();
     await waitFor(() => expect(lignes()).toHaveLength(5));
     await waitFor(() => expect(lignes()[0]).toHaveFocus());
   });
@@ -63,18 +63,18 @@ describe("Boîte d'entrée", () => {
 
   it("crée une règle quand l'utilisateur corrige le projet, et l'annonce avant de valider", async () => {
     const u = await ouvrirBoite();
-    const mail = screen.getByRole("listitem", { name: /^Mail reçu : TR: Demande de changement DC-07/ });
+    const mail = screen.getByRole("listitem", { name: /^Mail reçu : Demande d'évolution/ });
 
-    await u.selectOptions(within(mail).getByRole("combobox"), "Gestion des commandes");
+    await u.selectOptions(within(mail).getByRole("combobox"), "GARDP");
     expect(within(mail).getByText(/une règle sera créée à la validation/)).toBeInTheDocument();
     await u.click(within(mail).getByRole("button", { name: "Valider" }));
 
-    expect(await screen.findByText(/Règle créée : helene\.brun@cordier-logistique\.example sera proposé pour « Gestion des commandes »/)).toBeInTheDocument();
+    expect(await screen.findByText(/Règle créée : responsable\.programmes@iecd\.example sera proposé pour « GARDP »/)).toBeInTheDocument();
   });
 
   it("demande de choisir un projet quand aucun n'est reconnu", async () => {
     await ouvrirBoite();
-    const tableur = screen.getByRole("listitem", { name: "Tableur : budget-decembre.csv" });
+    const tableur = screen.getByRole("listitem", { name: "Tableur : export-tickets-support-30-11.csv" });
 
     expect(within(tableur).getByRole("combobox", { name: "Projet" })).toHaveDisplayValue("Choisir un projet…");
     expect(within(tableur).getByRole("button", { name: "Valider" })).toBeDisabled();
@@ -82,13 +82,13 @@ describe("Boîte d'entrée", () => {
 
   it("propose la case « J'attends une réponse » pré-cochée pour une demande envoyée", async () => {
     const u = await ouvrirBoite();
-    const envoye = screen.getByRole("listitem", { name: "Mail envoyé : Demande de validation du lot 3" });
+    const envoye = screen.getByRole("listitem", { name: "Mail envoyé : Fichier de reprise des contrats – lot 2" });
     const caseAttente = within(envoye).getByRole("checkbox", { name: /J'attends une réponse/ });
 
     expect(caseAttente).toBeChecked();
     await u.click(caseAttente);
     expect(caseAttente).not.toBeChecked();
-    expect(within(screen.getByRole("listitem", { name: "Mail envoyé : Compte rendu de l'atelier du 30/11" })).getByRole("checkbox")).not.toBeChecked();
+    expect(within(screen.getByRole("listitem", { name: "Mail envoyé : Compte rendu de la formation PIFI" })).getByRole("checkbox")).not.toBeChecked();
   });
 
   it("ignore un élément avec une notification annulable", async () => {

@@ -32,6 +32,8 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
   const [onglet, setOnglet] = useState<Onglet>(ongletInitial);
   const [formulaire, setFormulaire] = useState<Formulaire | null>(null);
   const [rapide, setRapide] = useState("");
+  /** Module affiché : "" pour tout le projet (décision A32). */
+  const [module, setModule] = useState("");
 
   const charger = useCallback(() => {
     pont.fiche(projetId).then((f) => {
@@ -64,13 +66,13 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
   const basculerTache = async (id: string) => {
     const t = fiche?.taches.find((x) => x.id === id);
     if (!t) return;
-    await pont.executer({ type: "tache.enregistrer", saisie: { id, projetId, titre: t.titre, echeance: t.echeance, priorite: t.priorite, faite: !t.faite, confirmerJourNonOuvre: true } });
+    await pont.executer({ type: "tache.enregistrer", saisie: { id, projetId, titre: t.titre, echeance: t.echeance, priorite: t.priorite, faite: !t.faite, confirmerJourNonOuvre: true, module: t.module } });
   };
 
   const creerRapidement = async () => {
     if (!rapide.trim()) return;
     try {
-      const r = await pont.executer({ type: "tache.enregistrer", saisie: { id: null, projetId, titre: rapide, echeance: null, priorite: "normale", faite: false, confirmerJourNonOuvre: true } });
+      const r = await pont.executer({ type: "tache.enregistrer", saisie: { id: null, projetId, titre: rapide, echeance: null, priorite: "normale", faite: false, confirmerJourNonOuvre: true, module: module || null } });
       setRapide("");
       notifier(r.message);
     } catch (e) {
@@ -103,7 +105,13 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
   const lotEdite = formulaire?.type === "lot" && formulaire.id ? fiche.lots.find((l) => l.id === formulaire.id) ?? null : null;
   const avenantEdite = formulaire?.type === "avenant" && formulaire.id ? fiche.avenants.find((a) => a.id === formulaire.id) ?? null : null;
   const tacheEditee = formulaire?.type === "tache" && formulaire.id ? fiche.taches.find((t) => t.id === formulaire.id) ?? null : null;
-  const ouvertes = fiche.taches.filter((t) => !t.faite);
+  // Filtre par module : un élément sans module concerne tout le projet et reste visible.
+  const visible = (m: string | null) => !module || m === null || m === module;
+  const jalons = fiche.jalons.filter((j) => visible(j.module));
+  const lots = fiche.lots.filter((l) => visible(l.module));
+  const taches = fiche.taches.filter((t) => visible(t.module));
+  const ouvertes = taches.filter((t) => !t.faite);
+  const etiquetteModule = (m: string | null) => (m && !module && fiche.modules.length > 1 ? <span className="tag">{m}</span> : null);
 
   return (
     <>
@@ -128,7 +136,9 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
             )}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
-            <span className="t4">{fiche.methode} · {fiche.statut === "actif" ? "actif" : fiche.statut === "termine" ? "terminé" : "archivé"}</span>
+            <span className="t4">
+              {[fiche.mode === "run" ? "Run" : fiche.mode === "build" ? "Build" : null, fiche.modules.length ? fiche.modules.join(" · ") : null, fiche.statut === "actif" ? "actif" : fiche.statut === "termine" ? "terminé" : "archivé"].filter(Boolean).join(" · ")}
+            </span>
             {fiche.lienClaude && (
               <a className="btn" href={fiche.lienClaude} target="_blank" rel="noopener noreferrer"><Icone nom="ext" />Ouvrir dans Claude</a>
             )}
@@ -136,6 +146,16 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
           </div>
         </div>
       </section>
+
+      {fiche.modules.length > 1 && (
+        <div className="chips" role="group" aria-label="Filtrer par module">
+          {["", ...fiche.modules].map((m) => (
+            <button key={m || "tous"} className={`chip${module === m ? " is-on" : ""}`} aria-pressed={module === m} onClick={() => setModule(m)}>
+              {m || "Tout le projet"}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="tabs" role="tablist" aria-label="Sections de la fiche" onKeyDown={toucheOnglets}>
         {ONGLETS.map(([id, libelle]) => (
@@ -153,7 +173,7 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
             <div className="card"><p className="t4">Blocages et risques</p><p>{r.blocage}</p></div>
             <div className="card"><p className="t4">Attente client</p><p>{r.attente}</p></div>
             <div className="card"><p className="t4">À décider</p><p>{r.aDecider}</p></div>
-            <div className="card"><p className="t4">Planning</p><p>{fiche.jalons.filter((j) => !j.atteint).length} jalon(s) à venir · {ouvertes.length} tâche(s) ouverte(s)</p></div>
+            <div className="card"><p className="t4">Planning{module ? ` · ${module}` : ""}</p><p>{jalons.filter((j) => !j.atteint).length} jalon(s) à venir · {ouvertes.length} tâche(s) ouverte(s)</p></div>
             <div className="card"><p className="t4">Mots-clés d'import</p><p>{fiche.motsCles.length ? fiche.motsCles.join(", ") : "Aucun : les mails sont reconnus par le domaine du client."}</p></div>
           </div>
         )}
@@ -164,7 +184,7 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
               <h2 className="t2" id="h-planning">Jalons et livraisons</h2>
               <button className="btn btn-primary" onClick={() => setFormulaire({ type: "jalon", id: null })}>Ajouter un jalon</button>
             </div>
-            {fiche.jalons.length === 0 ? (
+            {jalons.length === 0 ? (
               <div className="card empty">
                 <p className="t2">Aucun jalon pour ce projet</p>
                 <p className="t4">Posez les étapes clés : comités, mises en production, recettes. Elles apparaîtront sur la frise et dans la santé du projet.</p>
@@ -173,10 +193,10 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
             ) : (
               <div className="card" style={{ padding: "4px 16px" }}>
                 <ul className="list">
-                  {fiche.jalons.map((j) => (
+                  {jalons.map((j) => (
                     <li key={j.id} className="row" style={{ gridTemplateColumns: "56px minmax(0,1fr) auto auto" }}>
                       <span className="strong mono">{jourMois(j.date)}</span>
-                      <span className={j.atteint ? "done-t" : ""}>{j.libelle}</span>
+                      <span className={j.atteint ? "done-t" : ""}>{j.libelle} {etiquetteModule(j.module)}</span>
                       <span className="tag">{j.type === "livraison" ? "Livraison" : "Jalon"}{j.atteint ? " · atteint" : ""}</span>
                       <button className="btn btn-quiet" onClick={() => setFormulaire({ type: "jalon", id: j.id })} aria-label={`Modifier ${j.libelle}`}>Modifier</button>
                     </li>
@@ -199,15 +219,16 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
                 onChange={(e) => setRapide(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void creerRapidement(); } }} />
               <button className="btn" onClick={() => setFormulaire({ type: "tache", id: null })}>Détailler</button>
             </div>
-            {fiche.taches.length > 0 && (
+            {taches.length > 0 && (
               <div className="card" style={{ padding: "4px 16px" }}>
                 <ul className="list">
-                  {fiche.taches.map((t) => (
-                    <li key={t.id} className="row" style={{ gridTemplateColumns: "minmax(0,1fr) auto auto auto" }}>
+                  {taches.map((t) => (
+                    <li key={t.id} className="row" style={{ gridTemplateColumns: "minmax(0,1fr) auto auto auto auto" }}>
                       <label className="chk">
                         <input type="checkbox" id={`tache-${t.id}`} checked={t.faite} onChange={() => void basculerTache(t.id)} />
                         <span className={t.faite ? "done-t" : ""}>{t.reference ? <span className="mono">{t.reference} · </span> : null}{t.titre}</span>
                       </label>
+                      {etiquetteModule(t.module) ?? <span />}
                       <span className="tag">{PRIORITES[t.priorite]}</span>
                       <span className="t4 mono">{t.echeance ? jourMois(t.echeance) : "sans date"}</span>
                       <button className="btn btn-quiet" onClick={() => setFormulaire({ type: "tache", id: t.id })} aria-label={`Modifier ${t.titre}`}>Modifier</button>
@@ -232,16 +253,16 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
                 <h2 className="t2" id="h-lots">Lots et lignes budgétaires</h2>
                 <button className="btn btn-primary" onClick={() => setFormulaire({ type: "lot", id: null })}>Ajouter un lot</button>
               </div>
-              {fiche.lots.length === 0 ? (
+              {lots.length === 0 ? (
                 <p className="t4">Aucune ligne. En run, ajoutez un lot d'évolutions par chiffrage ; vous pouvez aussi importer un CSV de budget dans la boîte d'entrée.</p>
               ) : (
                 <div className="card tbl-wrap" style={{ padding: 0 }}>
                   <table>
                     <thead><tr><th scope="col">Lot ou ligne</th><th scope="col">Prévu</th><th scope="col">Consommé</th><th scope="col">Reste à faire</th><th scope="col">Mis à jour</th><th scope="col"><span style={{ position: "absolute", left: -9999 }}>Actions</span></th></tr></thead>
                     <tbody>
-                      {fiche.lots.map((l) => (
+                      {lots.map((l) => (
                         <tr key={l.id} className={l.consomme + l.resteAFaire > l.prevu ? "over" : ""}>
-                          <td>{l.libelle}</td><td className="mono">{l.prevu}</td><td className="mono">{l.consomme}</td><td className="mono">{l.resteAFaire}</td><td className="mono t4">{jourMois(l.majLe)}</td>
+                          <td>{l.libelle} {etiquetteModule(l.module)}</td><td className="mono">{l.prevu}</td><td className="mono">{l.consomme}</td><td className="mono">{l.resteAFaire}</td><td className="mono t4">{jourMois(l.majLe)}</td>
                           <td><button className="btn btn-quiet" onClick={() => setFormulaire({ type: "lot", id: l.id })} aria-label={`Modifier ${l.libelle}`}>Modifier</button></td>
                         </tr>
                       ))}
@@ -303,11 +324,11 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
           supprimer={() => void supprimer("projet", fiche.id)} />
       )}
       {formulaire?.type === "jalon" && (
-        <FormulaireJalon pont={pont} projetId={projetId} jalon={jalonEdite} aujourdhui={aujourdhui} fermer={() => setFormulaire(null)} termine={termine}
+        <FormulaireJalon pont={pont} projetId={projetId} jalon={jalonEdite} aujourdhui={aujourdhui} modules={fiche.modules} moduleParDefaut={module} fermer={() => setFormulaire(null)} termine={termine}
           supprimer={jalonEdite ? () => void supprimer("jalon", jalonEdite.id) : undefined} />
       )}
       {formulaire?.type === "lot" && (
-        <FormulaireLot pont={pont} projetId={projetId} lot={lotEdite} fermer={() => setFormulaire(null)} termine={termine}
+        <FormulaireLot pont={pont} projetId={projetId} lot={lotEdite} modules={fiche.modules} moduleParDefaut={module} fermer={() => setFormulaire(null)} termine={termine}
           supprimer={lotEdite ? () => void supprimer("lot", lotEdite.id) : undefined} />
       )}
       {formulaire?.type === "avenant" && (
@@ -315,7 +336,7 @@ export function FicheProjet({ pont, projetId, aujourdhui, ongletInitial = "ensem
           supprimer={avenantEdite ? () => void supprimer("avenant", avenantEdite.id) : undefined} />
       )}
       {formulaire?.type === "tache" && (
-        <FormulaireTache pont={pont} projetId={projetId} tache={tacheEditee} fermer={() => setFormulaire(null)} termine={termine}
+        <FormulaireTache pont={pont} projetId={projetId} tache={tacheEditee} modules={fiche.modules} moduleParDefaut={module} fermer={() => setFormulaire(null)} termine={termine}
           supprimer={tacheEditee ? () => void supprimer("tache", tacheEditee.id) : undefined} />
       )}
     </>

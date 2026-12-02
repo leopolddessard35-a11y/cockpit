@@ -75,7 +75,11 @@ export function TableauDeBord(props: {
                 <span className="t2" style={{ minWidth: 0 }}>{p.nom}</span>
                 <span className="t4">{p.client}</span>
               </button>
-              <span style={{ alignSelf: "flex-start" }}><BadgeSante sante={p.sante} /></span>
+              <span style={{ alignSelf: "flex-start", display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <BadgeSante sante={p.sante} />
+                {p.mode && <span className="tag">{p.mode === "run" ? "Run" : "Build"}</span>}
+                {p.modules.length > 0 && <span className="tag">{p.modules.join(" · ")}</span>}
+              </span>
               {p.prochaineEcheance && (
                 <div style={{ width: "100%" }}>
                   <div className="meta"><span className="t4">Prochaine échéance</span><span className="strong mono">{jourMois(p.prochaineEcheance.date)}</span></div>

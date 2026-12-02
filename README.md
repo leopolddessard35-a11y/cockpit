@@ -139,8 +139,9 @@ Le lancement de l'application Windows (`dotnet run --project src/Cockpit.Windows
 - **Tableau de bord** (`ServiceTableauDeBord`) : instantané calculé depuis la base ; 8 projets et 5 000 éléments en moins d'une seconde (test de performance).
 - **Sauvegardes** (`ServiceSauvegarde`) : quotidiennes, chiffrées, conservées 30 jours ; restauration vérifiée, base actuelle mise de côté.
 - **Interface** : écran Boîte d'entrée fidèle à la maquette (Entrée, Tab, Retour arrière, Ctrl+Z), glisser-déposer sur toute la fenêtre, collage Ctrl+V d'une capture ou d'un texte.
+- **Modules et mode** (décision A32) : un projet par client, découpé en modules (AMS et PIFI pour ACF), mode Run ou Build ; filtre par module dans la fiche ; données de démonstration sur les 7 clients AidPortfolio (A33).
 - **Projets en run** (décisions A28 à A31) : tâches en retard prises en compte dans la santé (orange, rouge si prioritaire, réglable par projet) ; export de tickets (GLPI, Jira, ServiceNow…) importé en tâches, mises à jour au réimport.
-- **Tests** : 271 tests .NET (165 domaine, 45 infrastructure, 61 application) et 45 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
+- **Tests** : 278 tests .NET (166 domaine, 45 infrastructure, 67 application) et 46 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
 
 - **Écrans de saisie** : fiche projet (vue d'ensemble, planning des jalons et livraisons, to-dos avec saisie rapide, budget par lot d'évolutions et avenants, échanges), création et modification de projet (méthode, statut, seuils de santé, mots-clés d'import, lien Claude), réglages (profil et adresses, calendrier et congés avec demi-journées, clients, projets terminés ou archivés, règles de classement, journal des imports annulables), recherche plein texte dans la palette Ctrl+K. Une échéance posée un jour non ouvré est signalée avec le jour ouvré précédent à proposer (CDC §16). Les erreurs s'affichent sous le champ concerné ; les suppressions sont annulables.
 

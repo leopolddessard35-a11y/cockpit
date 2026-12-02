@@ -160,3 +160,12 @@ La plupart des projets sont **en run** (support et évolutions, sans planning fo
 **Questions ouvertes**
 - Quel outil de tickets, et quelles colonnes contient son export ? Un exemple d'export anonymisé permettra de vérifier la reconnaissance.
 - Faut-il une alerte de santé quand **un lot** dépasse son chiffrage, même si le total du projet reste sous le prévu ? Le CDC ne juge que le budget global du projet.
+
+### Contexte réel de l'utilisateur (02/12/2026)
+
+L'utilisateur est chef de projet chez **AidImpact**, éditeur d'**AidPortfolio**, application web de gestion de projets, de contrats et de mesure d'impact pour des ONG et des fondations. Ses projets sont ses clients : **ACF** (Action contre la Faim), **FHW**, **IECD** (Institut Européen de Coopération et de Développement), **GARDP** (Global Antibiotic Research and Development Partnership), **Windler**, **Agronutrition** (entreprise, seule non-ONG) et **RSF**.
+
+- **A32. Un projet par client, découpé en modules ; mode Run ou Build.** Exemple : ACF a deux modules, **AMS** (gestion des opportunités et des contrats) et **PIFI** (partie financière). Jalons, lots d'évolutions et tâches se rattachent à un module ; la fiche se filtre par module (un élément sans module concerne tout le projet). Le mode reprend les mots de l'utilisateur : Run (support et évolutions), Build (déploiement). La colonne « Module » ou « Composant » d'un export de tickets range la tâche dans le bon module.
+- **A33. Données de démonstration** refaites autour des 7 clients et d'un quotidien d'éditeur (tickets, lots d'évolutions, paramétrage, reprise de données, recette, mise en production, COPIL). Tout est fictif ; les interlocuteurs sont désignés par leur rôle et les domaines de messagerie sont en `.example`, pour ne fabriquer ni noms ni adresses réels.
+
+**À confirmer** : nom complet de FHW, de Windler et de RSF (Reporters sans frontières ?) ; domaines de messagerie réels des clients (à saisir dans Réglages, Clients) ; libellés préférés pour « Livraison » (mise en production ?) et « Avenant » (devis ? bon de commande ?).

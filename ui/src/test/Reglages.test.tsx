@@ -11,7 +11,7 @@ async function demarrer() {
       <App pont={creerPontDemo()} />
     </FournisseurNotifications>,
   );
-  await screen.findByText("6 à faire");
+  await screen.findByText("7 à faire");
   return u;
 }
 
@@ -79,19 +79,19 @@ describe("Réglages", () => {
   it("protège un client qui a des projets", async () => {
     const u = await demarrer();
     await ouvrirReglages(u, "Clients");
-    await u.click(screen.getByRole("button", { name: "Modifier Maison Verdier" }));
-    await u.click(within(screen.getByRole("complementary", { name: "Modifier « Maison Verdier »" })).getByRole("button", { name: "Supprimer" }));
+    await u.click(screen.getByRole("button", { name: "Modifier Action contre la Faim" }));
+    await u.click(within(screen.getByRole("complementary", { name: "Modifier « Action contre la Faim »" })).getByRole("button", { name: "Supprimer" }));
 
-    expect(await screen.findByText("« Maison Verdier » a 1 projet. Rattacher ces projets à un autre client avant de supprimer celui-ci.")).toBeInTheDocument();
+    expect(await screen.findByText("« Action contre la Faim » a 1 projet. Rattacher ces projets à un autre client avant de supprimer celui-ci.")).toBeInTheDocument();
   });
 
   it("modifie le projet cible d'une règle de classement", async () => {
     const u = await demarrer();
     await ouvrirReglages(u, "Règles de classement");
 
-    await u.selectOptions(screen.getByLabelText("Projet proposé pour julien.fabre@maison-verdier.example"), "Portail Fournisseurs");
+    await u.selectOptions(screen.getByLabelText("Projet proposé pour controle.gestion@acf.example"), "GARDP");
 
-    expect(await screen.findByText("Règle modifiée : julien.fabre@maison-verdier.example sera proposé pour « Portail Fournisseurs ».")).toBeInTheDocument();
+    expect(await screen.findByText("Règle modifiée : controle.gestion@acf.example sera proposé pour « GARDP ».")).toBeInTheDocument();
   });
 
   it("annule un import récent et refuse un import de plus de 30 jours", async () => {
@@ -119,12 +119,12 @@ describe("Recherche dans la palette", () => {
   it("trouve un mail classé et ouvre la fiche sur ses échanges", async () => {
     const u = await demarrer();
     await u.keyboard("{Control>}k{/Control}");
-    await u.type(screen.getByRole("textbox", { name: "Rechercher une commande" }), "impact budget");
-    const resultat = await screen.findByRole("option", { name: /TR: Demande de changement DC-07 – impact budget/ });
-    expect(resultat).toHaveTextContent("Portail Fournisseurs · 30/11");
+    await u.type(screen.getByRole("textbox", { name: "Rechercher une commande" }), "export engagements");
+    const resultat = await screen.findByRole("option", { name: /TR: Export des engagements PIFI – message d'erreur/ });
+    expect(resultat).toHaveTextContent("ACF · 30/11");
     await u.click(resultat);
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Portail Fournisseurs" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "ACF" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Échanges" })).toHaveAttribute("aria-selected", "true");
   });
 });

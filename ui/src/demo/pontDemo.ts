@@ -1,11 +1,11 @@
 import {
   ErreurSaisie,
   type AbsenceFiche, type Action, type AvenantFiche, type ClientFiche, type Commande, type DateIso, type Evenement,
-  type FicheProjet, type ImportFiche, type Instantane, type JalonFiche, type Lot, type Pont, type Priorite,
+  type FicheProjet, type ImportFiche, type Instantane, type JalonFiche, type Lot, type ModeProjet, type Pont, type Priorite,
   type ProjetResume, type Referentiel, type RegleFiche, type ResultatSaisie, type ResultatTraitement, type StatutProjet,
 } from "../pont/contrat";
 import {
-  ACTIONS, AUJOURDHUI, BOITE, CLIENTS, DEBUT_FRISE, ECHEANCES, FERIES, JALONS, JOURS_OUVRES_A_VENIR, PROJETS, RELANCES,
+  ACTIONS, AUJOURDHUI, BOITE, BUDGETS_INITIAUX, CLIENTS, DEBUT_FRISE, ECHEANCES, FERIES, JALONS, JOURS_OUVRES_A_VENIR, LIGNES, PROJETS, RELANCES,
 } from "./donnees";
 
 /**
@@ -41,11 +41,11 @@ const accord = (n: number, s: string, p: string) => (n < 2 ? s : p);
 const normaliser = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
 interface ProjetDemo {
-  id: string; nom: string; clientId: string; methode: string; statut: StatutProjet; budgetInitial: number;
+  id: string; nom: string; clientId: string; methode: string; mode: ModeProjet; modules: string[]; statut: StatutProjet; budgetInitial: number;
   motsCles: string[]; lienClaude: string | null; seuilAlerte: number; seuilCritique: number; joursEcheanceProche: number;
   tachesEnRetard: boolean; source: ProjetResume | null;
 }
-interface TacheDemo { id: string; projetId: string | null; titre: string; type: Action["type"]; echeance: DateIso | null; priorite: Priorite; faite: boolean; reference: string | null; statut: string | null }
+interface TacheDemo { id: string; projetId: string | null; titre: string; type: Action["type"]; echeance: DateIso | null; priorite: Priorite; faite: boolean; reference: string | null; statut: string | null; module: string | null }
 
 export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
   const ecouteurs = new Set<(e: Evenement) => void>();
@@ -59,23 +59,24 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
   // ---------- État en mémoire ----------
   const clients: ClientFiche[] = CLIENTS.map((c) => ({ ...c, projets: 0 }));
   const projets: ProjetDemo[] = PROJETS.map((p) => ({
-    id: p.id, nom: p.nom, clientId: clients.find((c) => c.nom === p.client)!.id, methode: "Libre", statut: "actif",
-    budgetInitial: p.budget.prevu, motsCles: [], lienClaude: null, seuilAlerte: 85, seuilCritique: 100, joursEcheanceProche: 5,
+    id: p.id, nom: p.nom, clientId: clients.find((c) => c.nom === p.client)!.id, methode: "Libre", mode: p.mode, modules: [...p.modules], statut: "actif",
+    budgetInitial: BUDGETS_INITIAUX[p.id] ?? 0, motsCles: [], lienClaude: null, seuilAlerte: 85, seuilCritique: 100, joursEcheanceProche: 5,
     tachesEnRetard: true, source: p,
   }));
-  const jalons: (JalonFiche & { projetId: string })[] = JALONS.map((j, i) => ({ id: `j${i + 1}`, projetId: j.projetId, libelle: j.libelle, date: j.date, type: j.type, atteint: false }));
-  const lots: (Lot & { projetId: string })[] = PROJETS.flatMap((p) => p.budget.lignes.map((l, i) => ({
-    id: `${p.id}-l${i + 1}`, projetId: p.id, libelle: l.libelle, prevu: l.prevu, consomme: l.consomme, resteAFaire: l.resteAFaire, majLe: p.budget.majLe ?? AUJOURDHUI,
-  })));
-  const avenants: (AvenantFiche & { projetId: string })[] = [{ id: "av1", projetId: "p1", libelle: "DC-07 – gestion des acomptes", jours: 12, signe: false }];
-  const taches: TacheDemo[] = ACTIONS.map((a) => ({ id: a.id, projetId: a.projetId, titre: a.titre, type: a.type, echeance: a.echeance, priorite: a.id === "a1" ? "haute" : "normale", faite: false, reference: null, statut: null }));
+  const jalons: (JalonFiche & { projetId: string })[] = JALONS.map((j, i) => ({ id: `j${i + 1}`, projetId: j.projetId, libelle: j.libelle, date: j.date, type: j.type, atteint: false, module: j.module }));
+  const lots: (Lot & { projetId: string })[] = LIGNES.map((l) => ({ ...l }));
+  const avenants: (AvenantFiche & { projetId: string })[] = [{ id: "av1", projetId: "p2", libelle: "Devis reprise complémentaire des contrats", jours: 8, signe: false }];
+  const taches: TacheDemo[] = ACTIONS.map((a) => ({
+    id: a.id, projetId: a.projetId, titre: a.titre, type: a.type, echeance: a.echeance, priorite: a.prioritaire ? "haute" : "normale", faite: false,
+    reference: a.reference, statut: a.reference ? "En cours" : null, module: a.module,
+  }));
   const reglages = { nom: "Léopold", adresses: ["leopold@cabinet-conseil.example"], lundiPentecoteTravaille: false, feriesAlsaceMoselle: false };
   const absences: AbsenceFiche[] = [{ id: "ab1", debut: "2026-12-28", fin: "2026-12-31", type: "conge", debutApresMidi: false, finMidi: false, libelle: "Congé du 28/12 au 31/12 (4 jours ouvrés)" }];
-  const regles: RegleFiche[] = [{ id: "r-1", type: "expediteur", valeur: "julien.fabre@maison-verdier.example", projetId: "p2", projet: "", libelle: "" }];
+  const regles: RegleFiche[] = [{ id: "r-1", type: "expediteur", valeur: "controle.gestion@acf.example", projetId: "p1", projet: "", libelle: "" }];
   const imports: ImportFiche[] = [
     { id: "im1", date: "2026-11-30T17:02", nomFichier: "Éléments reçus du 30-11 (6 mails).msg", compteRendu: "6 nouveaux, 2 doublons", annule: false, annulable: true },
-    { id: "im2", date: "2026-11-27T09:14", nomFichier: "export-tickets-27-11.csv", compteRendu: "1 nouveau, 0 doublon", annule: false, annulable: true },
-    { id: "im3", date: "2026-10-20T08:51", nomFichier: "budget-octobre.xlsx", compteRendu: "1 nouveau, 0 doublon", annule: false, annulable: false },
+    { id: "im2", date: "2026-11-27T09:14", nomFichier: "export-tickets-support-27-11.csv", compteRendu: "1 nouveau, 0 doublon", annule: false, annulable: true },
+    { id: "im3", date: "2026-10-20T08:51", nomFichier: "suivi-lots-evolutions-octobre.xlsx", compteRendu: "1 nouveau, 0 doublon", annule: false, annulable: false },
   ];
   const corbeille = new Map<string, () => void>();
   const faites = new Set<string>();
@@ -102,6 +103,14 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
     let propose = decaler(d, -1);
     while (date(propose).getUTCDay() % 6 === 0 || FERIES_DEMO.has(propose) || absences.some((a) => a.debut <= propose && propose <= a.fin)) propose = decaler(propose, -1);
     return { message: "Rien n'a été enregistré.", id: null, avertissement: `Le ${jourLong(d)} n'est pas un jour ouvré (${motif}). Ramener l'échéance au ${jourLong(propose)} ?`, dateProposee: propose, enregistre: false };
+  };
+  /** Module choisi, ramené à l'orthographe du projet ; refusé s'il n'existe pas dans le projet. */
+  const moduleDe = (projetId: string | null, module: string | null): string | null => {
+    if (!module?.trim()) return null;
+    const p = projetExistant(projetId);
+    const trouve = p.modules.find((m) => normaliser(m) === normaliser(module));
+    if (!trouve) throw new ErreurSaisie(`Le module « ${module.trim()} » n'existe pas dans « ${p.nom} ». Choisir un module de la liste, ou l'ajouter dans « Modifier le projet ».`, "module");
+    return trouve;
   };
   const ok = (message: string, id: string | null = null): ResultatSaisie => ({ message, id, avertissement: null, dateProposee: null, enregistre: true });
 
@@ -138,7 +147,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
     const prochain = jalons.filter((j) => j.projetId === p.id && !j.atteint && j.date >= AUJOURDHUI).sort((a, b) => a.date.localeCompare(b.date))[0];
     const base = p.source;
     return {
-      id: p.id, nom: p.nom, client: clients.find((c) => c.id === p.clientId)?.nom ?? "",
+      id: p.id, nom: p.nom, client: clients.find((c) => c.id === p.clientId)?.nom ?? "", mode: p.mode, modules: p.modules,
       // Dans l'aperçu, la santé des projets des maquettes reste celle des maquettes ; un nouveau projet est vert.
       sante: base?.sante ?? { niveau: "vert", raison: "Aucune condition d'alerte.", infoBulle: "Vert : aucune condition d'alerte." },
       prochaineEcheance: prochain ? { date: prochain.date, libelle: prochain.libelle } : null,
@@ -231,7 +240,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
     async fiche(projetId): Promise<FicheProjet> {
       const p = projetExistant(projetId);
       return attendre({
-        id: p.id, nom: p.nom, clientId: p.clientId, methode: p.methode, statut: p.statut, budgetInitial: p.budgetInitial,
+        id: p.id, nom: p.nom, clientId: p.clientId, methode: p.methode, mode: p.mode, modules: p.modules, statut: p.statut, budgetInitial: p.budgetInitial,
         motsCles: p.motsCles, lienClaude: p.lienClaude,
         seuils: { seuilAlerte: p.seuilAlerte, seuilCritique: p.seuilCritique, joursEcheanceProche: p.joursEcheanceProche, tachesEnRetard: p.tachesEnRetard },
         resume: resume(p),
@@ -239,14 +248,14 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
         lots: lots.filter((l) => l.projetId === p.id).sort((a, b) => a.libelle.localeCompare(b.libelle, "fr")).map(({ projetId: _, ...l }) => l),
         avenants: avenants.filter((a) => a.projetId === p.id).map(({ projetId: _, ...a }) => a),
         taches: taches.filter((t) => t.projetId === p.id)
-          .map((t) => ({ id: t.id, titre: t.titre, echeance: t.echeance, priorite: t.priorite, faite: t.faite || faites.has(t.id), reference: t.reference, statut: t.statut }))
+          .map((t) => ({ id: t.id, titre: t.titre, echeance: t.echeance, priorite: t.priorite, faite: t.faite || faites.has(t.id), reference: t.reference, statut: t.statut, module: t.module }))
           .sort((a, b) => Number(a.faite) - Number(b.faite) || (a.echeance ?? "9999").localeCompare(b.echeance ?? "9999")),
         echanges: resume(p).echanges,
       });
     },
     async referentiel(): Promise<Referentiel> {
       return attendre({
-        projets: projets.map((p) => ({ id: p.id, nom: p.nom, client: clients.find((c) => c.id === p.clientId)?.nom ?? "", statut: p.statut }))
+        projets: projets.map((p) => ({ id: p.id, nom: p.nom, client: clients.find((c) => c.id === p.clientId)?.nom ?? "", statut: p.statut, mode: p.mode }))
           .sort((a, b) => a.statut.localeCompare(b.statut) || a.nom.localeCompare(b.nom, "fr")),
         clients: clients.map((c) => ({ ...c, projets: projets.filter((p) => p.clientId === c.id).length })).sort((a, b) => a.nom.localeCompare(b.nom, "fr")),
         regles: regles.map((r) => ({ ...r, projet: nomProjet(r.projetId), libelle: `Expéditeur ${r.valeur} → « ${nomProjet(r.projetId)} »` })),
@@ -276,8 +285,14 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
           if (projets.some((p) => p.id !== s.id && normaliser(p.nom) === normaliser(nom))) throw new ErreurSaisie(`Un projet s'appelle déjà « ${nom} ». Choisir un autre nom.`, "nom");
           if (s.seuilCritique <= s.seuilAlerte) throw new ErreurSaisie("Le seuil critique doit être supérieur au seuil d'alerte (par défaut 85 % et 100 %).", "seuilCritique");
           if (s.lienClaude && !/^https:\/\//.test(s.lienClaude)) throw new ErreurSaisie("Le lien vers le projet Claude doit être une adresse https://. Le copier depuis la barre d'adresse de Claude.", "lienClaude");
+          const modules: string[] = [];
+          for (const m of s.modules.map((x) => x.trim()).filter(Boolean)) if (!modules.some((x) => normaliser(x) === normaliser(m))) modules.push(m);
           const existant = projets.find((p) => p.id === s.id);
-          const donnees = { nom, clientId: s.clientId, methode: s.methode, statut: s.statut, budgetInitial: s.budgetInitial, motsCles: s.motsCles.filter((m) => m.trim()), lienClaude: s.lienClaude || null, seuilAlerte: s.seuilAlerte, seuilCritique: s.seuilCritique, joursEcheanceProche: s.joursEcheanceProche, tachesEnRetard: s.tachesEnRetard };
+          for (const retire of existant?.modules.filter((m) => !modules.some((x) => normaliser(x) === normaliser(m))) ?? []) {
+            const n = [...jalons, ...lots, ...taches].filter((e) => e.projetId === existant!.id && e.module === retire).length;
+            if (n) throw new ErreurSaisie(`Le module « ${retire} » est utilisé par ${n} ${accord(n, "élément", "éléments")} (jalons, lots, tâches). Les rattacher à un autre module avant de le retirer.`, "modules");
+          }
+          const donnees = { nom, clientId: s.clientId, methode: s.methode, mode: s.mode, modules, statut: s.statut, budgetInitial: s.budgetInitial, motsCles: s.motsCles.filter((m) => m.trim()), lienClaude: s.lienClaude || null, seuilAlerte: s.seuilAlerte, seuilCritique: s.seuilCritique, joursEcheanceProche: s.joursEcheanceProche, tachesEnRetard: s.tachesEnRetard };
           if (existant) Object.assign(existant, donnees);
           else projets.push({ id: nouvelId("p"), source: null, ...donnees });
           const id = existant?.id ?? projets.at(-1)!.id;
@@ -307,7 +322,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
             if (avertissement) return avertissement;
           }
           const existant = jalons.find((j) => j.id === s.id);
-          const donnees = { projetId: s.projetId, libelle, date: s.date, type: s.type, atteint: s.atteint };
+          const donnees = { projetId: s.projetId, libelle, date: s.date, type: s.type, atteint: s.atteint, module: moduleDe(s.projetId, s.module) };
           if (existant) Object.assign(existant, donnees);
           else jalons.push({ id: nouvelId("j"), ...donnees });
           modifie(s.projetId);
@@ -325,7 +340,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
             throw new ErreurSaisie(`Une ligne « ${libelle} » existe déjà dans ce projet. La modifier, ou choisir un autre libellé.`, "libelle");
           }
           const existant = lots.find((l) => l.id === s.id);
-          const donnees = { projetId: s.projetId, libelle, prevu: s.prevu, consomme: s.consomme, resteAFaire: s.resteAFaire, majLe: AUJOURDHUI };
+          const donnees = { projetId: s.projetId, libelle, prevu: s.prevu, consomme: s.consomme, resteAFaire: s.resteAFaire, majLe: AUJOURDHUI, module: moduleDe(s.projetId, s.module) };
           if (existant) Object.assign(existant, donnees);
           else lots.push({ id: nouvelId("l"), ...donnees });
           modifie(s.projetId);
@@ -352,7 +367,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
             if (avertissement) return avertissement;
           }
           const existante = taches.find((t) => t.id === s.id);
-          const donnees = { projetId: s.projetId, titre, echeance: s.echeance, priorite: s.priorite, faite: s.faite };
+          const donnees = { projetId: s.projetId, titre, echeance: s.echeance, priorite: s.priorite, faite: s.faite, module: s.projetId ? moduleDe(s.projetId, s.module) : null };
           if (existante) Object.assign(existante, donnees);
           else taches.push({ id: nouvelId("t"), type: "Tâche", reference: null, statut: null, ...donnees });
           if (s.faite) faites.add(existante?.id ?? taches.at(-1)!.id);

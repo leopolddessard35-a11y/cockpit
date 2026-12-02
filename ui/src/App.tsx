@@ -282,7 +282,7 @@ export function App({ pont }: { pont: Pont }) {
           {pont.source === "demonstration" && (
             <div className="banner demo-bandeau" role="note">
               <span className="t4">
-                Aperçu de l'interface avec les données fictives des maquettes, au mardi 01/12/2026. Rien n'est enregistré ; imports, base chiffrée et fenêtre Windows arrivent dans l'application.
+                Aperçu avec des données fictives sur vos 7 clients AidPortfolio, au mardi 01/12/2026 : tickets, lots et échanges sont inventés. Rien n'est enregistré ; imports, base chiffrée et fenêtre Windows arrivent dans l'application.
               </span>
             </div>
           )}

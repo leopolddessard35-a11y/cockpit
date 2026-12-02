@@ -24,58 +24,58 @@ describe("Cockpit, aperçu avec les données de démonstration", () => {
     monter();
     expect(await screen.findByRole("heading", { level: 1, name: "Aujourd'hui" })).toBeInTheDocument();
     expect(screen.getByText("Mardi 01/12 · dernier import : hier 17 h")).toBeInTheDocument();
-    expect(screen.getByRole("note")).toHaveTextContent("données fictives des maquettes");
+    expect(screen.getByRole("note")).toHaveTextContent("données fictives sur vos 7 clients AidPortfolio");
   });
 
   it("explique chaque couleur de santé, sans calcul caché", async () => {
     monter();
     const nav = await screen.findByRole("navigation", { name: "Projets" });
-    const portail = within(nav).getByRole("button", { name: "Portail Fournisseurs, santé rouge" });
-    expect(portail).toHaveAttribute("title", "Rouge : budget consommé à 104 % du prévu (125 j sur 120 j).");
+    const gardp = within(nav).getByRole("button", { name: "GARDP, santé rouge" });
+    expect(gardp).toHaveAttribute("title", "Rouge : budget consommé à 104 % du prévu (73 j sur 70 j).");
   });
 
   it("met à jour le compteur dès qu'une action est cochée (bus d'événements)", async () => {
     const u = monter();
+    expect(await screen.findByText("7 à faire")).toBeInTheDocument();
+    await u.click(screen.getByLabelText("Chiffrer le lot d'évolutions 2027 (suivi des formations)"));
     expect(await screen.findByText("6 à faire")).toBeInTheDocument();
-    await u.click(screen.getByLabelText("Chiffrer la demande de changement DC-07"));
-    expect(await screen.findByText("5 à faire")).toBeInTheDocument();
-    expect(screen.getByLabelText("Chiffrer la demande de changement DC-07")).toBeChecked();
+    expect(screen.getByLabelText("Chiffrer le lot d'évolutions 2027 (suivi des formations)")).toBeChecked();
   });
 
   it("filtre Aujourd'hui par projet depuis les tuiles", async () => {
     const u = monter();
-    await u.click(await screen.findByRole("button", { name: /^Référentiel produits, santé orange, budget/ }));
-    expect(screen.getByText("Vue filtrée sur", { exact: false })).toHaveTextContent("Référentiel produits");
+    await u.click(await screen.findByRole("button", { name: /^IECD, santé orange, budget/ }));
+    expect(screen.getByText("Vue filtrée sur", { exact: false })).toHaveTextContent("IECD");
     const actions = screen.getByRole("region", { name: "Actions du jour" });
     expect(within(actions).getAllByRole("checkbox")).toHaveLength(1);
   });
 
   it("ouvre la palette avec Ctrl+K, filtre sans tenir compte des accents et ouvre la fiche du projet", async () => {
     const u = monter();
-    await screen.findByText("6 à faire");
+    await screen.findByText("7 à faire");
     await u.keyboard("{Control>}k{/Control}");
     const saisie = screen.getByRole("textbox", { name: "Rechercher une commande" });
     expect(saisie).toHaveFocus();
-    await u.type(saisie, "referentiel");
+    await u.type(saisie, "europeen");
     expect(screen.getAllByRole("option")).toHaveLength(1);
     await u.keyboard("{Enter}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(await screen.findByRole("heading", { level: 1, name: "Référentiel produits" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "IECD" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Planning" })).toBeInTheDocument();
   });
 
   it("ferme le panneau avec Échap", async () => {
     const u = monter();
     const nav = await screen.findByRole("navigation", { name: "Projets" });
-    await u.click(within(nav).getByRole("button", { name: /^Espace clients/ }));
-    expect(screen.getByRole("complementary", { name: "Aperçu du projet Espace clients" })).toBeInTheDocument();
+    await u.click(within(nav).getByRole("button", { name: /^RSF/ }));
+    expect(screen.getByRole("complementary", { name: "Aperçu du projet RSF" })).toBeInTheDocument();
     await u.keyboard("{Escape}");
     expect(screen.queryByRole("complementary", { name: /Aperçu du projet/ })).not.toBeInTheDocument();
   });
 
   it("propose une commande vide claire quand rien ne correspond", async () => {
     const u = monter();
-    await screen.findByText("6 à faire");
+    await screen.findByText("7 à faire");
     await u.keyboard("{Control>}k{/Control}");
     await u.type(screen.getByRole("textbox", { name: "Rechercher une commande" }), "zzz");
     expect(await screen.findByText("Aucune commande ni aucun mail ne correspond. Essayez un nom de projet ou un mot du mail.")).toBeInTheDocument();
@@ -91,43 +91,45 @@ describe("Cockpit, aperçu avec les données de démonstration", () => {
 
   it("reporte une relance en jours ouvrés, puis l'annule", async () => {
     const u = monter();
-    const carte = await screen.findByRole("article", { name: "Relance Mutuelle Pyrénées" });
+    const carte = await screen.findByRole("article", { name: "Relance FHW" });
     await u.click(within(carte).getByRole("button", { name: "3 jours" }));
     // 01/12 + 3 jours ouvrés = vendredi 04/12
     expect(await screen.findByText("Relance reportée de 3 jours ouvrés, reprise le 04/12.")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("article", { name: "Relance Mutuelle Pyrénées" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("article", { name: "Relance FHW" })).not.toBeInTheDocument());
     await u.click(screen.getByRole("button", { name: "Annuler" }));
-    expect(await screen.findByRole("article", { name: "Relance Mutuelle Pyrénées" })).toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "Relance FHW" })).toBeInTheDocument();
   });
 
   it("n'affiche jamais plus de 5 relances, et détaille le score sur l'écran Relances", async () => {
     const u = monter();
-    await screen.findByText("6 à faire");
+    await screen.findByText("7 à faire");
     await u.click(screen.getByRole("button", { name: /^Relances/ }));
     const cartes = screen.getAllByRole("article");
     expect(cartes.length).toBeLessThanOrEqual(5);
-    expect(within(cartes[0]!).getByLabelText("Détail du score de priorité")).toHaveTextContent("36 / 40");
+    expect(cartes[0]).toHaveAccessibleName("Relance Action contre la Faim");
+    expect(within(cartes[0]!).getByLabelText("Détail du score de priorité")).toHaveTextContent("32 / 40");
   });
 
   it("trie le tableau de bord du plus urgent au plus serein, et les budgets par écart", async () => {
     const u = monter();
-    await screen.findByText("6 à faire");
+    await screen.findByText("7 à faire");
     await u.click(screen.getByRole("button", { name: "Tableau de bord" }));
-    const grille = screen.getByRole("region", { name: "8 projets, du plus urgent au plus serein" });
+    const grille = screen.getByRole("region", { name: "7 projets, du plus urgent au plus serein" });
     const noms = within(grille).getAllByRole("button", { name: /Ouvrir l'aperçu$/ }).map((b) => b.textContent);
-    expect(noms[0]).toMatch(/^Gestion des commandes/);
-    expect(noms[1]).toMatch(/^Portail Fournisseurs/);
-    expect(noms[7]).toMatch(/^Gestion documentaire/);
+    expect(noms[0]).toMatch(/^GARDP/);
+    expect(noms[1]).toMatch(/^ACF/);
+    expect(noms[6]).toMatch(/^Agronutrition/);
+    expect(within(grille).getAllByText("AMS · PIFI")).toHaveLength(2); // ACF et IECD
 
     const budgets = screen.getByRole("table");
     const premiereLigne = within(budgets).getAllByRole("row")[1]!;
-    expect(premiereLigne).toHaveTextContent("Portail Fournisseurs");
-    expect(premiereLigne).toHaveTextContent("+19 j (+16 %)");
+    expect(premiereLigne).toHaveTextContent("GARDP");
+    expect(premiereLigne).toHaveTextContent("+12 j (+17 %)");
   });
 
   it("indique les écrans prévus plus tard sans faux contenu", async () => {
     const u = monter();
-    await screen.findByText("6 à faire");
+    await screen.findByText("7 à faire");
     await u.click(screen.getByRole("button", { name: "Réunion" }));
     expect(screen.getByRole("heading", { name: "Réunion du lundi : prévu en phase 2" })).toBeInTheDocument();
   });

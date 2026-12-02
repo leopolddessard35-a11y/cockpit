@@ -123,7 +123,7 @@ export function Reglages({ pont, aujourdhui, ouvrirFiche, ongletInitial = "profi
             {ref.projets.map((p) => (
               <li key={p.id} className="row">
                 <span><button className="link" style={{ color: "var(--text)" }} onClick={() => ouvrirFiche(p.id)}>{p.nom}</button><br /><span className="t4">{p.client}</span></span>
-                <span className="tag">{STATUTS[p.statut]}</span>
+                <span className="tag">{p.mode === "run" ? "Run · " : p.mode === "build" ? "Build · " : ""}{STATUTS[p.statut]}</span>
                 <button className="btn btn-quiet" onClick={() => ouvrirFiche(p.id)}>Ouvrir la fiche</button>
               </li>
             ))}
