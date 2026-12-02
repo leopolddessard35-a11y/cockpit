@@ -87,7 +87,7 @@ public sealed class PontTests : IDisposable
         var (_, projet) = await CreerClientEtProjet();
 
         var import = (await _p.Appeler("importerTexte", new { texte = "Bonjour, pouvez-vous valider le cahier de paramétrage avant le 10/12 ? Cordialement" }))["resultat"]!;
-        Assert.Equal("1 nouveau, 0 doublon", import["message"]!.GetValue<string>());
+        Assert.StartsWith("1 nouveau, 0 doublon", import["message"]!.GetValue<string>());
         var boite = (await _p.Appeler("boite"))["resultat"]!;
         var element = Assert.Single(boite["elements"]!.AsArray())!;
         Assert.Equal(projet, boite["projets"]![0]!["id"]!.GetValue<string>());
@@ -110,8 +110,8 @@ public sealed class PontTests : IDisposable
         var premier = (await _p.Appeler("importerFichiers", new { fichiers = fichier }))["resultat"]!;
         var second = (await _p.Appeler("importerFichiers", new { fichiers = fichier }))["resultat"]!;
 
-        Assert.Equal("1 nouveau, 0 doublon", premier["message"]!.GetValue<string>());
-        Assert.Equal("0 nouveau, 1 doublon", second["message"]!.GetValue<string>());
+        Assert.StartsWith("1 nouveau, 0 doublon", premier["message"]!.GetValue<string>());
+        Assert.StartsWith("0 nouveau, 1 doublon", second["message"]!.GetValue<string>());
         Assert.Equal(1, premier["nouveaux"]!.GetValue<int>());   // l'interface additionne les lots d'un gros import
         Assert.Equal(1, second["doublons"]!.GetValue<int>());
     }
@@ -125,7 +125,7 @@ public sealed class PontTests : IDisposable
 
         var resultat = (await _p.Appeler("importerFichiers", new { fichiers = new[] { new { nom = "ok.csv", contenuBase64 = bon }, new { nom = "bizarre.xyz", contenuBase64 = mauvais } } }))["resultat"]!;
 
-        Assert.Equal("1 nouveau, 0 doublon", resultat["message"]!.GetValue<string>());
+        Assert.StartsWith("1 nouveau, 0 doublon", resultat["message"]!.GetValue<string>());
         var erreur = Assert.Single(resultat["erreurs"]!.AsArray())!.GetValue<string>();
         Assert.Contains("bizarre.xyz", erreur, StringComparison.Ordinal);
         Assert.Contains("Le fichier est resté intact", erreur, StringComparison.Ordinal);

@@ -1,0 +1,119 @@
+using Cockpit.Domain.Projets;
+using Cockpit.Hote;
+
+namespace Cockpit.Hote.Tests;
+
+/// <summary>Fin de la phase 1 : restauration guidée, dossier de dépôt surveillé, export de fichier.</summary>
+public sealed class PhaseUnTests : IDisposable
+{
+    private readonly Poste _p = new();
+
+    public void Dispose() => _p.Dispose();
+
+    private IEnumerable<string> Clients() => _p.Contexte.Entrepot.Lister<Client>().Select(c => c.Nom).Order();
+
+    [Fact]
+    public void La_restauration_programmee_est_appliquee_au_demarrage_et_garde_l_ancienne_base_a_cote()
+    {
+        _p.Contexte.Entrepot.Enregistrer(new Client { Nom = "Avant" });
+        var sauvegarde = _p.Contexte.Sauvegardes.Sauvegarder(_p.Contexte.Base, _p.Contexte.Coffre);
+        _p.Contexte.Entrepot.Enregistrer(new Client { Nom = "Apres" });
+        Assert.Equal(["Apres", "Avant"], Clients());
+
+        RestaurationEnAttente.Planifier(_p.Emplacements, _p.Contexte.Sauvegardes, Path.GetFileName(sauvegarde.Chemin));
+        Assert.True(RestaurationEnAttente.EstPlanifiee(_p.Emplacements));
+        _p.Fermer();
+        var message = RestaurationEnAttente.AppliquerSiDemandee(_p.Emplacements, _p.Cle, _p.Horloge);
+        _p.Ouvrir();
+
+        Assert.Contains("a été restaurée", message);
+        Assert.Equal(["Avant"], Clients());
+        Assert.False(RestaurationEnAttente.EstPlanifiee(_p.Emplacements));
+        Assert.Single(Directory.EnumerateFiles(_p.Dossier, "cockpit.db.avant-restauration-*"));
+    }
+
+    [Fact]
+    public void Refuse_une_sauvegarde_inconnue_et_ne_fait_rien_sans_demande()
+    {
+        var erreur = Assert.Throws<InvalidOperationException>(() => RestaurationEnAttente.Planifier(_p.Emplacements, _p.Contexte.Sauvegardes, "..\\autre"));
+        Assert.Contains("n'existe plus", erreur.Message);
+        Assert.Null(RestaurationEnAttente.AppliquerSiDemandee(_p.Emplacements, _p.Cle, _p.Horloge));
+    }
+
+    [Fact]
+    public async Task Le_pont_liste_les_sauvegardes_programme_puis_annule_la_restauration()
+    {
+        var sauvegarde = _p.Contexte.Sauvegardes.Sauvegarder(_p.Contexte.Base, _p.Contexte.Coffre);
+        var nom = Path.GetFileName(sauvegarde.Chemin);
+
+        var liste = (await _p.Appeler("sauvegardes"))["resultat"]!;
+        Assert.Equal(nom, Assert.Single(liste["sauvegardes"]!.AsArray())!["nom"]!.GetValue<string>());
+        Assert.False(liste["restaurationProgrammee"]!.GetValue<bool>());
+
+        var programme = (await _p.Appeler("restaurerSauvegarde", new { nom }))["resultat"]!;
+        Assert.Contains("prochaine ouverture", programme["message"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.True((await _p.Appeler("sauvegardes"))["resultat"]!["restaurationProgrammee"]!.GetValue<bool>());
+
+        await _p.Appeler("annulerRestauration");
+        Assert.False((await _p.Appeler("sauvegardes"))["resultat"]!["restaurationProgrammee"]!.GetValue<bool>());
+        var inconnue = await _p.Appeler("restaurerSauvegarde", new { nom = "n-importe-quoi" });
+        Assert.Contains("n'existe plus", inconnue["erreur"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task L_export_refuse_tout_ce_qui_n_est_pas_un_csv()
+    {
+        var reponse = await _p.Appeler("exporterFichier", new { nom = "..\\..\\evil.exe", contenu = "x" });
+
+        Assert.Contains("Seul un export au format .csv", reponse["erreur"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    private string Deposer(string nom, byte[] octets, bool ancien = true)
+    {
+        Directory.CreateDirectory(_p.Emplacements.Depot);
+        var chemin = Path.Combine(_p.Emplacements.Depot, nom);
+        File.WriteAllBytes(chemin, octets);
+        if (ancien)
+        {
+            File.SetLastWriteTimeUtc(chemin, DateTime.UtcNow.AddMinutes(-5));
+        }
+
+        return chemin;
+    }
+
+    [Fact]
+    public async Task Le_depot_importe_les_fichiers_les_range_dans_importes_et_met_les_illisibles_de_cote()
+    {
+        var eml = "From: Contact <contact@rsf.example>\r\nTo: moi@aidimpact.example\r\nSubject: Point\r\nMessage-ID: <d1@rsf.example>\r\nDate: Mon, 30 Nov 2026 09:00:00 +0100\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nBonjour.\r\n";
+        var bon = Deposer("point.eml", System.Text.Encoding.UTF8.GetBytes(eml));
+        var abime = Deposer("abime.xlsx", [1, 2, 3, 4]);
+        var autre = Deposer("notes.txt", [65]);                          // format non lu : laissé en place
+        var encoreEcrit = Deposer("recent.eml", System.Text.Encoding.UTF8.GetBytes(eml), ancien: false);
+
+        var passage = await new DepotSurveille(_p.Contexte).PasserAsync();
+
+        Assert.Equal((1, 1), (passage.Importes, passage.Illisibles));
+        Assert.Contains("1 fichier importé", passage.Message);
+        Assert.True(File.Exists(Path.Combine(_p.Emplacements.Depot, "Importés", "point.eml")));
+        Assert.True(File.Exists(Path.Combine(_p.Emplacements.Depot, "Illisibles", "abime.xlsx")));
+        Assert.True(File.Exists(autre));
+        Assert.True(File.Exists(encoreEcrit));      // pas fini d'être écrit : au prochain passage
+        Assert.False(File.Exists(bon) || File.Exists(abime));
+
+        var second = await new DepotSurveille(_p.Contexte).PasserAsync();
+        Assert.Equal(0, second.Importes);
+        Assert.Null(second.Message);
+    }
+
+    [Fact]
+    public async Task Le_pont_previent_l_interface_quand_le_depot_a_importe_quelque_chose()
+    {
+        var eml = "From: Contact <contact@rsf.example>\r\nTo: moi@aidimpact.example\r\nSubject: Point\r\nMessage-ID: <d2@rsf.example>\r\nDate: Mon, 30 Nov 2026 09:00:00 +0100\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nBonjour.\r\n";
+        Deposer("point.eml", System.Text.Encoding.UTF8.GetBytes(eml));
+
+        Assert.True(await _p.Pont.ScannerDepotAsync());
+
+        Assert.Contains(_p.Evenements, e => e["evenement"]?["type"]?.GetValue<string>() == "depot.importe");
+        Assert.False(await _p.Pont.ScannerDepotAsync());
+    }
+}

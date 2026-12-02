@@ -207,6 +207,19 @@ export interface ApercuSuivi {
   message: string;
 }
 
+/** Sauvegardes chiffrées disponibles pour une restauration guidée. */
+export interface SauvegardeDispo {
+  nom: string;
+  libelle: string;
+  tailleMo: number;
+}
+
+export interface ListeSauvegardes {
+  sauvegardes: SauvegardeDispo[];
+  /** Une restauration est programmée pour la prochaine ouverture. */
+  restaurationProgrammee: boolean;
+}
+
 export interface ResultatSuivi {
   message: string;
   devis: number;
@@ -685,6 +698,10 @@ export type Evenement =
   | { type: "import.termine"; nouveaux: number; doublons: number }
   | { type: "boite.modifiee" }
   | { type: "donnees.modifiees"; projetId: string | null }
+  /** Ctrl+Alt+N pressé dans une autre application : ouvrir la saisie rapide. */
+  | { type: "saisie.rapide" }
+  /** Le dossier de dépôt surveillé a importé des fichiers. */
+  | { type: "depot.importe"; message: string }
   /** 9 h un jour ouvré, si rien n'a été importé aujourd'hui. */
   | { type: "rappel.import"; message: string }
   /** Avancement d'un gros import (archive Outlook) : messages traités sur le total estimé. */
@@ -714,6 +731,12 @@ export interface Pont {
   /** Crée les projets manquants, les devis et les PV du fichier analysé. */
   initialiserSuivi(depuis: DateIso): Promise<ResultatSuivi>;
   annulerInitialisationSuivi(): Promise<ResultatTraitement>;
+  sauvegardes(): Promise<ListeSauvegardes>;
+  /** Programme la restauration d'une sauvegarde à la prochaine ouverture de Cockpit ; la base actuelle est conservée à côté. */
+  restaurerSauvegarde(nom: string): Promise<{ message: string }>;
+  annulerRestauration(): Promise<void>;
+  /** Enregistre un export CSV dans Documents\Cockpit ; renvoie le chemin écrit. */
+  exporterFichier(nom: string, contenu: string): Promise<{ chemin: string; message: string }>;
   /** Range d'un coup les mails dont l'objet nomme un projet entre crochets : ni tâche ni attente n'est créée. */
   rangerSurs(): Promise<{ message: string; ranges: number }>;
   /** Remet dans la boîte d'entrée les mails rangés automatiquement. */

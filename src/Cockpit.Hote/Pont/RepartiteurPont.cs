@@ -171,6 +171,12 @@ public sealed class RepartiteurPont : IDisposable
                 return _ctx.Suivi.Analyser(Lire<string>(p, "nom"), Convert.FromBase64String(Lire<string>(p, "contenuBase64")), LireDepuis(p));
             case "initialiserSuivi": return _ctx.Suivi.Appliquer(LireDepuis(p));
             case "annulerInitialisationSuivi": return Traitement(_ctx.Suivi.AnnulerDerniere());
+            case "sauvegardes": return ListerSauvegardes();
+            case "restaurerSauvegarde":
+                RestaurationEnAttente.Planifier(_ctx.Emplacements, _ctx.Sauvegardes, Lire<string>(p, "nom"));
+                return new { message = "Restauration programmée : elle sera faite à la prochaine ouverture de Cockpit. Fermer Cockpit, puis le rouvrir. Votre base actuelle sera conservée à côté." };
+            case "annulerRestauration": RestaurationEnAttente.Annuler(_ctx.Emplacements); return null;
+            case "exporterFichier": return ExporterFichier(Lire<string>(p, "nom"), Lire<string>(p, "contenu"));
             case "rangerSurs": return Rangement(_ctx.Boite.RangerLesSurs());
             case "annulerRangementAuto": return Traitement(_ctx.Boite.AnnulerRangementAutomatique());
             case "reporterRelance" or "marquerRelanceRecue" or "annulerRelance":
@@ -205,6 +211,7 @@ public sealed class RepartiteurPont : IDisposable
     private object ImporterArchive(string chemin, List<string> dossiers, DateOnly? depuis, int total, bool rangerAuto, bool ignorerSansProjet)
     {
         var erreurs = new List<string>();
+        var chrono = System.Diagnostics.Stopwatch.StartNew();
         var messages = _ctx.Pst.Lire(chemin, dossiers.ToHashSet(StringComparer.Ordinal), depuis, erreurs)
             .Select(m => (m.Contenu, m.PiecesJointes));
         var compte = _ctx.Import.ImporterArchive(Path.GetFileName(chemin), messages, fait =>
@@ -227,7 +234,7 @@ public sealed class RepartiteurPont : IDisposable
         {
             message = $"{compte.Nouveaux} {Formats.Accorder(compte.Nouveaux, "nouveau", "nouveaux")}, {compte.Doublons} {Formats.Accorder(compte.Doublons, "doublon", "doublons")}{ecartes}" +
                 (rangement is { Ranges: > 0 } ? $" · {rangement.Ranges} rangés automatiquement, {aValider - auto.Ignores} à valider" : "") +
-                (auto.Ignores > 0 ? $" · {auto.Ignores} réponses automatiques ignorées" : ""),
+                (auto.Ignores > 0 ? $" · {auto.Ignores} réponses automatiques ignorées" : "") + Duree(chrono),
             ranges = rangement?.Ranges ?? 0,
             ecartes = compte.Ecartes,
             erreurs = erreurs.Take(20).Concat(erreurs.Count > 20 ? [$"… et {erreurs.Count - 20} autres messages ignorés."] : []).ToList(),
@@ -236,8 +243,61 @@ public sealed class RepartiteurPont : IDisposable
         };
     }
 
+    private object ListerSauvegardes() => new
+    {
+        sauvegardes = _ctx.Sauvegardes.Lister().Select(s => new { nom = Path.GetFileName(s.Chemin), libelle = s.Libelle, tailleMo = Math.Max(1, (int)(s.Taille / 1_000_000)) }).ToList(),
+        restaurationProgrammee = RestaurationEnAttente.EstPlanifiee(_ctx.Emplacements),
+    };
+
+    /// <summary>Écrit un export (CSV) dans Documents\Cockpit : un dossier fixe, un nom nettoyé, jamais un chemin choisi par l'interface.</summary>
+    private static object ExporterFichier(string nom, string contenu)
+    {
+        var propre = new string(Path.GetFileName(nom).Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray());
+        if (propre.Length == 0 || !propre.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Seul un export au format .csv peut être enregistré. Réessayer depuis le tableau de bord.");
+        }
+
+        var dossier = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Cockpit");
+        Directory.CreateDirectory(dossier);
+        var chemin = Path.Combine(dossier, propre);
+        File.WriteAllText(chemin, contenu, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));   // BOM : Excel lit les accents
+        return new { chemin, message = $"Export enregistré : {chemin}" };
+    }
+
+    /// <summary>Prévient l'interface d'un événement venu de la coque (raccourci global, par exemple).</summary>
+    public void Emettre(string type) =>
+        Evenement?.Invoke(new JsonObject { ["evenement"] = new JsonObject { ["type"] = type } }.ToJsonString(Json));
+
+    /// <summary>Un passage sur le dossier de dépôt ; prévient l'interface s'il a importé quelque chose.</summary>
+    public async Task<bool> ScannerDepotAsync()
+    {
+        PassageDepot passage;
+        await _un.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            passage = await new DepotSurveille(_ctx).PasserAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            _un.Release();
+        }
+
+        if (passage.Message is not { } texte)
+        {
+            return false;
+        }
+
+        Evenement?.Invoke(new JsonObject { ["evenement"] = new JsonObject { ["type"] = "depot.importe", ["message"] = texte } }.ToJsonString(Json));
+        return true;
+    }
+
     private static DateOnly LireDepuis(JsonObject p) =>
         p["depuis"] is { } d && DateOnly.TryParse(d.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture, out var depuis) ? depuis : ServiceInitialisationSuivi.DepuisParDefaut;
+
+    /// <summary>Durée réelle de l'import (CDC §12 : viser moins d'une minute), pour savoir si l'import décourage.</summary>
+    private static string Duree(System.Diagnostics.Stopwatch chrono) =>
+        $" · en {(chrono.Elapsed.TotalSeconds < 10 ? chrono.Elapsed.TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) : Math.Round(chrono.Elapsed.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture))} s";
 
     private static object Rangement(ResultatRangement r) => new { message = r.Message, ranges = r.Ranges };
 
@@ -247,6 +307,7 @@ public sealed class RepartiteurPont : IDisposable
     {
         var comptes = new List<CompteRenduImport>();
         var erreurs = new List<string>();
+        var chrono = System.Diagnostics.Stopwatch.StartNew();
         int ranges = 0, ignores = 0;
         foreach (var f in fichiers)
         {
@@ -268,10 +329,10 @@ public sealed class RepartiteurPont : IDisposable
             }
         }
 
-        return Compte(comptes, erreurs, ranges, ignores);
+        return Compte(comptes, erreurs, ranges, ignores, chrono);
     }
 
-    private static object Compte(IReadOnlyList<CompteRenduImport> comptes, List<string> erreurs, int ranges = 0, int ignores = 0)
+    private static object Compte(IReadOnlyList<CompteRenduImport> comptes, List<string> erreurs, int ranges = 0, int ignores = 0, System.Diagnostics.Stopwatch? chrono = null)
     {
         var nouveaux = comptes.Sum(c => c.Nouveaux);
         var doublons = comptes.Sum(c => c.Doublons);
@@ -279,7 +340,7 @@ public sealed class RepartiteurPont : IDisposable
             ? "Aucun fichier importé."
             : $"{nouveaux} {Formats.Accorder(nouveaux, "nouveau", "nouveaux")}, {doublons} {Formats.Accorder(doublons, "doublon", "doublons")}" +
               (ranges > 0 ? $" · {ranges} {Formats.Accorder(ranges, "rangé automatiquement", "rangés automatiquement")}" : "") +
-              (ignores > 0 ? $" · {ignores} {Formats.Accorder(ignores, "réponse automatique ignorée", "réponses automatiques ignorées")}" : "");
+              (ignores > 0 ? $" · {ignores} {Formats.Accorder(ignores, "réponse automatique ignorée", "réponses automatiques ignorées")}" : "") + (chrono is null ? "" : Duree(chrono));
         return new { message, erreurs, nouveaux, doublons };
     }
 

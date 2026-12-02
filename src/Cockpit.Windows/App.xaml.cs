@@ -42,6 +42,13 @@ public partial class App : System.Windows.Application
             }
 
             var cle = new GestionnaireCle(emplacements.Racine, new ProtecteurDpapi()).ObtenirOuCreer();
+            // Restauration demandée dans Réglages : appliquée ici, avant l'ouverture de la base.
+            if (RestaurationEnAttente.AppliquerSiDemandee(emplacements, cle, new Cockpit.Infrastructure.Stockage.HorlogeSysteme()) is { } restauration)
+            {
+                Journaliser(emplacements, "Restauration : " + restauration);
+                Afficher(restauration);
+            }
+
             _contexte = ContexteCockpit.Ouvrir(emplacements, cle, ocr: new ReconnaissanceTexteWindows());
             Array.Clear(cle);
         }

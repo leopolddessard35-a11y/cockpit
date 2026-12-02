@@ -20,6 +20,18 @@ public partial class MainWindow : Window
     private readonly Action<string> _journaliser;
     private readonly bool _verification;
 
+    private const int IdRaccourci = 0x434B;
+    private const int WmHotkey = 0x0312;
+    private const uint ModControl = 0x0002;
+    private const uint ModAlt = 0x0001;
+    private const uint ToucheN = 0x4E;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    private static extern bool RegisterHotKey(nint hWnd, int id, uint modificateurs, uint touche);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnregisterHotKey(nint hWnd, int id);
+
     public MainWindow(ContexteCockpit contexte, Emplacements emplacements, Action<string> journaliser, bool verification = false)
     {
         _verification = verification;
@@ -44,7 +56,54 @@ public partial class MainWindow : Window
             }
         };
         minuteur.Start();
-        Closed += (_, _) => _pont.Dispose();
+
+        // Dossier de dépôt surveillé : un passage toutes les 15 secondes (CDC §3).
+        var depot = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        depot.Tick += async (_, _) =>
+        {
+            try
+            {
+                await _pont.ScannerDepotAsync();
+            }
+            catch (Exception e)
+            {
+                _journaliser("Dépôt : " + e);
+            }
+        };
+        depot.Start();
+
+        // Ctrl+Alt+N : saisie rapide depuis n'importe quelle application (CDC §5).
+        SourceInitialized += (_, _) =>
+        {
+            var poignee = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            if (!RegisterHotKey(poignee, IdRaccourci, ModControl | ModAlt, ToucheN))
+            {
+                _journaliser("Raccourci Ctrl+Alt+N déjà pris par une autre application : saisie rapide disponible dans la fenêtre seulement.");
+                return;
+            }
+
+            System.Windows.Interop.HwndSource.FromHwnd(poignee)?.AddHook((nint h, int msg, nint w, nint l, ref bool traite) =>
+            {
+                if (msg == WmHotkey && w == IdRaccourci)
+                {
+                    traite = true;
+                    if (WindowState == WindowState.Minimized)
+                    {
+                        WindowState = WindowState.Normal;
+                    }
+
+                    Activate();
+                    _pont.Emettre("saisie.rapide");
+                }
+
+                return nint.Zero;
+            });
+        };
+        Closed += (_, _) =>
+        {
+            UnregisterHotKey(new System.Windows.Interop.WindowInteropHelper(this).Handle, IdRaccourci);
+            _pont.Dispose();
+        };
     }
 
     /// <summary>Sélecteur de fichier de Windows pour une archive Outlook : le chemin choisi est le seul que le pont acceptera de lire.</summary>
@@ -126,7 +185,8 @@ public partial class MainWindow : Window
             web.PostWebMessageAsJson(reponse);
             if (_verification && requete.Contains("\"instantane\"", StringComparison.Ordinal) && !reponse.Contains("\"erreur\"", StringComparison.Ordinal))
             {
-                Terminer(0, "OK : fenêtre ouverte, interface chargée, base chiffrée lue par le pont.");
+                var demarrage = DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime;
+                Terminer(0, $"OK : fenêtre ouverte, interface chargée, base chiffrée lue par le pont, en {demarrage.TotalSeconds:0.0} s depuis le lancement (objectif du cahier des charges : moins de 3 s sur machine courante).");
             }
         };
 

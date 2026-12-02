@@ -1,12 +1,13 @@
+import { Sauvegardes } from "../composants/Sauvegardes";
 import { useCallback, useEffect, useState } from "react";
 import type { EntiteSupprimable, Pont, Referentiel, ResultatSaisie } from "../pont/contrat";
 import { jourMois } from "../format";
 import { useNotifier } from "../composants/Notifications";
 import { FormulaireAbsence, FormulaireClient, FormulaireProfil } from "../composants/Formulaires";
 
-type Onglet = "profil" | "calendrier" | "clients" | "projets" | "regles" | "imports";
+type Onglet = "profil" | "calendrier" | "clients" | "projets" | "regles" | "imports" | "sauvegardes";
 const ONGLETS: [Onglet, string][] = [
-  ["profil", "Profil"], ["calendrier", "Calendrier et congés"], ["clients", "Clients"], ["projets", "Projets"], ["regles", "Règles de classement"], ["imports", "Imports"],
+  ["profil", "Profil"], ["calendrier", "Calendrier et congés"], ["clients", "Clients"], ["projets", "Projets"], ["regles", "Règles de classement"], ["imports", "Imports"], ["sauvegardes", "Sauvegardes"],
 ];
 const STATUTS = { actif: "Actif", termine: "Terminé", archive: "Archivé" } as const;
 
@@ -177,6 +178,8 @@ export function Reglages({ pont, aujourdhui, ouvrirFiche, ongletInitial = "profi
           </div>
         </section>
       )}
+
+      {onglet === "sauvegardes" && <Sauvegardes pont={pont} />}
 
       {formulaire?.type === "profil" && <FormulaireProfil pont={pont} reglages={r} fermer={() => setFormulaire(null)} termine={termine} />}
       {formulaire?.type === "client" && (() => {

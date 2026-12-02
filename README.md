@@ -6,7 +6,7 @@ Application de bureau Windows pour piloter 8 projets en parallèle depuis un seu
 - Maquettes validées : [`maquettes/`](maquettes/) (jetons de design dans [`maquettes/src/styles/tokens.css`](maquettes/src/styles/tokens.css))
 - Cadrage, décisions et plan par phases : [`docs/CADRAGE.md`](docs/CADRAGE.md)
 
-> **État actuel : phase 1 (MVP) bien avancée, sans l'hôte Windows.** Moteur complet de l'import, de la boîte d'entrée, du tableau de bord et des sauvegardes, testé sur base chiffrée réelle ; interface Aujourd'hui, Tableau de bord, Boîte d'entrée et Relances. Reste à brancher le tout dans la fenêtre Windows (WPF + WebView2), à tester sur un PC. Voir « Avancement » plus bas.
+> **État actuel : phases 0 et 1 terminées** (reste à essayer sur le PC), phase 2 commencée (recette, livraisons). Application Windows installable depuis les Releases GitHub ; voir « Avancement » plus bas.
 
 ---
 
@@ -197,7 +197,7 @@ Lancer l'application Windows depuis les sources (sur Windows, après `npm run bu
 - **Design en verre façon macOS 27** (décision A36) : tuiles translucides, barre latérale flottante, onglets segmentés, thèmes clair et sombre, replis opaques (réglage « moins de transparence », contraste élevé), contraste AA vérifié par test. Vocabulaire de l'utilisateur : MEP, PV, devis, avenant ; exports Jira reconnus (A34).
 - **Modules et mode** (décision A32) : un projet par client, découpé en modules (AMS et PIFI pour ACF), mode Run ou Build ; filtre par module dans la fiche ; données de démonstration sur les 8 clients AidPortfolio (A33, A40).
 - **Projets en run** (décisions A28 à A31) : tâches en retard prises en compte dans la santé (orange, rouge si prioritaire, réglable par projet) ; export de tickets (GLPI, Jira, ServiceNow…) importé en tâches, mises à jour au réimport.
-- **Tests** : 499 tests .NET (284 domaine, 53 infrastructure, 128 application, 34 hôte) et 124 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
+- **Tests** : 506 tests .NET (284 domaine, 53 infrastructure, 128 application, 40 hôte) et 128 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
 
 - **Écrans de saisie** : fiche projet (vue d'ensemble, planning des jalons et livraisons, to-dos avec saisie rapide, budget par lot d'évolutions et avenants, échanges), création et modification de projet (méthode, statut, seuils de santé, mots-clés d'import, lien Claude), réglages (profil et adresses, calendrier et congés avec demi-journées, clients, projets terminés ou archivés, règles de classement, journal des imports annulables), recherche plein texte dans la palette Ctrl+K. Une échéance posée un jour non ouvré est signalée avec le jour ouvré précédent à proposer (CDC §16). Les erreurs s'affichent sous le champ concerné ; les suppressions sont annulables.
 
@@ -207,18 +207,16 @@ Lancer l'application Windows depuis les sources (sur Windows, après `npm run bu
 
 - **Pré-filtrage automatique des mails** (A54) : réglage « Rangement automatique à l'import » (sûrs et probables par défaut) ; réponses automatiques ignorées ; taux de corrections affiché.
 
-### Reste à faire en phase 1
-Moteur, interface, hôte Windows, imports (dont .pst) et sauvegardes sont faits. Il manque, par rapport au cahier des charges :
-- **Dossier de dépôt surveillé** (mails déposés dans un dossier, importés d'eux-mêmes).
-- **Raccourci global Ctrl+Alt+N** (saisie rapide depuis n'importe quelle application ; la saisie rapide existe dans la fenêtre).
-- **Verrouillage après inactivité.**
-- **Restauration guidée d'une sauvegarde** : le moteur sait restaurer (testé), il n'y a pas encore d'écran.
-- **Mesure du temps d'import** (le taux de corrections est fait).
-- **Contacts** par client : l'entité existe, sans écran de saisie.
-- **Export CSV des enveloppes** : copié dans le presse-papiers, pas encore écrit dans un fichier.
-- Finitions : effet Mica de Windows 11.
-- **À essayer à la main sur le PC** (vérifiés seulement par le lancement automatique sur Windows) : OCR des captures, glisser-déposer, Ctrl+V, lecture du .pst réel, utilisation prolongée. Exécutable non signé (antivirus possible ; signature en phase 4).
-- Rappel d'import à 9 h : fait (jour ouvré, application ouverte). Relances : phase 3.
+### Phase 1 : terminée (reste à essayer sur le PC)
+Tout ce que le cahier des charges demande pour la phase 1 est codé et testé, y compris les ajouts de l'utilisateur (rangement automatique, devis et PV).
+- **Restauration guidée** (Réglages > Sauvegardes) : choisir une sauvegarde, confirmer ; la restauration se fait à la prochaine ouverture et l'ancienne base est conservée à côté.
+- **Dossier de dépôt surveillé** : `%USERPROFILE%\Cockpit\Dépôt` ; un passage toutes les 15 secondes, fichiers rangés dans « Importés » ou « Illisibles ».
+- **Saisie rapide Ctrl+Alt+N**, même depuis une autre application (si le raccourci n'est pas déjà pris, sinon dans la fenêtre seulement).
+- **Verrouillage après 15 minutes d'inactivité** : l'écran se couvre ; il ne remplace pas la session Windows.
+- **Export CSV des enveloppes** enregistré dans `Documents\Cockpit`.
+- **Temps d'import** affiché dans chaque compte rendu.
+- **Décisions** : pas d'effet Mica (style plat choisi, A47) ; pas d'écran de contacts (poids et délai de relance sont portés par le client ; les contacts servent aux relances, phase 3).
+- **À essayer à la main sur le PC** (seul le démarrage est vérifié automatiquement sur Windows) : OCR des captures, glisser-déposer, Ctrl+V, dossier de dépôt, raccourci global, restauration, lecture du .pst réel, initialisation avec le fichier de suivi, usage prolongé. Exécutable non signé (antivirus possible ; signature en phase 4). Relances : phase 3.
 
 ### Écarts encore ouverts
 - M6 : un clic sur le bandeau du tableau de bord ouvre la vue correspondante, comme dans la maquette. Le CDC prévoit plutôt un filtre de la vue ; à trancher.

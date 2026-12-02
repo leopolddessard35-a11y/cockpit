@@ -15,6 +15,8 @@ import { Reglages } from "./ecrans/Reglages";
 import { FormulaireProjet } from "./composants/Formulaires";
 import { PremiersPas } from "./composants/PremiersPas";
 import { ImportArchive } from "./composants/ImportArchive";
+import { SaisieRapide } from "./composants/SaisieRapide";
+import { Verrouillage } from "./composants/Verrouillage";
 import { estFormatAccepte, lireFichiers, lotsDeFichiers } from "./fichiers";
 import { Livraisons } from "./ecrans/Livraisons";
 import { SectionRelances, type ActionsRelance } from "./ecrans/SectionRelances";
@@ -79,7 +81,10 @@ export function App({ pont }: { pont: Pont }) {
   const contenu = useRef<HTMLElement>(null);
   const boite = useBoite(pont);
   // Rappel de 9 h : « Importer les mails du matin » (CDC §10).
-  useEffect(() => pont.abonner((e) => { if (e.type === "rappel.import") notifier(e.message); }), [pont, notifier]);
+  useEffect(() => pont.abonner((e) => {
+    if (e.type === "rappel.import" || e.type === "depot.importe") notifier(e.message);
+    else if (e.type === "saisie.rapide") setSaisieRapide(true);
+  }), [pont, notifier]);
   const [traites, setTraites] = useState(0);
   const [erreursImport, setErreursImport] = useState<string[]>([]);
   const [creation, setCreation] = useState<Referentiel | null>(null);
@@ -88,6 +93,7 @@ export function App({ pont }: { pont: Pont }) {
   const [ongletReglages, setOngletReglages] = useState<"profil" | "calendrier" | "clients">("profil");
   const [cleReglages, setCleReglages] = useState(0);
   const [archiveOuverte, setArchiveOuverte] = useState(false);
+  const [saisieRapide, setSaisieRapide] = useState(false);
   const creerProjet = useCallback(() => {
     pont.referentiel().then(setCreation).catch(() => notifier("Le formulaire n'a pas pu s'ouvrir. Réessayer."));
   }, [pont, notifier]);
@@ -188,7 +194,10 @@ export function App({ pont }: { pont: Pont }) {
   // Raccourcis globaux : Ctrl+K ouvre la palette, Échap ferme le panneau, Ctrl+Z annule le dernier classement.
   useEffect(() => {
     const touche = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if (e.ctrlKey && e.altKey && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        setSaisieRapide(true);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPalette(true);
       } else if (e.key === "Escape" && !palette && panneau) {
@@ -376,7 +385,9 @@ export function App({ pont }: { pont: Pont }) {
               creerProjet={creerProjet}
               exporterCsv={(csv) => {
                 navigator.clipboard?.writeText(csv).catch(() => {});
-                notifier("Enveloppes copiées au format CSV : coller (Ctrl+V) dans Excel ou dans un fichier texte.");
+                pont.exporterFichier(`enveloppes-${donnees?.aujourdhui ?? "export"}.csv`, csv)
+                  .then((r) => notifier(r.message))
+                  .catch(() => notifier("Enveloppes copiées au format CSV : coller (Ctrl+V) dans Excel ou dans un fichier texte."));
               }}
             />
           )}
@@ -438,6 +449,8 @@ export function App({ pont }: { pont: Pont }) {
         <PanneauProjet projet={projetPanneau} fermer={() => setPanneau(null)} ouvrirFiche={() => ouvrirFiche(projetPanneau.id)} />
       )}
       {palette && <Palette commandes={commandes} fermer={() => setPalette(false)} rechercher={rechercher} />}
+      {saisieRapide && <SaisieRapide pont={pont} fermer={() => setSaisieRapide(false)} />}
+      <Verrouillage />
       {archiveOuverte && donnees && (
         <ImportArchive
           pont={pont}

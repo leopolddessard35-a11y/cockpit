@@ -289,6 +289,16 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
     async annulerInitialisationSuivi(): Promise<ResultatTraitement> {
       return { message: "Aucune initialisation à annuler.", regleCreee: null };
     },
+    async sauvegardes() {
+      return { sauvegardes: [{ nom: "20261202-0905", libelle: "Sauvegarde du 02/12/2026 à 09:05", tailleMo: 4 }, { nom: "20261201-0900", libelle: "Sauvegarde du 01/12/2026 à 09:00", tailleMo: 4 }], restaurationProgrammee: false };
+    },
+    async restaurerSauvegarde() {
+      return { message: "Aperçu : rien n'est restauré ici. Dans l'application, la restauration est faite à la prochaine ouverture de Cockpit." };
+    },
+    async annulerRestauration() {},
+    async exporterFichier(nom) {
+      return { chemin: `C:\\Users\\vous\\Documents\\Cockpit\\${nom}`, message: `Aperçu : export non écrit. Dans l'application, il est enregistré dans Documents\\Cockpit\\${nom}.` };
+    },
     async rangerSurs() {
       const aRanger = BOITE.filter((b) => !traites.includes(b.element.id) && estSur(b));
       for (const b of aRanger) { traites.push(b.element.id); rangesAuto.push(b.element.id); }
