@@ -14,7 +14,7 @@ import { FicheProjet } from "./ecrans/FicheProjet";
 import { Reglages } from "./ecrans/Reglages";
 import { FormulaireProjet } from "./composants/Formulaires";
 import { PremiersPas } from "./composants/PremiersPas";
-import { lireFichiers } from "./fichiers";
+import { estFormatAccepte, lireFichiers, lotsDeFichiers } from "./fichiers";
 import { SectionRelances, type ActionsRelance } from "./ecrans/SectionRelances";
 import { TableauDeBord } from "./ecrans/TableauDeBord";
 
@@ -108,12 +108,31 @@ export function App({ pont }: { pont: Pont }) {
 
   const importer = useCallback(async (fichiers: FileList | File[]) => {
     aller("boite");
+    const tous = Array.from(fichiers);
+    const lisibles = tous.filter((f) => estFormatAccepte(f.name) || f.type.startsWith("image/"));
+    const ignores = tous.length - lisibles.length;
+    const erreurs: string[] = [];
+    if (ignores > 0) erreurs.push(`${ignores} ${ignores > 1 ? "fichiers ignorés" : "fichier ignoré"} : format non lu (Cockpit lit .msg, .eml, .ics, .png, .jpg, .csv et .xlsx).`);
     try {
-      const resultat = await pont.importerFichiers(await lireFichiers(fichiers));
-      setErreursImport(resultat.erreurs);
-      notifier(resultat.message);
+      // Un dossier entier peut compter des milliers de mails : envoi par lots, avec la progression.
+      const lots = lotsDeFichiers(lisibles);
+      let nouveaux = 0;
+      let doublons = 0;
+      let faits = 0;
+      let dernier = "";
+      for (const lot of lots) {
+        const resultat = await pont.importerFichiers(await lireFichiers(lot));
+        erreurs.push(...resultat.erreurs);
+        dernier = resultat.message;
+        if (resultat.nouveaux !== undefined) nouveaux += resultat.nouveaux;
+        if (resultat.doublons !== undefined) doublons += resultat.doublons;
+        faits += lot.length;
+        if (lots.length > 1 && faits < lisibles.length) notifier(`Import en cours : ${faits} fichiers sur ${lisibles.length}…`);
+      }
+      setErreursImport(erreurs);
+      notifier(lots.length > 1 ? `${nouveaux} ${nouveaux > 1 ? "nouveaux" : "nouveau"}, ${doublons} ${doublons > 1 ? "doublons" : "doublon"} sur ${lisibles.length} fichiers` : dernier || "Aucun fichier à importer.");
     } catch (e) {
-      setErreursImport([e instanceof Error ? e.message : "L'import n'a pas abouti. Réessayer."]);
+      setErreursImport([...erreurs, e instanceof Error ? e.message : "L'import n'a pas abouti. Réessayer."]);
     }
   }, [pont, notifier, aller]);
 

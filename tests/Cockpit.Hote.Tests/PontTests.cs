@@ -112,6 +112,8 @@ public sealed class PontTests : IDisposable
 
         Assert.Equal("1 nouveau, 0 doublon", premier["message"]!.GetValue<string>());
         Assert.Equal("0 nouveau, 1 doublon", second["message"]!.GetValue<string>());
+        Assert.Equal(1, premier["nouveaux"]!.GetValue<int>());   // l'interface additionne les lots d'un gros import
+        Assert.Equal(1, second["doublons"]!.GetValue<int>());
     }
 
     [Fact]

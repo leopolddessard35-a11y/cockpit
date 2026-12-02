@@ -183,7 +183,7 @@ public sealed class RepartiteurPont : IDisposable
         var message = comptes.Count == 0
             ? "Aucun fichier importé."
             : $"{nouveaux} {Formats.Accorder(nouveaux, "nouveau", "nouveaux")}, {doublons} {Formats.Accorder(doublons, "doublon", "doublons")}";
-        return new { message, erreurs };
+        return new { message, erreurs, nouveaux, doublons };
     }
 
     private ResultatSaisie Executer(JsonObject commande)

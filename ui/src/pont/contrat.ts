@@ -481,7 +481,7 @@ export interface Pont {
   annulerRelance(id: string): Promise<void>;
   boite(): Promise<VueBoite>;
   /** Importe des fichiers déposés ; renvoie « 12 nouveaux, 3 doublons » et les fichiers illisibles. */
-  importerFichiers(fichiers: FichierDepose[]): Promise<{ message: string; erreurs: string[] }>;
+  importerFichiers(fichiers: FichierDepose[]): Promise<{ message: string; erreurs: string[]; nouveaux?: number; doublons?: number }>;
   /** Importe un texte collé (Ctrl+V), découpé par message s'il vient de Teams. */
   importerTexte(texte: string): Promise<{ message: string; erreurs: string[] }>;
   validerElement(id: string, projetId: string, attente: boolean): Promise<ResultatTraitement>;

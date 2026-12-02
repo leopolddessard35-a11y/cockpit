@@ -27,6 +27,7 @@ export function BoiteEntree(props: {
   const [courant, setCourant] = useState<string | null>(vue.elements[0]?.id ?? null);
   const liste = useRef<HTMLUListElement>(null);
   const selecteur = useRef<HTMLInputElement>(null);
+  const selecteurDossier = useRef<HTMLInputElement>(null);
   const aFocaliser = useRef<string | null>(null);
 
   // Après un traitement, le focus passe à l'élément suivant.
@@ -104,8 +105,24 @@ export function BoiteEntree(props: {
       >
         <Icone nom="upload" className="ico-l" />
         <p className="t2">Déposer des mails, captures ou fichiers ici</p>
-        <p className="t4">Formats acceptés : .msg, .eml, .ics, .png, .jpg, .csv, .xlsx. Vous pouvez aussi coller une capture ou un texte avec Ctrl+V.</p>
-        <button className="btn btn-primary" style={{ marginTop: 8 }} onClick={() => selecteur.current?.click()}>Importer</button>
+        <p className="t4">Formats acceptés : .msg, .eml, .ics, .png, .jpg, .csv, .xlsx. Vous pouvez aussi importer un dossier entier, ou coller une capture ou un texte avec Ctrl+V.</p>
+        <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", justifyContent: "center" }}>
+          <button className="btn btn-primary" onClick={() => selecteur.current?.click()}>Importer</button>
+          <button className="btn" onClick={() => selecteurDossier.current?.click()}>Importer un dossier</button>
+        </div>
+        <input
+          ref={selecteurDossier}
+          id="selecteur-dossier"
+          type="file"
+          multiple
+          {...{ webkitdirectory: "" }}
+          hidden
+          aria-label="Choisir un dossier à importer"
+          onChange={(e) => {
+            if (e.target.files?.length) props.importer(e.target.files);
+            e.target.value = "";
+          }}
+        />
         <input
           ref={selecteur}
           id="selecteur-fichiers"
