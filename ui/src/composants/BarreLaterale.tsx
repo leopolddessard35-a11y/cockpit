@@ -19,6 +19,7 @@ export function BarreLaterale(props: {
   projets: ProjetResume[];
   projetActif: string | null;
   ouvrirProjet: (id: string) => void;
+  creerProjet: () => void;
   aClasser: number;
   relances: number;
   piedDePage: string;
@@ -51,7 +52,10 @@ export function BarreLaterale(props: {
         <span>Cockpit</span>
       </div>
       <nav style={{ display: "flex", flexDirection: "column", gap: 4 }} aria-label="Vues">{haut.map(bouton)}</nav>
-      <p className="side-title">Projets</p>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <p className="side-title">Projets</p>
+        <button className="btn btn-quiet" onClick={props.creerProjet} aria-label="Créer un projet" title="Créer un projet">+ Projet</button>
+      </div>
       <nav className="proj-nav" style={{ display: "flex", flexDirection: "column", gap: 2 }} aria-label="Projets">
         {props.projets.map((p) => (
           <button

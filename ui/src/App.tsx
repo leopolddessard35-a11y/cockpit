@@ -13,6 +13,7 @@ import { BoiteEntree } from "./ecrans/BoiteEntree";
 import { FicheProjet } from "./ecrans/FicheProjet";
 import { Reglages } from "./ecrans/Reglages";
 import { FormulaireProjet } from "./composants/Formulaires";
+import { PremiersPas } from "./composants/PremiersPas";
 import { lireFichiers } from "./fichiers";
 import { SectionRelances, type ActionsRelance } from "./ecrans/SectionRelances";
 import { TableauDeBord } from "./ecrans/TableauDeBord";
@@ -252,6 +253,7 @@ export function App({ pont }: { pont: Pont }) {
         projets={donnees?.projets ?? []}
         projetActif={panneau ?? (ecran === "fiche" ? ficheId : null)}
         ouvrirProjet={setPanneau}
+        creerProjet={creerProjet}
         aClasser={boite?.elements.length ?? 0}
         relances={donnees?.relances.length ?? 0}
         piedDePage={pont.source === "demonstration" ? "Aperçu : données de démonstration" : `Dernier import : ${donnees?.dernierImport ?? "…"}`}
@@ -310,7 +312,10 @@ export function App({ pont }: { pont: Pont }) {
             </div>
           )}
 
-          {donnees && ecran === "aujourdhui" && (
+          {donnees && donnees.projets.length === 0 && (ecran === "aujourdhui" || ecran === "tableau") && (
+            <PremiersPas pont={pont} creerClient={() => ouvrirReglages("clients")} creerProjet={creerProjet} />
+          )}
+          {donnees && donnees.projets.length > 0 && ecran === "aujourdhui" && (
             <Aujourdhui
               donnees={donnees}
               filtreProjet={filtre}
@@ -322,7 +327,7 @@ export function App({ pont }: { pont: Pont }) {
               relances={actionsRelance}
             />
           )}
-          {donnees && ecran === "tableau" && (
+          {donnees && donnees.projets.length > 0 && ecran === "tableau" && (
             <TableauDeBord
               donnees={donnees}
               ouvrirPanneau={setPanneau}

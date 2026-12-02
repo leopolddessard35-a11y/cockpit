@@ -148,7 +148,7 @@ describe("Fiche projet", () => {
     );
     await screen.findByText("7 à faire");
     await u.click(screen.getByRole("button", { name: "Tableau de bord" }));
-    await u.click(screen.getByRole("button", { name: "Créer un projet" }));
+    await u.click(within(screen.getByRole("main")).getByRole("button", { name: "Créer un projet" }));
 
     const panneau = await screen.findByRole("complementary", { name: "Créer un projet" });
     expect(within(panneau).getByRole("option", { name: "Kanban (disponible en phase 2)" })).toBeDisabled();
