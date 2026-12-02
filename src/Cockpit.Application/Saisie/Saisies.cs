@@ -31,7 +31,7 @@ public sealed record SaisieAvenant(Guid? Id, Guid ProjetId, string Libelle, deci
 
 public sealed record SaisieTache(Guid? Id, Guid? ProjetId, string Titre, DateOnly? Echeance, string Priorite, bool Faite, bool ConfirmerJourNonOuvre, string? Module = null);
 
-public sealed record SaisieReglages(string Nom, IReadOnlyList<string> Adresses, bool LundiPentecoteTravaille, bool FeriesAlsaceMoselle, string NomFacturation = "");
+public sealed record SaisieReglages(string Nom, IReadOnlyList<string> Adresses, bool LundiPentecoteTravaille, bool FeriesAlsaceMoselle, string NomFacturation = "", string RangementAuto = "probables", bool IgnorerReponsesAutomatiques = true);
 
 /// <summary>Test de recette (phase 2) : scénario, résultat attendu, rattaché à une livraison.</summary>
 public sealed record SaisieTest(

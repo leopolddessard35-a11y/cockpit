@@ -39,6 +39,19 @@ public sealed record ContexteClassement
     public Guid? ProjetDuFil { get; init; }
 }
 
+/// <summary>Jusqu'où l'application range seule les mails à l'import (décision A54).</summary>
+public enum NiveauRangement
+{
+    /// <summary>Rien n'est rangé sans validation.</summary>
+    Aucun,
+
+    /// <summary>Seulement les mails dont l'objet nomme le projet entre crochets.</summary>
+    Surs,
+
+    /// <summary>Les sûrs, plus les mails d'un fil déjà classé, d'une règle apprise ou du domaine d'un client à un seul projet.</summary>
+    Probables,
+}
+
 public enum OrigineProposition
 {
     /// <summary>Le nom du projet est entre crochets dans l'objet : proposition sûre.</summary>
@@ -48,6 +61,9 @@ public enum OrigineProposition
     DomaineClient,
     MotCle,
     Aucune,
+
+    /// <summary>Le domaine est celui d'un client qui a plusieurs projets, sans mot-clé pour trancher : à vérifier.</summary>
+    DomaineAmbigu,
 }
 
 /// <summary>Projet proposé et sa raison, affichée à l'utilisateur.</summary>
@@ -63,12 +79,18 @@ public static class Classement
     /// Proposition sûre, que l'on peut ranger sans question : le projet est nommé dans l'objet d'un mail.
     /// Les tableurs, documents et captures restent à valider (ils créent des données).
     /// </summary>
-    public static bool EstSure(Proposition proposition, ContenuImporte contenu)
+    public static bool EstSure(Proposition proposition, ContenuImporte contenu, NiveauRangement niveau = NiveauRangement.Surs)
     {
         ArgumentNullException.ThrowIfNull(proposition);
         ArgumentNullException.ThrowIfNull(contenu);
-        return proposition.Origine == OrigineProposition.Crochets && proposition.ProjetId is not null
-            && contenu.Source is TypeSource.Mail or TypeSource.Calendrier;
+        if (niveau == NiveauRangement.Aucun || proposition.ProjetId is null || contenu.Source is not (TypeSource.Mail or TypeSource.Calendrier))
+        {
+            return false;
+        }
+
+        return proposition.Origine == OrigineProposition.Crochets
+            || (niveau == NiveauRangement.Probables
+                && proposition.Origine is OrigineProposition.Fil or OrigineProposition.Regle or OrigineProposition.DomaineClient);
     }
 
     public static Sens DeterminerSens(ContenuImporte contenu, IReadOnlyList<string> adressesUtilisateur)
@@ -129,12 +151,13 @@ public static class Classement
             var domaine = choisi.DomainesClient.First(d => domaines.Contains(d.Trim().ToLowerInvariant())).ToLowerInvariant();
             var majuscule = char.ToUpperInvariant(role[0]) + role[1..];
             var raison = $"{majuscule} du domaine {domaine}, client de « {choisi.Nom} ».";
-            if (clients.Count > 1 && MeilleurParMotsCles(clients, texte, contexte.Regles) is null)
+            var ambigu = clients.Count > 1 && MeilleurParMotsCles(clients, texte, contexte.Regles) is null;
+            if (ambigu)
             {
                 raison += " Ce client a plusieurs projets : vérifier le projet proposé.";
             }
 
-            return new Proposition(choisi.Id, raison, OrigineProposition.DomaineClient);
+            return new Proposition(choisi.Id, raison, ambigu ? OrigineProposition.DomaineAmbigu : OrigineProposition.DomaineClient);
         }
 
         if (MeilleurParMotsCles(contexte.Projets, texte, contexte.Regles) is { } trouve)

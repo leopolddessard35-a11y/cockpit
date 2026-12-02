@@ -124,7 +124,7 @@ public partial class ContratInterfaceTests
     {
         var element = new ElementBoiteVue("", "Mail reçu", "", "", null, "", null, "", [], false, false, "");
         Assert.Equal(ChampsTs("ElementBoite"), ChampsCs(element));
-        Assert.Equal(ChampsTs("VueBoite"), ChampsCs(new VueBoite([], [], 0, 0)));
+        Assert.Equal(ChampsTs("VueBoite"), ChampsCs(new VueBoite([], [], 0, 0, 0, 0)));
         Assert.Equal(ChampsTs("ResultatTraitement"), ChampsCs(new ResultatTraitement(Guid.Empty, "", null)).Where(c => c != "elementId").ToHashSet());
     }
 
@@ -143,10 +143,10 @@ public partial class ContratInterfaceTests
         Assert.Equal(ChampsTs("RegleFiche"), ChampsCs(new RegleVue("", "expediteur", "", "", "", "")));
         Assert.Equal(ChampsTs("ImportFiche"), ChampsCs(new ImportVue("", "", "", "", false, true)));
         Assert.Equal(ChampsTs("AbsenceFiche"), ChampsCs(new AbsenceVue("", "", "", "conge", false, false, "")));
-        Assert.Equal(ChampsTs("Reglages"), ChampsCs(new ReglagesVue("", [], false, false, [], "")));
+        Assert.Equal(ChampsTs("Reglages"), ChampsCs(new ReglagesVue("", [], false, false, [], "", "probables", true)));
         Assert.Equal(ChampsTs("ProjetListe"), ChampsCs(new ProjetListeVue("", "", "", "actif", "")));
         Assert.Equal(ChampsTs("Methode"), ChampsCs(new MethodeVue("Libre", true, "")));
-        Assert.Equal(ChampsTs("Referentiel"), ChampsCs(new ReferentielVue([], [], [], [], new ReglagesVue("", [], false, false, [], ""), [])));
+        Assert.Equal(ChampsTs("Referentiel"), ChampsCs(new ReferentielVue([], [], [], [], new ReglagesVue("", [], false, false, [], "", "probables", true), [])));
         Assert.Equal(ChampsTs("ResultatRecherche"), ChampsCs(new ResultatRechercheVue("", "", "", "", "", null)));
         Assert.Equal(ChampsTs("ResultatSaisie"), ChampsCs(new ResultatSaisie("")));
     }

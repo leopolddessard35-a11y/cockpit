@@ -504,6 +504,14 @@ public sealed partial class ServiceSaisie(IEntrepot entrepot, IHorloge horloge, 
             LundiPentecoteTravaille = s.LundiPentecoteTravaille,
             FeriesAlsaceMoselle = s.FeriesAlsaceMoselle,
             NomFacturation = (s.NomFacturation ?? "").Trim(),
+            RangementAuto = (s.RangementAuto ?? "").Trim().ToLowerInvariant() switch
+            {
+                "aucun" => NiveauRangement.Aucun,
+                "surs" => NiveauRangement.Surs,
+                "probables" or "" => NiveauRangement.Probables,
+                _ => throw new SaisieInvalideException("Choisir le rangement automatique : aucun, seulement les mails sûrs, ou les mails probables aussi.", "rangementAuto"),
+            },
+            IgnorerReponsesAutomatiques = s.IgnorerReponsesAutomatiques,
         };
         entrepot.Enregistrer(profil);
         Modifie(null);

@@ -70,7 +70,7 @@ public sealed record ImportVue(string Id, string Date, string NomFichier, string
 
 public sealed record AbsenceVue(string Id, string Debut, string Fin, string Type, bool DebutApresMidi, bool FinMidi, string Libelle);
 
-public sealed record ReglagesVue(string Nom, IReadOnlyList<string> Adresses, bool LundiPentecoteTravaille, bool FeriesAlsaceMoselle, IReadOnlyList<AbsenceVue> Absences, string NomFacturation);
+public sealed record ReglagesVue(string Nom, IReadOnlyList<string> Adresses, bool LundiPentecoteTravaille, bool FeriesAlsaceMoselle, IReadOnlyList<AbsenceVue> Absences, string NomFacturation, string RangementAuto, bool IgnorerReponsesAutomatiques);
 
 public sealed record ProjetListeVue(string Id, string Nom, string Client, string Statut, string Mode);
 
@@ -194,7 +194,8 @@ public sealed class ServiceVues(IEntrepot entrepot, IHorloge horloge, ServiceTab
                     i.NomFichier, i.CompteRendu, i.Etat == EtatImport.Annule,
                     i.Etat == EtatImport.Actif && horloge.Maintenant - i.Date <= ServiceBoiteEntree.DureeAnnulationImport)).ToList(),
             new ReglagesVue(profil.Nom, profil.Adresses, profil.LundiPentecoteTravaille, profil.FeriesAlsaceMoselle,
-                entrepot.Lister<Absence>().OrderBy(a => a.Debut).Select(a => Absence(a, calendrier)).ToList(), profil.NomFacturation),
+                entrepot.Lister<Absence>().OrderBy(a => a.Debut).Select(a => Absence(a, calendrier)).ToList(), profil.NomFacturation,
+                profil.RangementAuto.ToString().ToLowerInvariant(), profil.IgnorerReponsesAutomatiques),
             Methodes.Toutes.Select(m => new MethodeVue(m.Nom, m.Phase == 1, m.Phase == 1 ? "" : $"Disponible en phase {m.Phase}")).ToList());
     }
 

@@ -50,12 +50,13 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
     /// fait : ni tâche ni attente n'est créée, pour qu'une archive de plusieurs années ne remplisse pas les listes du jour.
     /// Annulable en bloc avec <see cref="AnnulerRangementAutomatique"/>.
     /// </summary>
-    public ResultatRangement RangerLesSurs(Guid? importId = null)
+    public ResultatRangement RangerLesSurs(Guid? importId = null, NiveauRangement? niveau = null)
     {
         var parProjet = new Dictionary<Guid, int>();
+        var retenu = niveau ?? NiveauDuProfil();
         entrepot.EnTransaction(() =>
         {
-            foreach (var element in AValider().Where(e => (importId is null || e.ImportId == importId) && EstSur(e)).ToList())
+            foreach (var element in AValider().Where(e => (importId is null || e.ImportId == importId) && EstSur(e, retenu)).ToList())
             {
                 var projetId = element.Proposition.ProjetId!.Value;
                 ValiderSansAnnoncer(element.Id, projetId, new ChoixValidation(new HashSet<int>(), false), automatique: true);
@@ -82,7 +83,49 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
     }
 
     /// <summary>Nombre de mails à valider que <see cref="RangerLesSurs"/> rangerait.</summary>
-    public int NombreDeSurs() => AValider().Count(EstSur);
+    public int NombreDeSurs() => AValider().Count(e => EstSur(e, NiveauDuProfil()));
+
+    /// <summary>
+    /// Rangement automatique d'un import selon le réglage du profil (décision A54) : mails sûrs et probables rangés,
+    /// réponses automatiques ignorées. Appelé après chaque import ; sans effet si le réglage est « aucun ».
+    /// </summary>
+    public (int Ranges, int Ignores) AppliquerAuto(Guid importId)
+    {
+        var profil = entrepot.Lire<Profil>(Profil.IdUnique) ?? new Profil();
+        var ignores = 0;
+        if (profil.IgnorerReponsesAutomatiques)
+        {
+            entrepot.EnTransaction(() =>
+            {
+                foreach (var e in AValider().Where(e => e.ImportId == importId && e.Contenu is { Source: TypeSource.Mail, ReponseAutomatique: true }).ToList())
+                {
+                    entrepot.Enregistrer(e with { Etat = EtatElement.Ignore, TraiteLe = horloge.Maintenant, Effets = [] });
+                    ignores++;
+                }
+            });
+        }
+
+        var ranges = profil.RangementAuto == NiveauRangement.Aucun ? 0 : RangerLesSurs(importId, profil.RangementAuto).Ranges;
+        if (ignores > 0)
+        {
+            bus.Publier(new ElementTraite(Guid.Empty));
+        }
+
+        return (ranges, ignores);
+    }
+
+    /// <summary>Corrections de l'utilisateur sur les classements qu'il a validés lui-même (CDC §12 : suivi du taux de corrections).</summary>
+    public (int Valides, int Corriges) TauxDeCorrections()
+    {
+        var valides = entrepot.Lister<ElementBoite>().Where(e => e.Etat == EtatElement.Valide && !e.RangeAutomatiquement && e.Proposition.ProjetId is not null).ToList();
+        return (valides.Count, valides.Count(e => e.ProjetRetenu != e.Proposition.ProjetId));
+    }
+
+    private NiveauRangement NiveauDuProfil()
+    {
+        var niveau = (entrepot.Lire<Profil>(Profil.IdUnique) ?? new Profil()).RangementAuto;
+        return niveau == NiveauRangement.Aucun ? NiveauRangement.Surs : niveau;   // le bouton « Ranger » reste utilisable
+    }
 
     /// <summary>Remet dans la boîte d'entrée tout ce qui a été rangé automatiquement (d'un import, ou de tous).</summary>
     public ResultatTraitement AnnulerRangementAutomatique(Guid? importId = null)
@@ -109,7 +152,7 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
             : $"{remis} {Formats.Accorder(remis, "mail remis", "mails remis")} dans la boîte d'entrée.");
     }
 
-    private static bool EstSur(ElementBoite e) => Classement.EstSure(e.Proposition, e.Contenu);
+    private static bool EstSur(ElementBoite e, NiveauRangement niveau) => Classement.EstSure(e.Proposition, e.Contenu, niveau);
 
     private ResultatTraitement ValiderSansAnnoncer(Guid elementId, Guid projetId, ChoixValidation choix, bool automatique)
     {

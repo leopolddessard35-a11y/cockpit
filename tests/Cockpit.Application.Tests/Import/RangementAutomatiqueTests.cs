@@ -12,6 +12,9 @@ public sealed class RangementAutomatiqueTests : IDisposable
 {
     private readonly Banc _banc = new();
 
+    public RangementAutomatiqueTests() =>
+        _banc.Base.Entrepot.Enregistrer(_banc.Base.Entrepot.Lire<Profil>(Profil.IdUnique)! with { RangementAuto = NiveauRangement.Surs });
+
     public void Dispose() => _banc.Dispose();
 
     private static (ContenuImporte, IReadOnlyDictionary<string, byte[]>) Mail(int k, string objet, string de = "helene.brun@cordier-logistique.example") =>
@@ -149,5 +152,48 @@ public sealed class RangementAutomatiqueTests : IDisposable
 
         Assert.Equal((1, 0), (avant.Surs, avant.RangesAutomatiquement));
         Assert.Equal((0, 1), (apres.Surs, apres.RangesAutomatiquement));
+    }
+
+    [Fact]
+    public void A_l_import_range_selon_le_reglage_et_ignore_les_reponses_automatiques()
+    {
+        _banc.Base.Entrepot.Enregistrer(_banc.Base.Entrepot.Lire<Profil>(Profil.IdUnique)! with { RangementAuto = NiveauRangement.Probables });
+        var compte = Archive(
+            Mail(1, "[Portail Fournisseurs] Sûr"),
+            Mail(2, "Question sans crochets"),                               // domaine du client : probable
+            Mail(3, "Absence", "inconnu@autre.example") with { Item1 = Mail(3, "Absence").Item1 with { ReponseAutomatique = true } });
+
+        var (ranges, ignores) = _banc.Boite.AppliquerAuto(compte.ImportId);
+
+        Assert.Equal((2, 1), (ranges, ignores));
+        Assert.Empty(_banc.Boite.AValider());
+    }
+
+    [Fact]
+    public void Le_reglage_surs_seulement_laisse_les_probables_a_valider_et_aucun_ne_range_rien()
+    {
+        var profil = _banc.Base.Entrepot.Lire<Profil>(Profil.IdUnique)!;
+        _banc.Base.Entrepot.Enregistrer(profil with { RangementAuto = NiveauRangement.Surs });
+        var compte = Archive(Mail(1, "[Portail Fournisseurs] Sûr"), Mail(2, "Question sans crochets"));
+
+        Assert.Equal(1, _banc.Boite.AppliquerAuto(compte.ImportId).Ranges);
+        Assert.Single(_banc.Boite.AValider());
+
+        _banc.Base.Entrepot.Enregistrer(profil with { RangementAuto = NiveauRangement.Aucun });
+        Assert.Equal(0, _banc.Boite.AppliquerAuto(compte.ImportId).Ranges);
+        Assert.Single(_banc.Boite.AValider());
+    }
+
+    [Fact]
+    public void Calcule_le_taux_de_corrections_des_classements_faits_a_la_main()
+    {
+        var compte = Archive(Mail(1, "Question A"), Mail(2, "Question B"), Mail(3, "Question C"), Mail(4, "Question D"));
+        var elements = _banc.Boite.AValider();
+        _banc.Boite.Valider(elements[0].Id, _banc.Portail.Id);
+        _banc.Boite.Valider(elements[1].Id, _banc.Portail.Id);
+        _banc.Boite.Valider(elements[2].Id, _banc.Portail.Id);
+        _banc.Boite.Valider(elements[3].Id, _banc.Commandes.Id);   // proposition changée
+
+        Assert.Equal((4, 1), _banc.Boite.TauxDeCorrections());
     }
 }

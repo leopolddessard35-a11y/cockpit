@@ -197,7 +197,7 @@ Lancer l'application Windows depuis les sources (sur Windows, après `npm run bu
 - **Design en verre façon macOS 27** (décision A36) : tuiles translucides, barre latérale flottante, onglets segmentés, thèmes clair et sombre, replis opaques (réglage « moins de transparence », contraste élevé), contraste AA vérifié par test. Vocabulaire de l'utilisateur : MEP, PV, devis, avenant ; exports Jira reconnus (A34).
 - **Modules et mode** (décision A32) : un projet par client, découpé en modules (AMS et PIFI pour ACF), mode Run ou Build ; filtre par module dans la fiche ; données de démonstration sur les 8 clients AidPortfolio (A33, A40).
 - **Projets en run** (décisions A28 à A31) : tâches en retard prises en compte dans la santé (orange, rouge si prioritaire, réglable par projet) ; export de tickets (GLPI, Jira, ServiceNow…) importé en tâches, mises à jour au réimport.
-- **Tests** : 493 tests .NET (282 domaine, 53 infrastructure, 125 application, 33 hôte) et 124 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
+- **Tests** : 499 tests .NET (284 domaine, 53 infrastructure, 128 application, 34 hôte) et 124 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
 
 - **Écrans de saisie** : fiche projet (vue d'ensemble, planning des jalons et livraisons, to-dos avec saisie rapide, budget par lot d'évolutions et avenants, échanges), création et modification de projet (méthode, statut, seuils de santé, mots-clés d'import, lien Claude), réglages (profil et adresses, calendrier et congés avec demi-journées, clients, projets terminés ou archivés, règles de classement, journal des imports annulables), recherche plein texte dans la palette Ctrl+K. Une échéance posée un jour non ouvré est signalée avec le jour ouvré précédent à proposer (CDC §16). Les erreurs s'affichent sous le champ concerné ; les suppressions sont annulables.
 
@@ -205,13 +205,15 @@ Lancer l'application Windows depuis les sources (sur Windows, après `npm run bu
 
 - **Initialisation des devis et des PV** (A53) : Livraisons > « Initialiser les devis et PV » lit le fichier de suivi partagé (.xlsx), reprend à partir d'une date (août 2024 par défaut) les devis et PV de vos clients, crée les projets manquants, relie les PV à leur devis et annule tout d'un geste.
 
+- **Pré-filtrage automatique des mails** (A54) : réglage « Rangement automatique à l'import » (sûrs et probables par défaut) ; réponses automatiques ignorées ; taux de corrections affiché.
+
 ### Reste à faire en phase 1
 Moteur, interface, hôte Windows, imports (dont .pst) et sauvegardes sont faits. Il manque, par rapport au cahier des charges :
 - **Dossier de dépôt surveillé** (mails déposés dans un dossier, importés d'eux-mêmes).
 - **Raccourci global Ctrl+Alt+N** (saisie rapide depuis n'importe quelle application ; la saisie rapide existe dans la fenêtre).
 - **Verrouillage après inactivité.**
 - **Restauration guidée d'une sauvegarde** : le moteur sait restaurer (testé), il n'y a pas encore d'écran.
-- **Mesures prévues par le cahier des charges** : temps d'import et taux de corrections du classement.
+- **Mesure du temps d'import** (le taux de corrections est fait).
 - **Contacts** par client : l'entité existe, sans écran de saisie.
 - **Export CSV des enveloppes** : copié dans le presse-papiers, pas encore écrit dans un fichier.
 - Finitions : effet Mica de Windows 11.

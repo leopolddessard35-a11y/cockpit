@@ -255,6 +255,13 @@ export function BoiteEntree(props: {
         </>
       )}
 
+      {vue.classes > 0 && (
+        <p className="t4" role="note">
+          Taux de corrections : {Math.round((vue.corriges / vue.classes) * 100)} % ({vue.corriges} projet{vue.corriges > 1 ? "s" : ""} changé{vue.corriges > 1 ? "s" : ""} sur {vue.classes} classements validés à la main).
+          {vue.classes >= 20 && vue.corriges / vue.classes > 0.2 ? " Les propositions se trompent souvent : ajouter le nom du projet entre crochets, ou des mots-clés, dans les projets." : ""}
+        </p>
+      )}
+
       {props.traites > 0 && (
         <div className="banner">
           <span className="t4">

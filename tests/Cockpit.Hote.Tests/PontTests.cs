@@ -347,6 +347,7 @@ public sealed class RangementPontTests : IDisposable
     {
         var client = (await _p.Executer(new { type = "client.enregistrer", saisie = new { id = (string?)null, nom = "RSF", domaines = Array.Empty<string>(), poids = 3, delaiRelance = 3 } }))["resultat"]!["id"]!.GetValue<string>();
         await _p.Executer(new { type = "projet.enregistrer", saisie = new { id = (string?)null, nom = "RSF", clientId = client, methode = "Libre", mode = "run", modules = Array.Empty<string>(), statut = "actif", budgetInitial = 0, motsCles = Array.Empty<string>(), lienClaude = (string?)null, seuilAlerte = 85, seuilCritique = 100, joursEcheanceProche = 5, tachesEnRetard = true } });
+        await _p.Executer(new { type = "reglages.enregistrer", saisie = new { nom = "Léopold", adresses = new[] { "moi@aidimpact.example" }, lundiPentecoteTravaille = false, feriesAlsaceMoselle = false, nomFacturation = "", rangementAuto = "aucun", ignorerReponsesAutomatiques = true } });
         var eml = "From: Contact <contact@rsf.example>\r\nTo: moi@aidimpact.example\r\nSubject: RE: [rsf] Point du lundi\r\nMessage-ID: <a1@rsf.example>\r\nDate: Mon, 30 Nov 2026 09:00:00 +0100\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nBonjour, voici le point.\r\n";
         var depose = new[] { new { nom = "point.eml", contenuBase64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(eml)) } };
         await _p.Appeler("importerFichiers", new { fichiers = depose });
@@ -363,6 +364,39 @@ public sealed class RangementPontTests : IDisposable
         var annule = (await _p.Appeler("annulerRangementAuto"))["resultat"]!;
         Assert.Equal("1 mail remis dans la boîte d'entrée.", annule["message"]!.GetValue<string>());
         Assert.Single((await _p.Appeler("boite"))["resultat"]!["elements"]!.AsArray());
+    }
+}
+
+public sealed class RangementALImportTests : IDisposable
+{
+    private readonly Poste _p = new();
+
+    public void Dispose() => _p.Dispose();
+
+    private static object Depose(string objet, string id, string de = "contact@rsf.example", string extra = "") => new
+    {
+        fichiers = new[] { new { nom = $"{id}.eml", contenuBase64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(
+            $"From: Contact <{de}>\r\nTo: moi@aidimpact.example\r\nSubject: {objet}\r\nMessage-ID: <{id}@x.example>\r\nDate: Mon, 30 Nov 2026 09:00:00 +0100\r\n{extra}Content-Type: text/plain; charset=utf-8\r\n\r\nBonjour.\r\n")) } },
+    };
+
+    [Fact]
+    public async Task A_l_import_les_mails_surs_et_probables_sont_ranges_seuls_et_les_reponses_automatiques_ignorees()
+    {
+        var client = (await _p.Executer(new { type = "client.enregistrer", saisie = new { id = (string?)null, nom = "RSF", domaines = new[] { "rsf.example" }, poids = 3, delaiRelance = 3 } }))["resultat"]!["id"]!.GetValue<string>();
+        await _p.Executer(new { type = "projet.enregistrer", saisie = new { id = (string?)null, nom = "RSF", clientId = client, methode = "Libre", mode = "run", modules = Array.Empty<string>(), statut = "actif", budgetInitial = 0, motsCles = Array.Empty<string>(), lienClaude = (string?)null, seuilAlerte = 85, seuilCritique = 100, joursEcheanceProche = 5, tachesEnRetard = true } });
+
+        var sur = (await _p.Appeler("importerFichiers", Depose("[RSF] Point", "a1")))["resultat"]!;
+        var probable = (await _p.Appeler("importerFichiers", Depose("Une question", "a2")))["resultat"]!;
+        var inconnu = (await _p.Appeler("importerFichiers", Depose("Sans lien", "a3", de: "inconnu@autre.example")))["resultat"]!;
+        var absence = (await _p.Appeler("importerFichiers", Depose("Absence du bureau", "a4", extra: "Auto-Submitted: auto-replied\r\n")))["resultat"]!;
+
+        Assert.Contains("1 rangé automatiquement", sur["message"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains("1 rangé automatiquement", probable["message"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.DoesNotContain("rangé", inconnu["message"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains("réponse automatique ignorée", absence["message"]!.GetValue<string>(), StringComparison.Ordinal);
+        var boite = (await _p.Appeler("boite"))["resultat"]!;
+        Assert.Equal("Sans lien", Assert.Single(boite["elements"]!.AsArray())!["titre"]!.GetValue<string>());
+        Assert.Equal(0, boite["classes"]!.GetValue<int>());
     }
 }
 

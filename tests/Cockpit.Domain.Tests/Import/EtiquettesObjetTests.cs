@@ -88,4 +88,31 @@ public class EtiquettesObjetTests
         Assert.False(Classement.EstSure(proposition, Mail("[ACF] Budget") with { Source = TypeSource.Tableur }));
         Assert.False(Classement.EstSure(proposition with { Origine = OrigineProposition.MotCle }, Mail("[ACF] Point")));
     }
+
+    [Fact]
+    public void Les_niveaux_de_rangement_distinguent_surs_et_probables()
+    {
+        var c = Mail("Point");
+        Proposition P(OrigineProposition o) => new(Acf, "x", o);
+
+        Assert.True(Classement.EstSure(P(OrigineProposition.Crochets), c, NiveauRangement.Surs));
+        Assert.False(Classement.EstSure(P(OrigineProposition.Fil), c, NiveauRangement.Surs));
+        Assert.True(Classement.EstSure(P(OrigineProposition.Fil), c, NiveauRangement.Probables));
+        Assert.True(Classement.EstSure(P(OrigineProposition.Regle), c, NiveauRangement.Probables));
+        Assert.True(Classement.EstSure(P(OrigineProposition.DomaineClient), c, NiveauRangement.Probables));
+        Assert.False(Classement.EstSure(P(OrigineProposition.MotCle), c, NiveauRangement.Probables));      // trop incertain
+        Assert.False(Classement.EstSure(P(OrigineProposition.DomaineAmbigu), c, NiveauRangement.Probables));
+        Assert.False(Classement.EstSure(P(OrigineProposition.Crochets), c, NiveauRangement.Aucun));
+    }
+
+    [Fact]
+    public void Un_client_a_plusieurs_projets_sans_mot_cle_est_ambigu()
+    {
+        var a = new ProjetClassable(Guid.NewGuid(), "Alpha", ["double.example"], []);
+        var b = new ProjetClassable(Guid.NewGuid(), "Beta", ["double.example"], []);
+
+        var p = Classement.Proposer(Mail("Bonjour") with { De = new Adresse("", "x@double.example") }, new ContexteClassement { Projets = [a, b] });
+
+        Assert.Equal(OrigineProposition.DomaineAmbigu, p.Origine);
+    }
 }

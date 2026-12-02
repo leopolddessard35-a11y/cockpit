@@ -98,7 +98,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
     id: a.id, projetId: a.projetId, titre: a.titre, type: a.type, echeance: a.echeance, priorite: a.prioritaire ? "haute" : "normale", faite: false,
     reference: a.reference, statut: a.reference ? "En cours" : null, module: a.module,
   }));
-  const reglages = { nom: "Léopold", adresses: ["leopold@cabinet-conseil.example"], lundiPentecoteTravaille: false, feriesAlsaceMoselle: false, nomFacturation: "Julie" };
+  const reglages = { nom: "Léopold", adresses: ["leopold@cabinet-conseil.example"], lundiPentecoteTravaille: false, feriesAlsaceMoselle: false, nomFacturation: "Julie", rangementAuto: "probables" as "aucun" | "surs" | "probables", ignorerReponsesAutomatiques: true };
   const absences: AbsenceFiche[] = [{ id: "ab1", debut: "2026-12-28", fin: "2026-12-31", type: "conge", debutApresMidi: false, finMidi: false, libelle: "Congé du 28/12 au 31/12 (4 jours ouvrés)" }];
   const regles: RegleFiche[] = [{ id: "r-1", type: "expediteur", valeur: "controle.gestion@acf.example", projetId: "p1", projet: "", libelle: "" }];
   const imports: ImportFiche[] = [
@@ -266,7 +266,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
       const restants = BOITE.filter((b) => !traites.includes(b.element.id));
       return attendre({
         elements: restants.map((b) => b.element), projets: liste,
-        surs: restants.filter(estSur).length, rangesAutomatiquement: rangesAuto.length,
+        surs: restants.filter(estSur).length, rangesAutomatiquement: rangesAuto.length, classes: traites.length - rangesAuto.length, corriges: 0,
       });
     },
     async analyserSuivi(nom, _contenu, depuis) {
@@ -600,7 +600,7 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
           const adresses = s.adresses.map((a) => a.trim().toLowerCase()).filter(Boolean);
           const invalide = adresses.find((a) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a));
           if (invalide) throw new ErreurSaisie(`« ${invalide} » n'est pas une adresse de messagerie complète. Saisir par exemple « prenom.nom@entreprise.fr ».`, "adresses");
-          Object.assign(reglages, { nom: s.nom.trim(), adresses: [...new Set(adresses)], lundiPentecoteTravaille: s.lundiPentecoteTravaille, feriesAlsaceMoselle: s.feriesAlsaceMoselle, nomFacturation: s.nomFacturation.trim() });
+          Object.assign(reglages, { nom: s.nom.trim(), adresses: [...new Set(adresses)], lundiPentecoteTravaille: s.lundiPentecoteTravaille, feriesAlsaceMoselle: s.feriesAlsaceMoselle, nomFacturation: s.nomFacturation.trim(), rangementAuto: s.rangementAuto, ignorerReponsesAutomatiques: s.ignorerReponsesAutomatiques });
           modifie(null);
           return ok("Réglages enregistrés.");
         }

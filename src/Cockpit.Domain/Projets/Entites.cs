@@ -296,6 +296,12 @@ public sealed record Profil : IEntite
 
     /// <summary>Collègue à prévenir pour facturer une fois le PV signé (« Julie »), cité dans les rappels (décision A49).</summary>
     public string NomFacturation { get; init; } = "";
+
+    /// <summary>Jusqu'où les mails sont rangés sans validation à l'import (décision A54).</summary>
+    public NiveauRangement RangementAuto { get; init; } = NiveauRangement.Probables;
+
+    /// <summary>Les réponses automatiques (absence, accusé de réception) sont ignorées à l'import.</summary>
+    public bool IgnorerReponsesAutomatiques { get; init; } = true;
 }
 
 /// <summary>Préréglages de méthode (CDC §17). En phase 1, seul « Libre » est actif.</summary>

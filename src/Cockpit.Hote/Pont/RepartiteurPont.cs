@@ -214,13 +214,20 @@ public sealed class RepartiteurPont : IDisposable
                 Evenement?.Invoke(new JsonObject { ["evenement"] = new JsonObject { ["type"] = "import.progression", ["fait"] = fait, ["total"] = total } }.ToJsonString(Json));
             }
         }, new OptionsImport(ignorerSansProjet));
-        var rangement = rangerAuto ? _ctx.Boite.RangerLesSurs(compte.ImportId) : null;
+        var auto = rangerAuto ? _ctx.Boite.AppliquerAuto(compte.ImportId) : (Ranges: 0, Ignores: 0);
+        if (rangerAuto && auto.Ranges == 0 && (_ctx.Entrepot.Lire<Cockpit.Domain.Projets.Profil>(Cockpit.Domain.Projets.Profil.IdUnique) ?? new Cockpit.Domain.Projets.Profil()).RangementAuto == Cockpit.Domain.Import.NiveauRangement.Aucun)
+        {
+            auto = (_ctx.Boite.RangerLesSurs(compte.ImportId, Cockpit.Domain.Import.NiveauRangement.Surs).Ranges, auto.Ignores);   // la case cochée vaut demande explicite
+        }
+
+        var rangement = rangerAuto ? new ResultatRangement(auto.Ranges, [], "") : null;
         var ecartes = compte.Ecartes > 0 ? $", {compte.Ecartes} {Formats.Accorder(compte.Ecartes, "écarté (aucun projet entre crochets)", "écartés (aucun projet entre crochets)")}" : "";
         var aValider = compte.Nouveaux - (rangement?.Ranges ?? 0);
         return new
         {
             message = $"{compte.Nouveaux} {Formats.Accorder(compte.Nouveaux, "nouveau", "nouveaux")}, {compte.Doublons} {Formats.Accorder(compte.Doublons, "doublon", "doublons")}{ecartes}" +
-                (rangement is { Ranges: > 0 } ? $" · {rangement.Ranges} rangés automatiquement, {aValider} à valider" : ""),
+                (rangement is { Ranges: > 0 } ? $" · {rangement.Ranges} rangés automatiquement, {aValider - auto.Ignores} à valider" : "") +
+                (auto.Ignores > 0 ? $" · {auto.Ignores} réponses automatiques ignorées" : ""),
             ranges = rangement?.Ranges ?? 0,
             ecartes = compte.Ecartes,
             erreurs = erreurs.Take(20).Concat(erreurs.Count > 20 ? [$"… et {erreurs.Count - 20} autres messages ignorés."] : []).ToList(),
@@ -240,11 +247,16 @@ public sealed class RepartiteurPont : IDisposable
     {
         var comptes = new List<CompteRenduImport>();
         var erreurs = new List<string>();
+        int ranges = 0, ignores = 0;
         foreach (var f in fichiers)
         {
             try
             {
-                comptes.Add(await _ctx.Import.ImporterFichierAsync(f.Nom, Convert.FromBase64String(f.ContenuBase64)).ConfigureAwait(false));
+                var compte = await _ctx.Import.ImporterFichierAsync(f.Nom, Convert.FromBase64String(f.ContenuBase64)).ConfigureAwait(false);
+                comptes.Add(compte);
+                var auto = _ctx.Boite.AppliquerAuto(compte.ImportId);
+                ranges += auto.Ranges;
+                ignores += auto.Ignores;
             }
             catch (LectureImpossibleException e)
             {
@@ -256,16 +268,18 @@ public sealed class RepartiteurPont : IDisposable
             }
         }
 
-        return Compte(comptes, erreurs);
+        return Compte(comptes, erreurs, ranges, ignores);
     }
 
-    private static object Compte(IReadOnlyList<CompteRenduImport> comptes, List<string> erreurs)
+    private static object Compte(IReadOnlyList<CompteRenduImport> comptes, List<string> erreurs, int ranges = 0, int ignores = 0)
     {
         var nouveaux = comptes.Sum(c => c.Nouveaux);
         var doublons = comptes.Sum(c => c.Doublons);
         var message = comptes.Count == 0
             ? "Aucun fichier importé."
-            : $"{nouveaux} {Formats.Accorder(nouveaux, "nouveau", "nouveaux")}, {doublons} {Formats.Accorder(doublons, "doublon", "doublons")}";
+            : $"{nouveaux} {Formats.Accorder(nouveaux, "nouveau", "nouveaux")}, {doublons} {Formats.Accorder(doublons, "doublon", "doublons")}" +
+              (ranges > 0 ? $" · {ranges} {Formats.Accorder(ranges, "rangé automatiquement", "rangés automatiquement")}" : "") +
+              (ignores > 0 ? $" · {ignores} {Formats.Accorder(ignores, "réponse automatique ignorée", "réponses automatiques ignorées")}" : "");
         return new { message, erreurs, nouveaux, doublons };
     }
 

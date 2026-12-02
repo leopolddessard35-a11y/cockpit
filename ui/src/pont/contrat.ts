@@ -177,6 +177,10 @@ export interface VueBoite {
   surs: number;
   /** Mails déjà rangés automatiquement, annulables en bloc. */
   rangesAutomatiquement: number;
+  /** Classements validés à la main, pour le taux de corrections. */
+  classes: number;
+  /** Parmi eux, ceux où le projet proposé a été changé. */
+  corriges: number;
 }
 
 /** Ce que l'initialisation reprendrait, pour un projet. */
@@ -445,6 +449,10 @@ export interface Reglages {
   absences: AbsenceFiche[];
   /** Collègue à prévenir pour facturer une fois le PV signé (« Julie »). */
   nomFacturation: string;
+  /** « aucun », « surs » ou « probables » : jusqu'où les mails sont rangés sans validation à l'import. */
+  rangementAuto: "aucun" | "surs" | "probables";
+  /** Les réponses automatiques sont ignorées à l'import. */
+  ignorerReponsesAutomatiques: boolean;
 }
 
 export interface ProjetListe {
@@ -599,6 +607,10 @@ export interface SaisieReglages {
   lundiPentecoteTravaille: boolean;
   feriesAlsaceMoselle: boolean;
   nomFacturation: string;
+  /** « aucun », « surs » ou « probables » : jusqu'où les mails sont rangés sans validation à l'import. */
+  rangementAuto: "aucun" | "surs" | "probables";
+  /** Les réponses automatiques sont ignorées à l'import. */
+  ignorerReponsesAutomatiques: boolean;
 }
 
 export interface SaisieAbsence {

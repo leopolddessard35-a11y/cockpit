@@ -358,6 +358,8 @@ export function FormulaireProfil(props: Commun & { reglages: Reglages }) {
   const [pentecote, setPentecote] = useState(r.lundiPentecoteTravaille);
   const [alsace, setAlsace] = useState(r.feriesAlsaceMoselle);
   const [facturation, setFacturation] = useState(r.nomFacturation);
+  const [rangement, setRangement] = useState<string>(r.rangementAuto);
+  const [ignorerAuto, setIgnorerAuto] = useState(r.ignorerReponsesAutomatiques);
   return (
     <PanneauFormulaire
       titre="Modifier le profil et le calendrier"
@@ -365,13 +367,21 @@ export function FormulaireProfil(props: Commun & { reglages: Reglages }) {
       apresEnregistrement={props.termine}
       enregistrer={() => props.pont.executer({
         type: "reglages.enregistrer",
-        saisie: { nom, adresses: adresses.split(/[,;\s]+/).filter(Boolean), lundiPentecoteTravaille: pentecote, feriesAlsaceMoselle: alsace, nomFacturation: facturation },
+        saisie: { nom, adresses: adresses.split(/[,;\s]+/).filter(Boolean), lundiPentecoteTravaille: pentecote, feriesAlsaceMoselle: alsace, nomFacturation: facturation, rangementAuto: rangement as Reglages["rangementAuto"], ignorerReponsesAutomatiques: ignorerAuto },
       })}
     >
       <ChampTexte id="profil-nom" champ="nom" libelle="Votre nom (signature des brouillons)" info="Étape 1 : sert à signer les brouillons de relance." valeur={nom} changer={setNom} />
       <ChampTexte id="profil-adresses" champ="adresses" libelle="Vos adresses d'expédition" info="Étape 1, la plus importante : toutes vos adresses professionnelles. Elles permettent de distinguer vos mails envoyés de vos mails reçus." valeur={adresses} changer={setAdresses}
         aide="Elles distinguent vos mails envoyés des mails reçus, et vos collègues des clients." />
       <ChampTexte id="profil-facturation" champ="nomFacturation" libelle="Collègue qui facture (prénom)" info="Quand un PV est signé, Cockpit vous rappelle de lui dire de facturer, et prépare le message. Laisser vide si vous facturez vous-même." valeur={facturation} changer={setFacturation} aide="Par exemple : Julie" />
+      <ChampChoix id="profil-rangement" champ="rangementAuto" libelle="Rangement automatique des mails à l'import" valeur={rangement} changer={setRangement}
+        info="Pour ne pas valider des milliers de mails un par un. « Sûrs » : le nom du projet est entre crochets dans l'objet, par exemple [ACF]. « Sûrs et probables » : s'y ajoutent les mails d'un fil déjà classé, d'une règle apprise ou du domaine d'un client à un seul projet. Le rangement classe sans créer ni tâche ni attente, et s'annule en bloc."
+        options={[
+          { valeur: "probables", libelle: "Sûrs et probables (recommandé)" },
+          { valeur: "surs", libelle: "Sûrs seulement : projet entre crochets" },
+          { valeur: "aucun", libelle: "Aucun : tout valider à la main" },
+        ]} />
+      <CaseACocher id="profil-reponses-auto" libelle="Ignorer les réponses automatiques" aide="absence du bureau, accusé de réception" coche={ignorerAuto} changer={setIgnorerAuto} />
       <CaseACocher id="profil-pentecote" libelle="Lundi de Pentecôte travaillé" aide="journée de solidarité" coche={pentecote} changer={setPentecote} />
       <CaseACocher id="profil-alsace" libelle="Jours fériés d'Alsace-Moselle" aide="vendredi saint et 26 décembre" coche={alsace} changer={setAlsace} />
     </PanneauFormulaire>

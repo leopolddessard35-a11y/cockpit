@@ -26,8 +26,10 @@ public sealed record ElementBoiteVue(
 public sealed record ProjetChoixVue(string Id, string Nom);
 
 /// <param name="Surs">Mails à valider dont le projet est nommé entre crochets dans l'objet : rangeables d'un coup.</param>
+/// <param name="Classes">Classements validés à la main, pour le taux de corrections.</param>
+/// <param name="Corriges">Parmi eux, ceux où le projet proposé a été changé.</param>
 /// <param name="RangesAutomatiquement">Mails déjà rangés automatiquement, annulables en bloc.</param>
-public sealed record VueBoite(IReadOnlyList<ElementBoiteVue> Elements, IReadOnlyList<ProjetChoixVue> Projets, int Surs, int RangesAutomatiquement);
+public sealed record VueBoite(IReadOnlyList<ElementBoiteVue> Elements, IReadOnlyList<ProjetChoixVue> Projets, int Surs, int RangesAutomatiquement, int Classes, int Corriges);
 
 /// <summary>Mise en forme de la boîte d'entrée pour l'interface (CDC §3, maquette « Boîte d'entrée »).</summary>
 public static class VueBoiteEntree
@@ -45,7 +47,8 @@ public static class VueBoiteEntree
             .ToList();
         var aValider = boite.AValider();
         return new VueBoite(aValider.Select(e => Element(e, horloge)).ToList(), projets, boite.NombreDeSurs(),
-            entrepot.Lister<ElementBoite>().Count(e => e.Etat == EtatElement.Valide && e.RangeAutomatiquement));
+            entrepot.Lister<ElementBoite>().Count(e => e.Etat == EtatElement.Valide && e.RangeAutomatiquement),
+            boite.TauxDeCorrections().Valides, boite.TauxDeCorrections().Corriges);
     }
 
     public static ElementBoiteVue Element(ElementBoite e, IHorloge horloge)
