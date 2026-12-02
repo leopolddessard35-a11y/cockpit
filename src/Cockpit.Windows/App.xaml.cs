@@ -20,8 +20,15 @@ public partial class App : System.Windows.Application
         DispatcherUnhandledException += (_, ex) =>
         {
             Journaliser(emplacements, ex.Exception.ToString());
-            Afficher("Une erreur imprévue est survenue. Vos données sont intactes. Relancer Cockpit ; si cela se reproduit, joindre le fichier journal.log du dossier %LOCALAPPDATA%\\Cockpit à votre message.");
+            Afficher("Une erreur imprévue est survenue. Vos données sont intactes. Relancer Cockpit ; si cela se reproduit, joindre le fichier journal.log du dossier %LOCALAPPDATA%\\Cockpit à votre message." +
+                $"{Environment.NewLine}{Environment.NewLine}Détail technique : {ex.Exception.GetType().Name} : {Raccourcir(ex.Exception.Message)}");
             ex.Handled = true;
+            // Une panne avant l'affichage de la fenêtre laisserait un Cockpit.exe actif mais invisible, qui répondrait ensuite
+            // « Cockpit est déjà ouvert » : on s'arrête proprement.
+            if (MainWindow is null || !MainWindow.IsVisible)
+            {
+                Shutdown();
+            }
         };
 
         // Une panne hors du fil de l'interface (import en tâche de fond, par exemple) ne passe pas par le gestionnaire ci-dessus :
@@ -37,7 +44,8 @@ public partial class App : System.Windows.Application
         _instanceUnique = new Mutex(true, $"Cockpit-{Environment.UserName}", out var premiere);
         if (!premiere)
         {
-            Afficher("Cockpit est déjà ouvert. Le chercher dans la barre des tâches.");
+            Afficher("Cockpit est déjà ouvert (ou un Cockpit.exe est resté actif sans fenêtre). Le chercher dans la barre des tâches. " +
+                "S'il n'apparaît pas : Gestionnaire des tâches (Ctrl+Maj+Échap), onglet « Détails », terminer tous les « Cockpit.exe », puis relancer.");
             Shutdown();
             return;
         }
@@ -65,6 +73,15 @@ public partial class App : System.Windows.Application
         {
             // Message écrit pour l'utilisateur, avec l'action à faire ; rien n'est modifié sur le disque.
             Afficher(ex.Message);
+            Shutdown();
+            return;
+        }
+        catch (Exception ex)
+        {
+            // Toute autre panne au démarrage : on la consigne et on la dit, au lieu d'un message générique sans cause.
+            Journaliser(emplacements, "Démarrage impossible : " + ex);
+            Afficher($"Cockpit n'a pas pu démarrer. Vos données sont intactes.{Environment.NewLine}{Environment.NewLine}Détail technique : {ex.GetType().Name} : {Raccourcir(ex.Message)}" +
+                $"{Environment.NewLine}{Environment.NewLine}Si Cockpit a planté pendant un gros import, terminer les « Cockpit.exe » restés dans le Gestionnaire des tâches (onglet Détails), puis relancer. Le fichier journal.log du dossier %LOCALAPPDATA%\\Cockpit contient le détail.");
             Shutdown();
             return;
         }
@@ -100,6 +117,8 @@ public partial class App : System.Windows.Application
         (System.Reflection.Assembly.GetExecutingAssembly()
             .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "0.0.0").Split('+')[0];
+
+    private static string Raccourcir(string texte) => texte.Length <= 300 ? texte : texte[..300] + "…";
 
     internal static void Afficher(string message) =>
         MessageBox.Show(message, "Cockpit", MessageBoxButton.OK, MessageBoxImage.Information);
