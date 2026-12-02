@@ -5,6 +5,7 @@ using Cockpit.Application.Import;
 using Cockpit.Application.Ports;
 using Cockpit.Application.Saisie;
 using Cockpit.Domain.Commun;
+using Cockpit.Infrastructure.Lecture;
 
 namespace Cockpit.Hote.Pont;
 
@@ -20,13 +21,23 @@ public sealed class RepartiteurPont : IDisposable
     private readonly Action<string>? _journaliser;
     private readonly SemaphoreSlim _un = new(1, 1);
     private readonly IDisposable _abonnement;
+    private readonly Func<Task<string?>>? _choisirArchive;
+    private readonly HashSet<string> _archivesAutorisees = new(StringComparer.OrdinalIgnoreCase);
 
-    public RepartiteurPont(ContexteCockpit contexte, Action<string>? journaliser = null)
+    /// <param name="choisirArchive">Ouvre le sélecteur de fichier de Windows ; renvoie le chemin choisi, ou <c>null</c> si l'utilisateur annule.</param>
+    public RepartiteurPont(ContexteCockpit contexte, Action<string>? journaliser = null, Func<Task<string?>>? choisirArchive = null)
     {
+        _choisirArchive = choisirArchive;
         _ctx = contexte;
         _journaliser = journaliser;
         _abonnement = contexte.Bus.Abonner(SurEvenement);
     }
+
+    /// <summary>
+    /// Autorise la lecture d'une archive : seules les archives choisies par l'utilisateur dans le sélecteur de fichier
+    /// (ou déclarées ici, pour les tests) peuvent être lues, jamais un chemin quelconque envoyé par l'interface.
+    /// </summary>
+    public void AutoriserArchive(string chemin) => _archivesAutorisees.Add(Path.GetFullPath(chemin));
 
     /// <summary>Événement du bus à pousser vers l'interface, déjà en JSON.</summary>
     public event Action<string>? Evenement;
@@ -106,6 +117,11 @@ public sealed class RepartiteurPont : IDisposable
         {
             return Erreur(id, e.Message, e.Champ);
         }
+        catch (LectureImpossibleException e)
+        {
+            // Message écrit pour l'utilisateur, avec l'action à faire (« Le fichier est resté intact. Réessayer, ou l'ignorer »).
+            return Erreur(id, e.Message, null);
+        }
         catch (InvalidOperationException e)
         {
             // Messages écrits pour l'utilisateur (« Cet élément a déjà été traité. Actualiser… »).
@@ -144,11 +160,59 @@ public sealed class RepartiteurPont : IDisposable
             case "referentiel": return _ctx.Vues.Referentiel();
             case "rechercher": return _ctx.Vues.Rechercher(Lire<string>(p, "texte"));
             case "executer": return Executer(p["commande"] as JsonObject ?? throw new InvalidOperationException("Commande manquante."));
+            case "choisirArchive": return await ChoisirArchiveAsync().ConfigureAwait(false);
+            case "analyserArchive": return _ctx.Pst.Analyser(ArchiveAutorisee(Lire<string>(p, "chemin")));
+            case "importerArchive":
+                return ImporterArchive(ArchiveAutorisee(Lire<string>(p, "chemin")), Lire<List<string>>(p, "dossiers"),
+                    p["depuis"] is { } d && DateOnly.TryParse(d.GetValue<string>(), out var depuis) ? depuis : null, p["total"]?.GetValue<int>() ?? 0);
             case "reporterRelance" or "marquerRelanceRecue" or "annulerRelance":
                 throw new InvalidOperationException("Les relances arrivent en phase 3 : cette action n'est pas encore disponible.");
             default:
                 throw new InvalidOperationException($"Action « {methode} » inconnue. Mettre l'application à jour, puis réessayer.");
         }
+    }
+
+    private string ArchiveAutorisee(string chemin) =>
+        _archivesAutorisees.Contains(Path.GetFullPath(chemin))
+            ? chemin
+            : throw new InvalidOperationException("Cette archive n'a pas été choisie dans la fenêtre d'import. Choisir de nouveau l'archive Outlook.");
+
+    private async Task<object?> ChoisirArchiveAsync()
+    {
+        if (_choisirArchive is null)
+        {
+            throw new InvalidOperationException("Le choix d'une archive n'est pas disponible dans cette version de l'application.");
+        }
+
+        var chemin = await _choisirArchive().ConfigureAwait(false);
+        if (chemin is null)
+        {
+            return null;
+        }
+
+        AutoriserArchive(chemin);
+        return new { chemin, nom = Path.GetFileName(chemin) };
+    }
+
+    private object ImporterArchive(string chemin, List<string> dossiers, DateOnly? depuis, int total)
+    {
+        var erreurs = new List<string>();
+        var messages = _ctx.Pst.Lire(chemin, dossiers.ToHashSet(StringComparer.Ordinal), depuis, erreurs)
+            .Select(m => (m.Contenu, m.PiecesJointes));
+        var compte = _ctx.Import.ImporterArchive(Path.GetFileName(chemin), messages, fait =>
+        {
+            if (fait % 25 == 0)
+            {
+                Evenement?.Invoke(new JsonObject { ["evenement"] = new JsonObject { ["type"] = "import.progression", ["fait"] = fait, ["total"] = total } }.ToJsonString(Json));
+            }
+        });
+        return new
+        {
+            message = $"{compte.Nouveaux} {Formats.Accorder(compte.Nouveaux, "nouveau", "nouveaux")}, {compte.Doublons} {Formats.Accorder(compte.Doublons, "doublon", "doublons")}",
+            erreurs = erreurs.Take(20).Concat(erreurs.Count > 20 ? [$"… et {erreurs.Count - 20} autres messages ignorés."] : []).ToList(),
+            nouveaux = compte.Nouveaux,
+            doublons = compte.Doublons,
+        };
     }
 
     private static object Traitement(ResultatTraitement r) => new { r.Message, r.RegleCreee };

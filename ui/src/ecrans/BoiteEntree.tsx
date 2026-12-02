@@ -16,6 +16,7 @@ export function BoiteEntree(props: {
   vue: VueBoite;
   traites: number;
   importer: (fichiers: FileList | File[]) => void;
+  importerArchive: () => void;
   valider: (id: string, projetId: string, attente: boolean) => Promise<void>;
   ignorer: (id: string) => Promise<void>;
   annulerDernier: () => void;
@@ -105,10 +106,11 @@ export function BoiteEntree(props: {
       >
         <Icone nom="upload" className="ico-l" />
         <p className="t2">Déposer des mails, captures ou fichiers ici</p>
-        <p className="t4">Formats acceptés : .msg, .eml, .ics, .png, .jpg, .csv, .xlsx. Vous pouvez aussi importer un dossier entier, ou coller une capture ou un texte avec Ctrl+V.</p>
+        <p className="t4">Formats acceptés : .msg, .eml, .ics, .png, .jpg, .csv, .xlsx. Vous pouvez aussi importer un dossier entier, ou coller une capture ou un texte avec Ctrl+V. Une archive Outlook (.pst) s'importe par le bouton dédié.</p>
         <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", justifyContent: "center" }}>
           <button className="btn btn-primary" onClick={() => selecteur.current?.click()}>Importer</button>
           <button className="btn" onClick={() => selecteurDossier.current?.click()}>Importer un dossier</button>
+          <button className="btn" onClick={props.importerArchive}>Importer une archive Outlook (.pst)</button>
         </div>
         <input
           ref={selecteurDossier}

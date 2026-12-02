@@ -89,6 +89,13 @@ public partial class ContratInterfaceTests
     }
 
     [Fact]
+    public void Apercu_d_archive_outlook_a_les_memes_champs_des_deux_cotes()
+    {
+        Assert.Equal(ChampsTs("DossierArchive"), ChampsCs(new Cockpit.Infrastructure.Lecture.DossierPst("", "", 0, 0)));
+        Assert.Equal(ChampsTs("ApercuArchive"), ChampsCs(new Cockpit.Infrastructure.Lecture.ApercuPst("", 0, 0, [])));
+    }
+
+    [Fact]
     public void Boite_d_entree_a_les_memes_champs_des_deux_cotes()
     {
         var element = new ElementBoiteVue("", "Mail reçu", "", "", null, "", null, "", [], false, false, "");

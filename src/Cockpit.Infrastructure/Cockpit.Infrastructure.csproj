@@ -16,6 +16,8 @@
     <PackageReference Include="MsgReader" Version="6.2.1" />
     <PackageReference Include="Ical.Net" Version="5.2.4" />
     <PackageReference Include="ExcelDataReader" Version="3.9.0" />
+    <!-- Lecture locale des archives Outlook .pst et .ost, sans Office (licence MS-PL) : voir docs/decisions/0002-lecture-pst.md -->
+    <PackageReference Include="XstReader.Api" Version="1.0.6" />
   </ItemGroup>
 
   <ItemGroup>

@@ -66,13 +66,14 @@ Où sont les données (aucune ne quitte le poste) :
 
 ### Reprendre vos mails depuis Outlook
 
-Cockpit lit des fichiers `.msg` (Outlook classique) et `.eml` (nouvel Outlook), pas encore les archives `.pst`. Pour reprendre l'historique d'un client :
+**Une archive complète (.pst)** : dans Outlook classique, *Fichier, Ouvrir et exporter, Importer/Exporter, Exporter vers un fichier, Fichier de données Outlook (.pst)*, en cochant les dossiers voulus. Puis dans Cockpit, *Boîte d'entrée, Importer une archive Outlook (.pst)* : choisir le fichier, **cocher les dossiers d'un client**, fixer la date de départ (3 mois par défaut), importer. L'archive est lue sur votre PC, sans envoi ni copie ; l'import est annulable en bloc pendant 30 jours (Réglages, Imports). Le nouvel Outlook n'exporte pas de .pst : utiliser la méthode suivante.
 
-1. Dans Outlook, ouvrir le dossier du client, sélectionner les mails voulus (Ctrl+A pour tous).
+**Des mails choisis** (`.msg` pour Outlook classique, `.eml` pour le nouvel Outlook) :
+1. Dans Outlook, sélectionner les mails voulus (Ctrl+A pour tous les mails d'un dossier).
 2. Les **glisser vers un dossier de l'Explorateur Windows** (pas directement dans Cockpit) : Outlook y crée un fichier par mail.
-3. Dans Cockpit, **Boîte d'entrée, Importer un dossier**, puis choisir ce dossier. Les gros dossiers sont envoyés par lots, avec la progression.
+3. Dans Cockpit, *Boîte d'entrée, Importer un dossier*. Les gros dossiers partent par lots, avec la progression.
 
-Par prudence, importer **client par client et par période, environ 1 000 mails à la fois** : 1 000 mails s'importent en une dizaine de secondes, mais chacun est ensuite à valider dans la boîte d'entrée (Entrée accepte la proposition de projet). Un import peut être annulé en bloc pendant 30 jours (Réglages, Imports).
+Dans les deux cas, importer **client par client et par période** : chaque mail reste à valider dans la boîte d'entrée (Entrée accepte la proposition de projet), et 1 000 mails s'importent en quelques secondes.
 
 ### Logo et icône
 
@@ -196,7 +197,7 @@ Lancer l'application Windows depuis les sources (sur Windows, après `npm run bu
 - **Design en verre façon macOS 27** (décision A36) : tuiles translucides, barre latérale flottante, onglets segmentés, thèmes clair et sombre, replis opaques (réglage « moins de transparence », contraste élevé), contraste AA vérifié par test. Vocabulaire de l'utilisateur : MEP, PV, devis, avenant ; exports Jira reconnus (A34).
 - **Modules et mode** (décision A32) : un projet par client, découpé en modules (AMS et PIFI pour ACF), mode Run ou Build ; filtre par module dans la fiche ; données de démonstration sur les 8 clients AidPortfolio (A33, A40).
 - **Projets en run** (décisions A28 à A31) : tâches en retard prises en compte dans la santé (orange, rouge si prioritaire, réglable par projet) ; export de tickets (GLPI, Jira, ServiceNow…) importé en tâches, mises à jour au réimport.
-- **Tests** : 333 tests .NET (188 domaine, 45 infrastructure, 76 application, 24 hôte) et 70 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
+- **Tests** : 347 tests .NET (188 domaine, 49 infrastructure, 81 application, 29 hôte) et 74 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
 
 - **Écrans de saisie** : fiche projet (vue d'ensemble, planning des jalons et livraisons, to-dos avec saisie rapide, budget par lot d'évolutions et avenants, échanges), création et modification de projet (méthode, statut, seuils de santé, mots-clés d'import, lien Claude), réglages (profil et adresses, calendrier et congés avec demi-journées, clients, projets terminés ou archivés, règles de classement, journal des imports annulables), recherche plein texte dans la palette Ctrl+K. Une échéance posée un jour non ouvré est signalée avec le jour ouvré précédent à proposer (CDC §16). Les erreurs s'affichent sous le champ concerné ; les suppressions sont annulables.
 

@@ -460,6 +460,22 @@ export class ErreurSaisie extends Error {
   }
 }
 
+/** Dossier d'une archive Outlook (.pst), avec le nombre de messages qu'il contient directement. */
+export interface DossierArchive {
+  chemin: string;
+  nom: string;
+  profondeur: number;
+  messages: number;
+}
+
+/** Contenu d'une archive Outlook : les dossiers à cocher pour choisir ce qu'on importe. */
+export interface ApercuArchive {
+  nomFichier: string;
+  taille: number;
+  totalMessages: number;
+  dossiers: DossierArchive[];
+}
+
 /** Événements poussés par le bus de l'hôte : les vues se rafraîchissent sans rechargement (CDC §8). */
 export type Evenement =
   | { type: "actions.modifiees" }
@@ -468,7 +484,9 @@ export type Evenement =
   | { type: "boite.modifiee" }
   | { type: "donnees.modifiees"; projetId: string | null }
   /** 9 h un jour ouvré, si rien n'a été importé aujourd'hui. */
-  | { type: "rappel.import"; message: string };
+  | { type: "rappel.import"; message: string }
+  /** Avancement d'un gros import (archive Outlook) : messages traités sur le total estimé. */
+  | { type: "import.progression"; fait: number; total: number };
 
 export interface Pont {
   /** Nom de la source affiché en pied de barre latérale. */
@@ -483,6 +501,12 @@ export interface Pont {
   /** Importe des fichiers déposés ; renvoie « 12 nouveaux, 3 doublons » et les fichiers illisibles. */
   importerFichiers(fichiers: FichierDepose[]): Promise<{ message: string; erreurs: string[]; nouveaux?: number; doublons?: number }>;
   /** Importe un texte collé (Ctrl+V), découpé par message s'il vient de Teams. */
+  /** Ouvre le sélecteur de fichier de Windows pour une archive Outlook ; null si l'utilisateur annule. */
+  choisirArchive(): Promise<{ chemin: string; nom: string } | null>;
+  /** Dossiers de l'archive et nombre de messages, sans rien importer. */
+  analyserArchive(chemin: string): Promise<ApercuArchive>;
+  /** Importe les dossiers cochés, à partir d'une date : un seul import, annulable en bloc. */
+  importerArchive(chemin: string, dossiers: string[], depuis: DateIso | null, total: number): Promise<{ message: string; erreurs: string[]; nouveaux?: number; doublons?: number }>;
   importerTexte(texte: string): Promise<{ message: string; erreurs: string[] }>;
   validerElement(id: string, projetId: string, attente: boolean): Promise<ResultatTraitement>;
   ignorerElement(id: string): Promise<ResultatTraitement>;

@@ -61,16 +61,33 @@ public sealed class ServiceImport(
         return $"{tableau.Resume} Répartition : {string.Join(" ; ", lignes)}.";
     }
 
-    private CompteRenduImport Enregistrer(ResultatLecture lecture)
+    private CompteRenduImport Enregistrer(ResultatLecture lecture) =>
+        EnregistrerFlux(lecture.NomFichier, lecture.EmpreinteOriginal, lecture.Original, lecture.PiecesJointes,
+            lecture.Contenus.Select(c => (c, (IReadOnlyDictionary<string, byte[]>)new Dictionary<string, byte[]>())), null);
+
+    /// <summary>
+    /// Import d'une archive Outlook (.pst) : un seul import, annulable en bloc, quel que soit le nombre de messages (décision A48).
+    /// L'archive elle-même n'est pas copiée : un court descriptif tient lieu d'original. Les pièces jointes de chaque message
+    /// sont rangées dans le coffre chiffré au fil de l'eau. <paramref name="progression"/> reçoit le nombre de messages traités.
+    /// </summary>
+    public CompteRenduImport ImporterArchive(string nomArchive, IEnumerable<(ContenuImporte Contenu, IReadOnlyDictionary<string, byte[]> Pieces)> messages, Action<int>? progression = null)
     {
-        var import = new Domain.Import.Import { Date = horloge.Maintenant, NomFichier = lecture.NomFichier, EmpreinteOriginal = lecture.EmpreinteOriginal };
+        var descriptif = System.Text.Encoding.UTF8.GetBytes($"Archive Outlook « {nomArchive} » importée le {horloge.Maintenant:O}. L'archive n'est pas copiée dans Cockpit : elle reste où elle est.");
+        return EnregistrerFlux(nomArchive, Empreinte.DepuisOctets(descriptif), descriptif, new Dictionary<string, byte[]>(), messages, progression);
+    }
+
+    private CompteRenduImport EnregistrerFlux(
+        string nomFichier, string empreinteOriginal, byte[] original, IReadOnlyDictionary<string, byte[]> piecesJointes,
+        IEnumerable<(ContenuImporte Contenu, IReadOnlyDictionary<string, byte[]> Pieces)> flux, Action<int>? progression)
+    {
+        var import = new Domain.Import.Import { Date = horloge.Maintenant, NomFichier = nomFichier, EmpreinteOriginal = empreinteOriginal };
         var nouveaux = 0;
         var doublons = 0;
 
         entrepot.EnTransaction(() =>
         {
-            coffre.Deposer(lecture.Original);
-            foreach (var piece in lecture.PiecesJointes.Values)
+            coffre.Deposer(original);
+            foreach (var piece in piecesJointes.Values)
             {
                 coffre.Deposer(piece);
             }
@@ -97,8 +114,15 @@ public sealed class ServiceImport(
             var vus = new HashSet<string>();
             var cal = calendrier();
 
-            foreach (var contenu in lecture.Contenus)
+            var traites = 0;
+            foreach (var (contenu, piecesDuMessage) in flux)
             {
+                foreach (var piece in piecesDuMessage.Values)
+                {
+                    coffre.Deposer(piece);
+                }
+
+                progression?.Invoke(++traites);
                 var empreinte = Empreinte.Calculer(contenu);
                 if (!vus.Add(empreinte) || entrepot.ElementParEmpreinte(empreinte) is not null)
                 {
@@ -137,7 +161,7 @@ public sealed class ServiceImport(
                         ? contenu with { Tableau = InterpretationTableau.ReduireAuxTickets(complet) }
                         : contenu,
                     Empreinte = empreinte,
-                    EmpreinteOriginal = lecture.EmpreinteOriginal,
+                    EmpreinteOriginal = empreinteOriginal,
                     Sens = sens,
                     FilId = fil.FilId,
                     Proposition = proposition,

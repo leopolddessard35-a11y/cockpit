@@ -45,6 +45,7 @@ public sealed class ContexteCockpit : IDisposable
         Rappel = new RappelImport(Entrepot, horloge, Calendrier);
     }
 
+
     public Emplacements Emplacements { get; }
     public IHorloge Horloge { get; }
     public BusEvenements Bus { get; } = new();
@@ -60,6 +61,7 @@ public sealed class ContexteCockpit : IDisposable
     public ServiceImport Import { get; }
     public ServiceBoiteEntree Boite { get; }
     public RappelImport Rappel { get; }
+    public LecteurPst Pst { get; } = new();
 
     /// <exception cref="BaseIllisibleException">Clé incorrecte ou base abîmée.</exception>
     public static ContexteCockpit Ouvrir(Emplacements emplacements, byte[] cle, IHorloge? horloge = null, IReconnaissanceTexte? ocr = null) =>

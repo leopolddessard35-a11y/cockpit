@@ -413,3 +413,87 @@ public sealed class TicketsSupportTests : IDisposable
         Assert.Contains(taches, t => t.ReferenceExterne == "CMD-2" && !t.Faite);
     }
 }
+
+/// <summary>Import d'une archive Outlook : un seul import annulable, des milliers de messages, des pièces jointes au coffre (décision A48).</summary>
+public sealed class ImportArchiveTests : IDisposable
+{
+    private readonly Banc _banc = new();
+
+    public void Dispose() => _banc.Dispose();
+
+    private static (Domain.Import.ContenuImporte, IReadOnlyDictionary<string, byte[]>) Mail(int k, byte[]? piece = null)
+    {
+        var pieces = new Dictionary<string, byte[]>();
+        var jointes = new List<Domain.Import.PieceJointe>();
+        if (piece is not null)
+        {
+            var empreinte = Domain.Import.Empreinte.DepuisOctets(piece);
+            pieces[empreinte] = piece;
+            jointes.Add(new Domain.Import.PieceJointe("cahier.pdf", piece.Length, empreinte));
+        }
+
+        return (new Domain.Import.ContenuImporte
+        {
+            Source = Domain.Import.TypeSource.Mail,
+            NomFichier = "archive.pst › Boîte de réception/Cordier",
+            MessageId = $"<m{k}@cordier-logistique.example>",
+            De = new Domain.Import.Adresse("Hélène Brun", "helene.brun@cordier-logistique.example"),
+            A = [new Domain.Import.Adresse("Moi", Banc.Moi)],
+            Date = new DateTimeOffset(2026, 11, 2, 9, 0, 0, TimeSpan.FromHours(1)).AddMinutes(k),
+            Objet = $"Point {k} sur DC-07",
+            Corps = $"Bonjour, pouvez-vous valider le point {k} avant le 10/12 ? Merci.",
+            PiecesJointes = jointes,
+        }, pieces);
+    }
+
+    [Fact]
+    public void Range_toute_une_archive_dans_un_seul_import_annulable_en_bloc()
+    {
+        var progres = new List<int>();
+
+        var compte = _banc.Import.ImporterArchive("archive.pst", Enumerable.Range(1, 120).Select(k => Mail(k)), progres.Add);
+
+        Assert.Equal(120, compte.Nouveaux);
+        Assert.Equal(0, compte.Doublons);
+        Assert.Equal(120, _banc.Boite.AValider().Count);
+        Assert.Single(_banc.Base.Entrepot.Lister<Domain.Import.Import>());
+        Assert.Equal(120, progres.Last());
+
+        _banc.Boite.AnnulerImport(compte.ImportId);
+
+        Assert.Empty(_banc.Boite.AValider());
+    }
+
+    [Fact]
+    public void Ignore_les_messages_deja_importes_au_second_passage_de_la_meme_archive()
+    {
+        _banc.Import.ImporterArchive("archive.pst", Enumerable.Range(1, 30).Select(k => Mail(k)));
+
+        var second = _banc.Import.ImporterArchive("archive.pst", Enumerable.Range(1, 40).Select(k => Mail(k)));
+
+        Assert.Equal(10, second.Nouveaux);
+        Assert.Equal(30, second.Doublons);
+    }
+
+    [Fact]
+    public void Range_les_pieces_jointes_dans_le_coffre_chiffre_sans_copier_l_archive()
+    {
+        var piece = System.Text.Encoding.UTF8.GetBytes("Cahier de paramétrage confidentiel v1.1");
+
+        _banc.Import.ImporterArchive("archive.pst", [Mail(1, piece)]);
+
+        Assert.Contains(Domain.Import.Empreinte.DepuisOctets(piece), _banc.Base.Coffre.Lister());
+        Assert.Equal(2, _banc.Base.Coffre.Lister().Count());   // la pièce jointe + le court descriptif de l'archive
+    }
+
+    [Fact]
+    public void Un_message_peut_etre_classe_comme_un_mail_importe_a_la_main()
+    {
+        _banc.Import.ImporterArchive("archive.pst", [Mail(1)]);
+        var element = Assert.Single(_banc.Boite.AValider());
+
+        Assert.Equal(_banc.Portail.Id, element.Proposition.ProjetId);   // le mot-clé DC-07 du projet suffit
+        _banc.Boite.Valider(element.Id, _banc.Portail.Id);
+        Assert.Empty(_banc.Boite.AValider());
+    }
+}

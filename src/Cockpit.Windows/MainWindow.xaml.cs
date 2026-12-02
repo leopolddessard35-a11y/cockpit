@@ -27,7 +27,7 @@ public partial class MainWindow : Window
         Racine.Children.Add(Vue);
         _emplacements = emplacements;
         _journaliser = journaliser;
-        _pont = new RepartiteurPont(contexte, journaliser);
+        _pont = new RepartiteurPont(contexte, journaliser, ChoisirArchiveAsync);
         _pont.Evenement += json => Dispatcher.BeginInvoke(() => Vue.CoreWebView2?.PostWebMessageAsJson(json));
         Loaded += async (_, _) => await InitialiserAsync();
         // Rappel d'import de 9 h : vérifié chaque minute, une seule fois par jour ouvré.
@@ -46,6 +46,19 @@ public partial class MainWindow : Window
         minuteur.Start();
         Closed += (_, _) => _pont.Dispose();
     }
+
+    /// <summary>Sélecteur de fichier de Windows pour une archive Outlook : le chemin choisi est le seul que le pont acceptera de lire.</summary>
+    private Task<string?> ChoisirArchiveAsync() => Dispatcher.InvokeAsync<string?>(() =>
+    {
+        var fenetre = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Choisir une archive Outlook",
+            Filter = "Archives Outlook (*.pst;*.ost)|*.pst;*.ost",
+            CheckFileExists = true,
+            Multiselect = false,
+        };
+        return fenetre.ShowDialog(this) == true ? fenetre.FileName : null;
+    }).Task;
 
     private async Task InitialiserAsync()
     {

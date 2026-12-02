@@ -1,6 +1,6 @@
 import {
   ErreurSaisie,
-  type AbsenceFiche, type Action, type AvenantFiche, type ClientFiche, type Commande, type DateIso, type Evenement,
+  type AbsenceFiche, type Action, type ApercuArchive, type AvenantFiche, type ClientFiche, type Commande, type DateIso, type Evenement,
   type FicheProjet, type ImportFiche, type Instantane, type JalonFiche, type Lot, type ModeProjet, type Pont, type Priorite,
   type ProjetResume, type Referentiel, type RegleFiche, type ResultatSaisie, type ResultatTraitement, type StatutProjet,
 } from "../pont/contrat";
@@ -212,6 +212,26 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
     async importerFichiers(fichiers) {
       const apercu = "Aperçu : les fichiers ne sont pas analysés ici. Dans l'application, ils sont lus sur votre poste, sans envoi sur Internet.";
       return { message: `${fichiers.length} fichier${fichiers.length > 1 ? "s" : ""} reçu${fichiers.length > 1 ? "s" : ""}. ${apercu}`, erreurs: [] };
+    },
+    async choisirArchive() {
+      return { chemin: "C:\\Mails\\archive-exemple.pst", nom: "archive-exemple.pst" };
+    },
+    async analyserArchive(): Promise<ApercuArchive> {
+      return {
+        nomFichier: "archive-exemple.pst", taille: 412_000_000, totalMessages: 2390,
+        dossiers: [
+          { chemin: "Boîte de réception", nom: "Boîte de réception", profondeur: 0, messages: 120 },
+          { chemin: "Boîte de réception/ACF", nom: "ACF", profondeur: 1, messages: 940 },
+          { chemin: "Boîte de réception/RSF", nom: "RSF", profondeur: 1, messages: 760 },
+          { chemin: "Boîte de réception/IECD", nom: "IECD", profondeur: 1, messages: 410 },
+          { chemin: "Éléments envoyés", nom: "Éléments envoyés", profondeur: 0, messages: 160 },
+          { chemin: "Éléments supprimés", nom: "Éléments supprimés", profondeur: 0, messages: 0 },
+        ],
+      };
+    },
+    async importerArchive() {
+      emettre({ type: "import.progression", fait: 50, total: 100 });
+      return { message: "Aperçu : l'archive n'est pas lue ici. Dans l'application, elle est lue sur votre poste, sans envoi sur Internet.", erreurs: [], nouveaux: 0, doublons: 0 };
     },
     async importerTexte() {
       return { message: "Texte reçu. Aperçu : les fichiers ne sont pas analysés ici. Dans l'application, ils sont lus sur votre poste, sans envoi sur Internet.", erreurs: [] };

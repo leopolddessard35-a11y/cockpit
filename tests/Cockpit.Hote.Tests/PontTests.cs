@@ -245,3 +245,93 @@ public sealed class RappelImportTests : IDisposable
         Assert.False(await _p.Pont.VerifierRappelAsync());
     }
 }
+
+/// <summary>Import d'archives Outlook par le pont : seules les archives choisies par l'utilisateur peuvent être lues.</summary>
+public sealed class ArchivePstPontTests : IDisposable
+{
+    private readonly Poste _p = new();
+
+    public void Dispose() => _p.Dispose();
+
+    [Fact]
+    public async Task Refuse_de_lire_un_chemin_que_l_utilisateur_n_a_pas_choisi()
+    {
+        var reponse = await _p.Appeler("analyserArchive", new { chemin = "/etc/hostname.pst" });
+
+        Assert.Contains("n'a pas été choisie", reponse["erreur"]!.GetValue<string>(), StringComparison.Ordinal);
+        var import = await _p.Appeler("importerArchive", new { chemin = "C:\\Users\\autre\\mails.pst", dossiers = new[] { "Inbox" }, depuis = (string?)null, total = 0 });
+        Assert.Contains("n'a pas été choisie", import["erreur"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Sans_selecteur_de_fichier_le_choix_de_l_archive_est_explique()
+    {
+        var reponse = await _p.Appeler("choisirArchive");
+
+        Assert.Contains("pas disponible", reponse["erreur"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Le_chemin_choisi_dans_le_selecteur_est_ensuite_autorise_et_une_archive_illisible_est_expliquee()
+    {
+        var archive = Path.Combine(_p.Dossier, "abimee.pst");
+        File.WriteAllBytes(archive, new byte[2048]);
+        using var pont = new Cockpit.Hote.Pont.RepartiteurPont(_p.Contexte, null, () => Task.FromResult<string?>(archive));
+
+        var choix = JsonNode.Parse(await pont.TraiterAsync("{\"id\":1,\"methode\":\"choisirArchive\",\"parametres\":{}}"))!;
+        Assert.Equal("abimee.pst", choix["resultat"]!["nom"]!.GetValue<string>());
+
+        var analyse = JsonNode.Parse(await pont.TraiterAsync(new JsonObject { ["id"] = 2, ["methode"] = "analyserArchive", ["parametres"] = new JsonObject { ["chemin"] = archive } }.ToJsonString()))!;
+        Assert.Contains("n'est pas une archive Outlook lisible", analyse["erreur"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Une_annulation_dans_le_selecteur_ne_renvoie_rien()
+    {
+        using var pont = new Cockpit.Hote.Pont.RepartiteurPont(_p.Contexte, null, () => Task.FromResult<string?>(null));
+
+        var reponse = JsonNode.Parse(await pont.TraiterAsync("{\"id\":1,\"methode\":\"choisirArchive\",\"parametres\":{}}"))!;
+
+        Assert.Null(reponse["erreur"]);
+        Assert.Null(reponse["resultat"]);
+    }
+}
+
+public sealed class ArchivePstReellePontTests : IDisposable
+{
+    private readonly Poste _p = new();
+
+    public void Dispose() => _p.Dispose();
+
+    /// <summary>Parcours complet sur de vraies archives, si COCKPIT_PST_ECHANTILLONS désigne un dossier de test.</summary>
+    [Fact]
+    public async Task Choisit_analyse_et_importe_une_vraie_archive_puis_la_retrouve_dans_la_boite_d_entree()
+    {
+        if (Environment.GetEnvironmentVariable("COCKPIT_PST_ECHANTILLONS") is not { Length: > 0 } dossier)
+        {
+            return;
+        }
+
+        var archive = Directory.GetFiles(dossier, "*.ost").Concat(Directory.GetFiles(dossier, "*.pst"))
+            .First(f => new Cockpit.Infrastructure.Lecture.LecteurPst().Analyser(f).TotalMessages > 0);
+        using var pont = new Cockpit.Hote.Pont.RepartiteurPont(_p.Contexte, null, () => Task.FromResult<string?>(archive));
+        var evenements = new List<string>();
+        pont.Evenement += evenements.Add;
+        async Task<JsonNode> Appel(string methode, object parametres) =>
+            JsonNode.Parse(await pont.TraiterAsync(new JsonObject { ["id"] = 1, ["methode"] = methode, ["parametres"] = System.Text.Json.JsonSerializer.SerializeToNode(parametres) }.ToJsonString()))!;
+
+        var choix = await Appel("choisirArchive", new { });
+        var apercu = (await Appel("analyserArchive", new { chemin = choix["resultat"]!["chemin"]!.GetValue<string>() }))["resultat"]!;
+        var dossiers = apercu["dossiers"]!.AsArray().Where(d => d!["messages"]!.GetValue<int>() > 0).Select(d => d!["chemin"]!.GetValue<string>()).ToArray();
+        var total = apercu["totalMessages"]!.GetValue<int>();
+
+        var import = (await Appel("importerArchive", new { chemin = archive, dossiers, depuis = (string?)null, total }))["resultat"]!;
+
+        Assert.Equal(total, import["nouveaux"]!.GetValue<int>());
+        var boite = (await Appel("boite", new { }))["resultat"]!;
+        Assert.Equal(total, boite["elements"]!.AsArray().Count);
+        Assert.Contains(evenements, e => e.Contains("import.termine", StringComparison.Ordinal));
+        var rejoue = (await Appel("importerArchive", new { chemin = archive, dossiers, depuis = (string?)null, total }))["resultat"]!;
+        Assert.Equal(total, rejoue["doublons"]!.GetValue<int>());
+    }
+}

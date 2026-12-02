@@ -14,6 +14,7 @@ import { FicheProjet } from "./ecrans/FicheProjet";
 import { Reglages } from "./ecrans/Reglages";
 import { FormulaireProjet } from "./composants/Formulaires";
 import { PremiersPas } from "./composants/PremiersPas";
+import { ImportArchive } from "./composants/ImportArchive";
 import { estFormatAccepte, lireFichiers, lotsDeFichiers } from "./fichiers";
 import { SectionRelances, type ActionsRelance } from "./ecrans/SectionRelances";
 import { TableauDeBord } from "./ecrans/TableauDeBord";
@@ -85,6 +86,7 @@ export function App({ pont }: { pont: Pont }) {
   const [ongletFiche, setOngletFiche] = useState<"ensemble" | "echanges">("ensemble");
   const [ongletReglages, setOngletReglages] = useState<"profil" | "calendrier" | "clients">("profil");
   const [cleReglages, setCleReglages] = useState(0);
+  const [archiveOuverte, setArchiveOuverte] = useState(false);
   const creerProjet = useCallback(() => {
     pont.referentiel().then(setCreation).catch(() => notifier("Le formulaire n'a pas pu s'ouvrir. Réessayer."));
   }, [pont, notifier]);
@@ -232,6 +234,7 @@ export function App({ pont }: { pont: Pont }) {
     { libelle: "Aller aux Relances", indice: "Navigation", executer: () => aller("relances") },
     { libelle: "Importer", indice: "Action", executer: () => aller("boite") },
     { libelle: "Créer un projet", indice: "Action", executer: creerProjet },
+    { libelle: "Importer une archive Outlook (.pst)", indice: "Import", executer: () => { aller("boite"); setArchiveOuverte(true); } },
     { libelle: "Aller aux Réglages", indice: "Navigation", executer: () => ouvrirReglages("profil") },
     { libelle: "Saisir un congé", indice: "Réglages", executer: () => ouvrirReglages("calendrier") },
     { libelle: "Gérer les clients", indice: "Réglages", executer: () => ouvrirReglages("clients") },
@@ -376,6 +379,7 @@ export function App({ pont }: { pont: Pont }) {
               vue={boite}
               traites={traites}
               importer={(f) => void importer(f)}
+              importerArchive={() => setArchiveOuverte(true)}
               valider={async (id, projetId, attente) => {
                 const r = await pont.validerElement(id, projetId, attente);
                 setTraites((n) => n + 1);
@@ -409,6 +413,18 @@ export function App({ pont }: { pont: Pont }) {
         <PanneauProjet projet={projetPanneau} fermer={() => setPanneau(null)} ouvrirFiche={() => ouvrirFiche(projetPanneau.id)} />
       )}
       {palette && <Palette commandes={commandes} fermer={() => setPalette(false)} rechercher={rechercher} />}
+      {archiveOuverte && donnees && (
+        <ImportArchive
+          pont={pont}
+          aujourdhui={donnees.aujourdhui}
+          fermer={() => setArchiveOuverte(false)}
+          termine={(message, erreurs) => {
+            setArchiveOuverte(false);
+            setErreursImport(erreurs);
+            notifier(message);
+          }}
+        />
+      )}
       {creation && (
         <FormulaireProjet
           pont={pont}
