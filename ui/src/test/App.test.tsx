@@ -119,7 +119,7 @@ describe("Cockpit, aperçu avec les données de démonstration", () => {
     expect(noms[0]).toMatch(/^GARDP/);
     expect(noms[1]).toMatch(/^ACF/);
     expect(noms[6]).toMatch(/^Agronutrition/);
-    expect(within(grille).getAllByText("AMS · PIFI")).toHaveLength(2); // ACF et IECD
+    expect(within(grille).getAllByText("AMS · PIFI")).toHaveLength(1); // ACF seul : les autres clients n'ont pas de modules
 
     const budgets = screen.getByRole("table");
     const premiereLigne = within(budgets).getAllByRole("row")[1]!;
