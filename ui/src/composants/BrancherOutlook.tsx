@@ -10,6 +10,13 @@ const ETAPES_GLISSER = [
   "Cockpit prend les fichiers en 15 secondes (ou tout de suite avec « Synchroniser maintenant ») et déduit le projet du dossier.",
 ];
 
+const ETAPES_LOT = [
+  "Dans Outlook, ouvrir le dossier (ACF), cliquer dans la liste et Ctrl+A (ou sélectionner 100 à 200 mails, pas davantage).",
+  "Clic droit sur la sélection, « Transférer », « Transférer en tant que pièce jointe ». S'envoyer le message à soi-même.",
+  "Ouvrir le message reçu, « Télécharger tout » : Outlook enregistre un fichier .zip qui contient tous les mails.",
+  "Glisser ce .zip dans le dossier du projet (Dépôt\\ACF). Cockpit en sort chaque mail et déduit le projet du dossier.",
+];
+
 const ETAPES_MACRO = [
   "Cliquer sur « Copier la macro ».",
   "Dans Outlook classique : Alt+F11 ouvre l'éditeur. À gauche, développer « Microsoft Outlook Objects », double-cliquer sur « ThisOutlookSession ».",
@@ -74,6 +81,12 @@ export function BrancherOutlook({ pont, synchroniser }: { pont: Pont; synchronis
         <h3 className="t3">Glisser-déposer depuis Outlook</h3>
         <ol style={{ paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6 }}>
           {ETAPES_GLISSER.map((e) => <li key={e} className="t4">{e}</li>)}
+        </ol>
+        <p className="t4">
+          Le nouvel Outlook ne dépose souvent qu'un seul mail quand on en glisse plusieurs. Pour un lot, passer par un .zip :
+        </p>
+        <ol style={{ paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6 }}>
+          {ETAPES_LOT.map((e) => <li key={e} className="t4">{e}</li>)}
         </ol>
         <p className="t4">
           Si Outlook n'enregistre pas un mail glissé : l'ouvrir, puis « ⋯ », « Enregistrer sous », dans le dossier du projet. Il n'y a pas d'arrivée

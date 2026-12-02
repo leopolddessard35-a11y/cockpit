@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Cockpit.Application.Ports;
 using Cockpit.Infrastructure.Lecture;
 
@@ -49,8 +50,14 @@ public sealed class DepotSurveille(ContexteCockpit contexte)
         }
     }
 
+    private static bool EstLisible(string chemin) =>
+        LecteurFichiers.ExtensionsAcceptees.Contains(Path.GetExtension(chemin)) || EstArchive(chemin);
+
+    /// <summary>Un .zip de mails : « Télécharger tout » des pièces jointes d'un transfert « en pièce jointe » d'Outlook (décision A60).</summary>
+    private static bool EstArchive(string chemin) => string.Equals(Path.GetExtension(chemin), ".zip", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Fichiers à importer qui attendent dans le dossier (lisibles par Cockpit).</summary>
-    public int EnAttente() => Fichiers().Count(f => LecteurFichiers.ExtensionsAcceptees.Contains(Path.GetExtension(f.Chemin)));
+    public int EnAttente() => Fichiers().Count(f => EstLisible(f.Chemin));
 
     /// <param name="forcer">Prend aussi les fichiers écrits à l'instant (synchronisation demandée par l'utilisateur).</param>
     public async Task<PassageDepot> PasserAsync(bool forcer = false)
@@ -61,14 +68,32 @@ public sealed class DepotSurveille(ContexteCockpit contexte)
         var chemins = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (chemin, dossierOrigine) in Fichiers().ToList())
         {
-            if (!LecteurFichiers.ExtensionsAcceptees.Contains(Path.GetExtension(chemin))
-                || (!forcer && DateTime.UtcNow - File.GetLastWriteTimeUtc(chemin) < Stabilite))
+            if (!EstLisible(chemin) || (!forcer && DateTime.UtcNow - File.GetLastWriteTimeUtc(chemin) < Stabilite))
             {
                 continue;
             }
 
             try
             {
+                if (EstArchive(chemin))
+                {
+                    // Chaque mail du .zip devient un fichier du lot, rangé sous le même dossier d'origine que le .zip.
+                    var origine = Path.GetRelativePath(dossier, chemin);
+                    using var flux = new FileStream(chemin, FileMode.Open, FileAccess.Read, FileShare.Read);
+                    using var archive = new ZipArchive(flux, ZipArchiveMode.Read);
+                    foreach (var entree in archive.Entries.Where(e => e.Length > 0 && LecteurFichiers.ExtensionsAcceptees.Contains(Path.GetExtension(e.Name))))
+                    {
+                        using var contenu = entree.Open();
+                        using var memoire = new MemoryStream();
+                        await contenu.CopyToAsync(memoire).ConfigureAwait(false);
+                        var cleEntree = $"{origine}!{entree.FullName}";
+                        lot.Add((cleEntree, memoire.ToArray(), dossierOrigine));
+                        chemins[cleEntree] = chemin;
+                    }
+
+                    continue;
+                }
+
                 // Deux mails de même nom dans deux dossiers restent distincts : la clé est le chemin relatif.
                 var cle = Path.GetRelativePath(dossier, chemin);
                 lot.Add((cle, await File.ReadAllBytesAsync(chemin).ConfigureAwait(false), dossierOrigine));
@@ -86,9 +111,19 @@ public sealed class DepotSurveille(ContexteCockpit contexte)
         }
 
         var (compte, illisibles) = await contexte.Import.ImporterLotAsync($"Outlook ({lot.Count} fichiers)", lot).ConfigureAwait(false);
+        var deplaces = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (nom, _, dossierOrigine) in lot)
         {
-            Deplacer(chemins[nom], illisibles.Contains(nom) ? "Illisibles" : "Importés", dossierOrigine);
+            // Un .zip se range une fois ; s'il contenait un mail illisible, il va dans « Illisibles » pour être examiné.
+            var source = chemins[nom];
+            if (EstArchive(source) && lot.Where(l => chemins[l.Nom] == source).Any(l => illisibles.Contains(l.Nom)))
+            {
+                if (deplaces.Add(source)) { Deplacer(source, "Illisibles", dossierOrigine); }
+            }
+            else if (deplaces.Add(source))
+            {
+                Deplacer(source, illisibles.Contains(nom) ? "Illisibles" : "Importés", dossierOrigine);
+            }
         }
 
         var auto = compte is null ? (Ranges: 0, Ignores: 0) : contexte.Boite.AppliquerAuto(compte.ImportId);

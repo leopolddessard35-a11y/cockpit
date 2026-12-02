@@ -204,4 +204,35 @@ public sealed class PhaseUnTests : IDisposable
         Assert.Equal(3, _p.Contexte.Entrepot.ListerParProjet<Cockpit.Domain.Projets.Echange>(projet.Id).Count);
         Assert.True(File.Exists(Path.Combine(_p.Emplacements.Depot, "Importés", "ACF", "JIRA INT", "ticket.eml")));
     }
+
+    [Fact]
+    public async Task Un_zip_de_mails_depose_dans_un_dossier_est_importe_avec_ce_dossier_et_range_une_fois()
+    {
+        var client = (await _p.Executer(new { type = "client.enregistrer", saisie = new { id = (string?)null, nom = "FAGI", domaines = Array.Empty<string>(), poids = 3, delaiRelance = 3 } }))["resultat"]!["id"]!.GetValue<string>();
+        await _p.Executer(new { type = "projet.enregistrer", saisie = new { id = (string?)null, nom = "FAGI", clientId = client, methode = "Libre", mode = "run", modules = Array.Empty<string>(), statut = "actif", budgetInitial = 0, motsCles = Array.Empty<string>(), lienClaude = (string?)null, seuilAlerte = 85, seuilCritique = 100, joursEcheanceProche = 5, tachesEnRetard = true } });
+        var chemin = Path.Combine(_p.Emplacements.Depot, "FAGI", "Pieces jointes.zip");
+        Directory.CreateDirectory(Path.GetDirectoryName(chemin)!);
+        using (var flux = File.Create(chemin))
+        using (var zip = new System.IO.Compression.ZipArchive(flux, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            foreach (var (nom, id) in new[] { ("Premier.eml", "z1"), ("Second.eml", "z2"), ("Troisieme.eml", "z3") })
+            {
+                using var entree = zip.CreateEntry(nom).Open();
+                entree.Write(Eml(id, $"Sujet {id}", de: "contact@fagi-asso.example"));
+            }
+
+            using var texte = zip.CreateEntry("lisez-moi.txt").Open();     // autre fichier du zip : ignoré
+            texte.Write([65, 66]);
+        }
+
+        File.SetLastWriteTimeUtc(chemin, DateTime.UtcNow.AddMinutes(-5));
+        var passage = await new DepotSurveille(_p.Contexte).PasserAsync();
+
+        Assert.Equal(3, passage.Importes);
+        var projet = _p.Contexte.Entrepot.Lister<Cockpit.Domain.Projets.Projet>().Single();
+        Assert.Equal(3, _p.Contexte.Entrepot.ListerParProjet<Cockpit.Domain.Projets.Echange>(projet.Id).Count);   // le dossier FAGI désigne le projet
+        Assert.True(File.Exists(Path.Combine(_p.Emplacements.Depot, "Importés", "FAGI", "Pieces jointes.zip")));
+        Assert.False(File.Exists(chemin));
+        Assert.Equal(0, new DepotSurveille(_p.Contexte).EnAttente());
+    }
 }
