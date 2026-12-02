@@ -2,6 +2,8 @@
  * Cockpit – jetons de design (tokens.css)
  *
  * SOURCE UNIQUE des variables visuelles de l'application (CDC §10).
+ * Style « verre » façon macOS 27 : jetons --verre*, --wallpaper, --flou*. Le fond d'écran est le seul
+ * dégradé de l'application ; pour un aplat, remplacer --wallpaper par une couleur.
  * Valeurs reprises des maquettes v1 (copie d'archive : maquettes/src/styles/tokens.css).
  * Seul ajout : --line-strong, contour des champs et des marques de graphique,
  * pour atteindre le contraste 3:1 des éléments non textuels (WCAG 1.4.11, écart M12).
@@ -42,6 +44,24 @@
   --t-fast: .15s;
   --t-mid: .2s;
 
+  /* Verre (macOS 27) : surfaces translucides, flou, reflet de bord. */
+  --wallpaper: radial-gradient(60% 50% at 8% 0%, #e2d3c8 0%, transparent 70%), radial-gradient(55% 55% at 100% 100%, #d9dfe3 0%, transparent 70%), #ebe6e1;
+  --fond-pire: #d8d0c9; /* teinte la plus défavorable du fond sous le verre, pour le contrôle du contraste */
+  --verre: rgba(255, 255, 255, .58);
+  --verre-fort: rgba(255, 255, 255, .78);
+  --verre-doux: rgba(255, 255, 255, .36);
+  --verre-bord: rgba(32, 28, 25, .09);
+  --verre-reflet: inset 0 1px 0 rgba(255, 255, 255, .9);
+  --verre-ombre: 0 1px 2px rgba(32, 28, 25, .04), 0 12px 32px rgba(32, 28, 25, .08);
+  --verre-ombre-fine: 0 1px 2px rgba(32, 28, 25, .12);
+  --verre-ombre-forte: 0 24px 64px rgba(32, 28, 25, .18);
+  --separateur: rgba(32, 28, 25, .10);
+  --piste: rgba(32, 28, 25, .10);
+  --voile: rgba(236, 232, 228, .45);
+  --flou: blur(28px) saturate(170%);
+  --flou-fort: blur(44px) saturate(180%);
+  --flou-voile: blur(6px);
+
   /* Typographie : 4 tailles, 2 graisses (400 / 600) */
   --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "Cascadia Mono", Consolas, monospace;
@@ -78,6 +98,22 @@
     --bad: #ff8c82;
     --bad-soft: #40201c;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .4);
+    --wallpaper: radial-gradient(60% 50% at 8% 0%, #2d2420 0%, transparent 70%), radial-gradient(55% 55% at 100% 100%, #1d2327 0%, transparent 70%), #151413;
+    --fond-pire: #2d2420;
+    --verre: rgba(44, 40, 38, .55);
+    --verre-fort: rgba(44, 40, 38, .78);
+    --verre-doux: rgba(255, 255, 255, .06);
+    --verre-bord: rgba(255, 255, 255, .10);
+    --verre-reflet: inset 0 1px 0 rgba(255, 255, 255, .09);
+    --verre-ombre: 0 1px 2px rgba(0, 0, 0, .30), 0 12px 32px rgba(0, 0, 0, .35);
+    --verre-ombre-fine: 0 1px 2px rgba(0, 0, 0, .40);
+    --verre-ombre-forte: 0 24px 64px rgba(0, 0, 0, .55);
+    --separateur: rgba(255, 255, 255, .10);
+    --piste: rgba(255, 255, 255, .12);
+    --voile: rgba(0, 0, 0, .40);
+    --flou: blur(28px) saturate(150%);
+    --flou-fort: blur(44px) saturate(160%);
+    --flou-voile: blur(6px);
     color-scheme: dark;
   }
 }
@@ -102,6 +138,22 @@
   --bad: #ff8c82;
   --bad-soft: #40201c;
   --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .4);
+  --wallpaper: radial-gradient(60% 50% at 8% 0%, #2d2420 0%, transparent 70%), radial-gradient(55% 55% at 100% 100%, #1d2327 0%, transparent 70%), #151413;
+  --fond-pire: #2d2420;
+  --verre: rgba(44, 40, 38, .55);
+  --verre-fort: rgba(44, 40, 38, .78);
+  --verre-doux: rgba(255, 255, 255, .06);
+  --verre-bord: rgba(255, 255, 255, .10);
+  --verre-reflet: inset 0 1px 0 rgba(255, 255, 255, .09);
+  --verre-ombre: 0 1px 2px rgba(0, 0, 0, .30), 0 12px 32px rgba(0, 0, 0, .35);
+  --verre-ombre-fine: 0 1px 2px rgba(0, 0, 0, .40);
+  --verre-ombre-forte: 0 24px 64px rgba(0, 0, 0, .55);
+  --separateur: rgba(255, 255, 255, .10);
+  --piste: rgba(255, 255, 255, .12);
+  --voile: rgba(0, 0, 0, .40);
+  --flou: blur(28px) saturate(150%);
+  --flou-fort: blur(44px) saturate(160%);
+  --flou-voile: blur(6px);
   color-scheme: dark;
 }
 
@@ -109,5 +161,38 @@
   :root {
     --t-fast: 0s;
     --t-mid: 0s;
+  }
+}
+
+/*
+ * Replis du verre : si l'utilisateur demande moins de transparence (réglage de Windows) ou si le moteur
+ * d'affichage ne sait pas flouer l'arrière-plan, les surfaces deviennent opaques. Rien n'est perdu :
+ * la lisibilité ne dépend jamais du flou.
+ */
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-theme],
+  :root:not([data-theme="light"]) {
+    --verre: var(--surface);
+    --verre-fort: var(--surface);
+    --verre-doux: var(--surface-2);
+    --flou: none;
+    --flou-fort: none;
+    --flou-voile: none;
+    --wallpaper: var(--bg);
+    --voile: var(--bg);
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root,
+  :root[data-theme],
+  :root:not([data-theme="light"]) {
+    --verre: var(--surface);
+    --verre-fort: var(--surface);
+    --verre-doux: var(--surface-2);
+    --flou: none;
+    --flou-fort: none;
+    --flou-voile: none;
   }
 }

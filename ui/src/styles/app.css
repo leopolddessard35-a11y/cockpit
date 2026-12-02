@@ -5,7 +5,8 @@
  *  - M10 : tailles ramenées aux 4 de la hiérarchie (13 px → corps) ;
  *  - M12 : contour des champs et des barres en --line-strong / --accent (contraste 3:1) ;
  *  - tailles exprimées par les jetons --fs-* ;
- *  - réinitialisation des marges via :where(), pour ne pas écraser les marges des composants.
+ *  - réinitialisation des marges via :where(), pour ne pas écraser les marges des composants ;
+ *  - couche « Verre (macOS 27) » : tuiles translucides, avant le bloc « Ajouts de l'application ».
  * Toute valeur de couleur, rayon ou durée vient de tokens.css.
  */
 @import "./tokens.css";
@@ -249,6 +250,95 @@ tr.over td{font-weight:600}
 @media (max-width:1100px){.viz{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.cockpit *{animation:none!important;transition:none!important}}
 
+/* ===== Verre (macOS 27) =====
+ * Couche de présentation par-dessus les règles de la maquette : mêmes éléments, même hiérarchie, mais
+ * chaque élément devient une tuile de verre (surface translucide, flou, reflet de bord, ombre douce).
+ * Toutes les valeurs viennent de tokens.css. Le flou ne sert qu'aux tuiles de premier niveau :
+ * les éléments imbriqués utilisent un simple remplissage translucide.
+ */
+html, body { background: var(--wallpaper); background-attachment: fixed; }
+.cockpit { padding: 12px; gap: 12px; background: transparent; }
+
+/* Barre latérale : panneau de verre flottant */
+.side {
+  background: var(--verre); border: 1px solid var(--verre-bord); border-radius: 24px; padding: 16px 10px;
+  -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); box-shadow: var(--verre-reflet), var(--verre-ombre);
+}
+.nav-item { border-radius: 12px; }
+.nav-item.is-on { background: var(--verre-fort); box-shadow: var(--verre-reflet), var(--verre-ombre-fine); }
+.side-title { padding-left: 14px; }
+.side-foot { padding-left: 14px; }
+
+/* Zone de contenu : transparente, les tuiles flottent sur le fond */
+.main { background: transparent; scrollbar-width: thin; scrollbar-color: var(--piste) transparent; border-radius: 24px; }
+
+/* Tuiles : un élément, une tuile */
+.card, .stat, .banner, .in-row, .tile, .drop, .report {
+  background: var(--verre); border: 1px solid var(--verre-bord); border-radius: 20px;
+  -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); box-shadow: var(--verre-reflet), var(--verre-ombre);
+}
+.card { padding: 20px; }
+.card.hdr, .card.frise { padding-left: 20px; }
+.tile { border-radius: 18px; }
+.tile.on { background: var(--accent-soft); }
+.banner { border-radius: 18px; }
+.drop { border: 1.5px dashed var(--line-strong); }
+.drop.on { background: var(--accent-soft); }
+.in-row.cur, .in-row:focus-visible { border-color: var(--accent); box-shadow: var(--verre-reflet), 0 0 0 1px var(--accent); }
+
+/* Éléments imbriqués : remplissage translucide, sans flou */
+.score div, .extract, .draft, .avertissement { background: var(--verre-doux); border: 1px solid var(--verre-bord); border-radius: 14px; }
+.in-ico { background: var(--verre-doux); border: 1px solid var(--verre-bord); border-radius: 12px; }
+.pill, .tag { background: var(--verre-doux); }
+kbd { background: var(--verre-doux); border-color: var(--verre-bord); }
+
+/* Séparateurs et pistes */
+.row, td, .fr-lane, .rel-snooze, .tbl-wrap th { border-color: var(--separateur); }
+.gauge, .skel { background: var(--piste); }
+.ring-bg, .m-bg { stroke: var(--piste); }
+.fr-ferie { background: var(--piste); }
+.fr-grid { background: var(--separateur); }
+
+/* Boutons : capsules */
+.btn { border-radius: 999px; padding: 0 16px; background: var(--verre-fort); border-color: var(--verre-bord); box-shadow: var(--verre-reflet), var(--verre-ombre-fine); }
+.btn:hover { background: var(--surface); }
+.btn-primary { background: var(--accent-fill); border-color: var(--accent-fill); box-shadow: var(--verre-reflet), var(--verre-ombre-fine); }
+.btn-primary:hover { background: var(--accent-fill); }
+.btn-quiet { background: transparent; border-color: transparent; box-shadow: none; }
+.btn-quiet:hover { background: var(--verre-doux); }
+.btn-icon { padding: 0; }
+.chip { border-radius: 999px; background: var(--verre-fort); border-color: var(--verre-bord); }
+.chip.is-on { background: var(--accent-soft); border-color: var(--accent); }
+
+/* Onglets : contrôle segmenté */
+.tabs { width: fit-content; max-width: 100%; gap: 2px; padding: 3px; border: 1px solid var(--verre-bord); border-radius: 16px; background: var(--verre);
+  -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); box-shadow: var(--verre-reflet); }
+.tab { height: 32px; padding: 0 16px; margin-bottom: 0; border-bottom: 0; border-radius: 13px; }
+.tab.is-on { background: var(--verre-fort); border-bottom: 0; box-shadow: var(--verre-reflet), var(--verre-ombre-fine); }
+
+/* Champs */
+.sel, .inp, .ta { background: var(--verre-fort); border-radius: 12px; }
+.inp, .sel { height: 36px; }
+
+/* Panneau latéral, palette et notification */
+.panel {
+  top: 12px; right: 12px; bottom: 12px; width: min(440px, calc(100% - 24px)); border: 1px solid var(--verre-bord); border-radius: 24px;
+  background: var(--verre-fort); -webkit-backdrop-filter: var(--flou-fort); backdrop-filter: var(--flou-fort);
+  box-shadow: var(--verre-reflet), var(--verre-ombre-forte);
+}
+.scrim { background: var(--voile); -webkit-backdrop-filter: var(--flou-voile); backdrop-filter: var(--flou-voile); }
+.palette { background: var(--verre-fort); border: 1px solid var(--verre-bord); border-radius: 24px;
+  -webkit-backdrop-filter: var(--flou-fort); backdrop-filter: var(--flou-fort); box-shadow: var(--verre-reflet), var(--verre-ombre-forte); }
+.pal-in { border-bottom-color: var(--separateur); }
+.pal-it { border-radius: 12px; }
+.toast { border-radius: 999px; padding: 8px 8px 8px 20px; box-shadow: var(--verre-ombre-forte); }
+.tip::after, .mk::after { border-radius: 10px; }
+
+/* Contraste renforcé pour les utilisateurs de Windows en thème à contraste élevé */
+@media (forced-colors: active) {
+  .side, .card, .stat, .banner, .in-row, .tile, .drop, .report, .tabs, .panel, .palette { background: Canvas; border-color: CanvasText; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+}
+
 /* ===== Ajouts de l'application ===== */
 
 /* Lien d'évitement pour la navigation au clavier */
@@ -281,7 +371,7 @@ tr.over td{font-weight:600}
 
 /* Largeur réduite (aperçu sur téléphone ou fenêtre étroite) : la barre latérale passe en haut. */
 @media (max-width: 760px) {
-  .cockpit { flex-direction: column; overflow: auto; }
+  .cockpit { flex-direction: column; overflow: auto; padding: 8px; gap: 8px; }
   .side { width: 100%; flex-direction: row; align-items: center; overflow-x: auto; overflow-y: hidden;
     padding: 8px max(16px, env(safe-area-inset-left, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); flex: none; }
   .side nav { flex-direction: row !important; margin-top: 0 !important; }
@@ -289,7 +379,9 @@ tr.over td{font-weight:600}
   .side-title, .side-foot, .side .proj-nav { display: none; }
   .nav-item { width: auto; white-space: nowrap; }
   .main { overflow: visible; padding: 16px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px)); }
-  .panel { position: fixed; width: 100%; }
+  .panel { position: fixed; inset: 8px; width: auto; }
+  .side { border-radius: 20px; }
+  .tabs { overflow-x: auto; }
 }
 
 @tailwind utilities;
