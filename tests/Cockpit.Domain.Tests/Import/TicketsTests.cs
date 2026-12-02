@@ -30,7 +30,7 @@ public class TicketsTests
         Assert.Equal(Priorite.Normale, resultat.Tickets[1].Priorite);
         Assert.Null(resultat.Tickets[1].Echeance);
         Assert.True(resultat.Tickets[2].Termine);
-        Assert.Equal("3 tickets repérés, dont 2 ouverts (colonnes : ID, Titre, Statut, Priorité, Date d'échéance).", resultat.Resume);
+        Assert.Equal("3 tickets repérés, dont 2 à faire et 0 en attente du client (colonnes : ID, Titre, Statut, Priorité, Date d'échéance).", resultat.Resume);
     }
 
     [Fact]
@@ -115,15 +115,16 @@ public class TicketsTests
     [Fact]
     public void Lit_les_statuts_numerotes_du_workflow_AidImpact()
     {
-        // Statuts relevés dans le Jira d'AidImpact : seul « 9- Terminé » est clos pour Jira,
-        // mais « 8- Livré en prod » ne demande plus rien au chef de projet ; « 6- Livré en preprod » reste à valider.
+        // Statuts relevés dans le Jira d'AidImpact : seul « 9- Terminé » est clos. « 6- Livré en preprod » et
+        // « 8- Livré en prod » ne sont plus à faire : le client doit les valider (attente client, décision A40).
         var statuts = new[] { "1- A faire", "2- En cours de dev", "4- In Review", "6- Livré en preprod", "7- A livrer prod", "8- Livré en prod", "9- Terminé" };
         var tableau = T(["Clé de ticket", "Résumé", "Statut", "Priorité"],
             statuts.Select((st, i) => new[] { $"SOL-{i}", "Ticket", st, "Medium" }).ToArray());
 
         var tickets = InterpretationTableau.Interpreter(tableau, Reference).Tickets;
 
-        Assert.Equal([false, false, false, false, false, true, true], tickets.Select(t => t.Termine));
+        Assert.Equal([false, false, false, false, false, false, true], tickets.Select(t => t.Termine));
+        Assert.Equal([false, false, false, true, false, true, false], tickets.Select(t => t.EnAttenteClient));
         Assert.All(tickets, t => Assert.Equal(Priorite.Normale, t.Priorite));
     }
 
@@ -155,6 +156,17 @@ public class ExportJiraAidImpactTests
 
     private static readonly string[] EnTetes =
         ["Résumé", "Clé de ticket", "Type de ticket", "État", "Clé de projet", "Nom du projet", "Priorité", "Date d'échéance", "Étiquettes", "Étiquettes", "Journal de travail", "Journal de travail"];
+
+    [Fact]
+    public void Lit_la_date_de_mise_a_jour_pour_dater_l_attente()
+    {
+        var tableau = T(["Clé de ticket", "Résumé", "État", "Mise à jour"], ["SOL-1", "Ticket", "6- Livré en preprod", "01/déc./26 1:18 PM"]);
+
+        var ticket = Assert.Single(InterpretationTableau.Interpreter(tableau, Reference).Tickets);
+
+        Assert.True(ticket.EnAttenteClient);
+        Assert.Equal(new DateOnly(2026, 12, 1), ticket.MisAJourLe);
+    }
 
     [Theory]
     [InlineData("25/sept./26 12:00 AM", 2026, 9, 25)]

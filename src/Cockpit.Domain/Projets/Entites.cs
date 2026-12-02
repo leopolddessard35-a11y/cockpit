@@ -190,7 +190,8 @@ public sealed record Attente : IEntite
 {
     public Guid Id { get; init; } = Guid.NewGuid();
     public required Guid ProjetId { get; init; }
-    public required Guid EchangeId { get; init; }
+    /// <summary>Échange d'origine ; absent pour une attente née d'un ticket livré (décision A40).</summary>
+    public Guid? EchangeId { get; init; }
     public required string Attendu { get; init; }
     public required DateOnly EnvoyeLe { get; init; }
     public Adresse? Contact { get; init; }
@@ -198,6 +199,9 @@ public sealed record Attente : IEntite
     public bool Close { get; init; }
     public DateOnly? DerniereRelance { get; init; }
     public DateOnly? RepousseeJusquAu { get; init; }
+
+    /// <summary>Référence du ticket dont le client doit valider la livraison (Jira, GLPI…).</summary>
+    public string? ReferenceExterne { get; init; }
 }
 
 /// <summary>

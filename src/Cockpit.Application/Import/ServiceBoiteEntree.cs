@@ -301,11 +301,20 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
             .Where(t => t.ReferenceExterne is not null)
             .GroupBy(t => t.ReferenceExterne!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var attentesOuvertes = entrepot.ListerParProjet<Attente>(projetId)
+            .Where(a => a.ReferenceExterne is not null && !a.Close)
+            .GroupBy(a => a.ReferenceExterne!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var touchees = 0;
         foreach (var ticket in tickets)
         {
             var module = RoutageTickets.DeduireModule(ticket, projet.Modules);
-            if (parReference.TryGetValue(ticket.Reference, out var existante))
+            parReference.TryGetValue(ticket.Reference, out var existante);
+            attentesOuvertes.TryGetValue(ticket.Reference, out var attente);
+
+            // Livré : plus rien à faire, le client doit valider. La tâche est faite et une attente s'ouvre (décision A40).
+            var faite = ticket.Termine || ticket.EnAttenteClient;
+            if (existante is not null)
             {
                 var miseAJour = existante with
                 {
@@ -313,8 +322,8 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
                     Echeance = ticket.Echeance ?? existante.Echeance,
                     Priorite = ticket.Priorite,
                     StatutExterne = ticket.Statut,
-                    Faite = ticket.Termine,
-                    FaiteLe = ticket.Termine ? existante.FaiteLe ?? aujourdhui : null,
+                    Faite = faite,
+                    FaiteLe = faite ? existante.FaiteLe ?? aujourdhui : null,
                     Module = module ?? existante.Module,
                 };
                 if (miseAJour != existante)
@@ -323,7 +332,7 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
                     touchees++;
                 }
             }
-            else if (!ticket.Termine)
+            else if (!faite)
             {
                 Creer(new Tache
                 {
@@ -336,6 +345,25 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
                     Module = module,
                     EchangeSourceId = echangeId,
                 }, effets);
+                touchees++;
+            }
+
+            if (ticket.EnAttenteClient && attente is null)
+            {
+                Creer(new Attente
+                {
+                    ProjetId = projetId,
+                    EchangeId = echangeId,
+                    Attendu = $"Validation de « {ticket.Titre} » ({ticket.Reference}), {InterpretationTableau.NomDuStatut(ticket.Statut ?? "livré").ToLowerInvariant()}",
+                    EnvoyeLe = ticket.MisAJourLe ?? aujourdhui,
+                    ReferenceExterne = ticket.Reference,
+                }, effets);
+                touchees++;
+            }
+            else if (!ticket.EnAttenteClient && attente is not null)
+            {
+                // Validé (terminé) ou renvoyé en développement : le client n'a plus rien à valider.
+                Modifier(attente, attente with { Close = true }, effets);
                 touchees++;
             }
         }

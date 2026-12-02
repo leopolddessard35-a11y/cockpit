@@ -374,4 +374,42 @@ public sealed class TicketsSupportTests : IDisposable
         Assert.Equal("PORTAIL-1", portail.ReferenceExterne);
         Assert.Null(portail.EchangeSourceId);
     }
+
+    private List<Attente> Attentes() => _banc.Base.Entrepot.ListerParProjet<Attente>(_banc.Commandes.Id).OrderBy(a => a.ReferenceExterne).ToList();
+
+    [Fact]
+    public async Task Un_ticket_livre_devient_une_attente_client_datee_de_sa_mise_a_jour()
+    {
+        var entete = "Clé de ticket;Résumé;État;Mise à jour\n";
+        await ImporterEtValider("lundi.csv", entete +
+            "CMD-1;Export des engagements;6- Livré en preprod;15/sept./26 10:00 AM\n" +
+            "CMD-2;Filtre par client;8- Livré en prod;20/nov./26 10:00 AM\n" +
+            "CMD-3;Droits de lecture;2- En cours de dev;01/déc./26 10:00 AM\n");
+
+        Assert.Equal(["CMD-3"], Taches().Select(t => t.ReferenceExterne));
+        var attentes = Attentes();
+        Assert.Equal(["CMD-1", "CMD-2"], attentes.Select(a => a.ReferenceExterne));
+        Assert.Equal(new DateOnly(2026, 9, 15), attentes[0].EnvoyeLe);
+        Assert.Equal("Validation de « Export des engagements » (CMD-1), livré en preprod", attentes[0].Attendu);
+        Assert.All(attentes, a => Assert.False(a.Close));
+    }
+
+    [Fact]
+    public async Task Ferme_l_attente_quand_le_ticket_est_termine_et_la_rouvre_en_tache_s_il_est_renvoye_en_dev()
+    {
+        var entete = "Clé de ticket;Résumé;État;Mise à jour\n";
+        await ImporterEtValider("lundi.csv", entete +
+            "CMD-1;Export;6- Livré en preprod;15/sept./26 10:00 AM\nCMD-2;Filtre;6- Livré en preprod;15/sept./26 10:00 AM\nCMD-3;Droits;4- In Review;01/déc./26 10:00 AM\n");
+
+        await ImporterEtValider("mardi.csv", entete +
+            "CMD-1;Export;9- Terminé;01/déc./26 10:00 AM\nCMD-2;Filtre;2- En cours de dev;01/déc./26 10:00 AM\nCMD-3;Droits;6- Livré en preprod;01/déc./26 10:00 AM\n");
+
+        var attentes = Attentes();
+        Assert.True(attentes.Single(a => a.ReferenceExterne == "CMD-1").Close);
+        Assert.True(attentes.Single(a => a.ReferenceExterne == "CMD-2").Close);
+        Assert.False(attentes.Single(a => a.ReferenceExterne == "CMD-3").Close);
+        var taches = Taches();
+        Assert.True(taches.Single(t => t.ReferenceExterne == "CMD-3").Faite);   // livré : la tâche est faite
+        Assert.Contains(taches, t => t.ReferenceExterne == "CMD-2" && !t.Faite);
+    }
 }

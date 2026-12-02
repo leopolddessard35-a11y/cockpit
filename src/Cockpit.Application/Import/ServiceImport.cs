@@ -55,8 +55,8 @@ public sealed class ServiceImport(
         {
             var source = g.CleExterne ?? "?";
             return g.Projet is { } p
-                ? $"{source} → {p.Nom} ({g.Ouverts} ouverts)"
-                : $"{source} → ignoré, {g.Raison} ({g.Ouverts} ouverts)";
+                ? $"{source} → {p.Nom} ({g.AFaire} à faire, {g.EnAttente} en attente client)"
+                : $"{source} → ignoré, {g.Raison} ({g.AFaire} à faire, {g.EnAttente} en attente client)";
         });
         return $"{tableau.Resume} Répartition : {string.Join(" ; ", lignes)}.";
     }
@@ -122,7 +122,7 @@ public sealed class ServiceImport(
                     Tableau = tableau,
                     ExpediteurInterne = contenu.De is { } de && domainesInternes.Contains(de.Domaine),
                     AttentesDuFil = attentes
-                        .Where(a => filDesEchanges.TryGetValue(a.EchangeId, out var f) && f == fil.FilId)
+                        .Where(a => a.EchangeId is { } echangeAttente && filDesEchanges.TryGetValue(echangeAttente, out var f) && f == fil.FilId)
                         .Select(a => new AttenteOuverte(a.Id, a.Attendu)).ToList(),
                     DelaiClientJoursOuvres = client?.DelaiRelanceJoursOuvres ?? 3,
                     Aujourdhui = horloge.Aujourdhui,

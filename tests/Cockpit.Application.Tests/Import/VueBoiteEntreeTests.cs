@@ -55,7 +55,7 @@ public sealed class VueBoiteEntreeTests : IDisposable
 
         Assert.Equal("Tableur", e.Type);
         Assert.Equal("Fichier CSV · 2 lignes", e.De);
-        Assert.Equal("2 tickets repérés, dont 1 ouvert (colonnes : numéro, titre, statut).", e.Extrait);
+        Assert.Equal("2 tickets repérés, dont 1 à faire et 0 en attente du client (colonnes : numéro, titre, statut).", e.Extrait);
         Assert.Null(e.ProjetPropose);
     }
 }

@@ -17,10 +17,14 @@ public sealed record LigneBudgetaireLue(string Libelle, decimal? Prevu, decimal?
 
 public sealed record JalonLu(string Libelle, DateOnly Date);
 
-/// <summary>Ticket d'un outil de support, qui deviendra une tâche du projet (décision A29).</summary>
+/// <summary>
+/// Ticket d'un outil de support, qui deviendra une tâche du projet (décision A29). Un ticket livré
+/// (« Livré en preprod », « Livré en prod ») n'est plus à faire : le client doit le valider, c'est une attente (décision A40).
+/// </summary>
 public sealed record TicketLu(
     string Reference, string Titre, string? Statut, Priorite Priorite, DateOnly? Echeance, bool Termine, string? Module = null,
-    string? CleProjet = null, string? NomProjet = null, IReadOnlyList<string>? Etiquettes = null);
+    string? CleProjet = null, string? NomProjet = null, IReadOnlyList<string>? Etiquettes = null,
+    bool EnAttenteClient = false, DateOnly? MisAJourLe = null);
 
 public sealed record TableauInterprete(
     GenreTableau Genre,
@@ -58,8 +62,9 @@ public static partial class InterpretationTableau
     // Un export Jira peut mêler plusieurs projets Jira : leur clé et leur nom servent à répartir les tickets.
     private static readonly string[] ClesProjetExterne = ["cle de projet", "cle du projet", "project key"];
     private static readonly string[] NomsProjetExterne = ["nom du projet", "project name"];
+    private static readonly string[] MisesAJour = ["mise a jour", "updated", "modifie le", "derniere modification"];
     private static readonly string[] ColonnesEtiquettes = ["etiquettes", "etiquette", "labels", "label"];
-    private static readonly string[] StatutsTermines = ["ferme", "clos", "close", "closed", "resolu", "resolved", "termine", "done", "livre", "mis en prod", "annule", "cancelled", "canceled", "rejete", "won't"];
+    private static readonly string[] StatutsTermines = ["ferme", "clos", "close", "closed", "resolu", "resolved", "termine", "done", "livre", "annule", "cancelled", "canceled", "rejete", "won't"];
 
     public static TableauInterprete Interpreter(Tableau tableau, DateOnly reference)
     {
@@ -107,7 +112,7 @@ public static partial class InterpretationTableau
         if (colReference >= 0 && colTitre >= 0)
         {
             var colonnesTickets = new ColonnesDeTickets(colReference, colTitre, Trouver(Statuts), Trouver(Priorites), Trouver(Echeances), Trouver(ModulesTicket),
-                Trouver(ClesProjetExterne), Trouver(NomsProjetExterne), [.. TrouverToutes(colonnes, ColonnesEtiquettes)]);
+                Trouver(ClesProjetExterne), Trouver(NomsProjetExterne), [.. TrouverToutes(colonnes, ColonnesEtiquettes)], Trouver(MisesAJour));
             return InterpreterTickets(tableau, reference, colonnesTickets);
         }
 
@@ -143,9 +148,9 @@ public static partial class InterpretationTableau
     }
 
     private sealed record ColonnesDeTickets(
-        int Reference, int Titre, int Statut, int Priorite, int Echeance, int Module, int CleProjet, int NomProjet, IReadOnlyList<int> Etiquettes)
+        int Reference, int Titre, int Statut, int Priorite, int Echeance, int Module, int CleProjet, int NomProjet, IReadOnlyList<int> Etiquettes, int MiseAJour)
     {
-        public IEnumerable<int> Toutes => new[] { Reference, Titre, Statut, Priorite, Echeance, Module, CleProjet, NomProjet }.Concat(Etiquettes).Where(i => i >= 0).Distinct().Order();
+        public IEnumerable<int> Toutes => new[] { Reference, Titre, Statut, Priorite, Echeance, Module, CleProjet, NomProjet, MiseAJour }.Concat(Etiquettes).Where(i => i >= 0).Distinct().Order();
     }
 
     private static IEnumerable<int> TrouverToutes(List<string> colonnes, string[] noms) =>
@@ -161,7 +166,7 @@ public static partial class InterpretationTableau
         var colonnes = tableau.Colonnes.Select(NormaliserEnTete).ToList();
         int Trouver(string[] noms) => colonnes.FindIndex(c => noms.Any(n => c == n || c.StartsWith(n + " ", StringComparison.Ordinal)));
         var c = new ColonnesDeTickets(Trouver(References), Trouver(Titres), Trouver(Statuts), Trouver(Priorites), Trouver(Echeances), Trouver(ModulesTicket),
-            Trouver(ClesProjetExterne), Trouver(NomsProjetExterne), [.. TrouverToutes(colonnes, ColonnesEtiquettes)]);
+            Trouver(ClesProjetExterne), Trouver(NomsProjetExterne), [.. TrouverToutes(colonnes, ColonnesEtiquettes)], Trouver(MisesAJour));
         if (c.Reference < 0 || c.Titre < 0 || Trouver(Libelles) >= 0 && (Trouver(Prevus) >= 0 || Trouver(Consommes) >= 0 || Trouver(Restes) >= 0))
         {
             return tableau;
@@ -207,24 +212,36 @@ public static partial class InterpretationTableau
                 colModule >= 0 && Cellule(ligne, colModule).Trim().Length > 0 ? Cellule(ligne, colModule).Trim() : null,
                 c.CleProjet >= 0 && Cellule(ligne, c.CleProjet).Trim() is { Length: > 0 } cle ? cle : null,
                 c.NomProjet >= 0 && Cellule(ligne, c.NomProjet).Trim() is { Length: > 0 } nomProjet ? nomProjet : null,
-                c.Etiquettes.Select(i => Cellule(ligne, i).Trim()).Where(e => e.Length > 0).ToList() is { Count: > 0 } etiquettes ? etiquettes : null));
+                c.Etiquettes.Select(i => Cellule(ligne, i).Trim()).Where(e => e.Length > 0).ToList() is { Count: > 0 } etiquettes ? etiquettes : null,
+                EstEnAttenteClient(statut),
+                c.MiseAJour >= 0 && Cellule(ligne, c.MiseAJour).Trim().Length > 0 ? LireDate(Cellule(ligne, c.MiseAJour), dateReference) : null));
         }
 
-        var ouverts = tickets.Count(t => !t.Termine);
-        var resume = $"{tickets.Count} {(tickets.Count > 1 ? "tickets repérés" : "ticket repéré")}, dont {ouverts} {(ouverts > 1 ? "ouverts" : "ouvert")} (colonnes : {liste}).";
+        var aFaire = tickets.Count(t => !t.Termine && !t.EnAttenteClient);
+        var attentes = tickets.Count(t => t.EnAttenteClient);
+        var resume = $"{tickets.Count} {(tickets.Count > 1 ? "tickets repérés" : "ticket repéré")}, dont {aFaire} à faire et {attentes} en attente du client (colonnes : {liste}).";
         return new TableauInterprete(GenreTableau.Tickets, [], [], avertissements, resume) { Tickets = tickets };
+    }
+
+    /// <summary>Statut sans son numéro de workflow : « 6- Livré en preprod » donne « Livré en preprod ».</summary>
+    public static string NomDuStatut(string statut) => NumeroDeStatut().Replace(statut.Trim(), "");
+
+    /// <summary>Livré (en recette, en preprod, en prod) : plus rien à faire pour le chef de projet, c'est au client de valider.</summary>
+    private static bool EstEnAttenteClient(string statut)
+    {
+        var s = NumeroDeStatut().Replace(Texte.Normaliser(statut), "");
+        return s.StartsWith("livre en ", StringComparison.Ordinal) || s.StartsWith("mis en prod", StringComparison.Ordinal);
     }
 
     private static bool EstTermine(string statut)
     {
-        // Les workflows numérotent leurs statuts (« 8- Livré en prod », « 9- Terminé ») : le numéro ne compte pas.
-        var s = NumeroDeStatut().Replace(Texte.Normaliser(statut), "");
-        // « Livré en recette » ou « en preprod » : livré, mais pas encore validé, donc toujours à suivre.
-        if (s.StartsWith("livre en recette", StringComparison.Ordinal) || s.StartsWith("livre en preprod", StringComparison.Ordinal))
+        if (EstEnAttenteClient(statut))
         {
             return false;
         }
 
+        // Les workflows numérotent leurs statuts (« 8- Livré en prod », « 9- Terminé ») : le numéro ne compte pas.
+        var s = NumeroDeStatut().Replace(Texte.Normaliser(statut), "");
         return s.Length > 0 && StatutsTermines.Any(t => s == t || s.StartsWith(t, StringComparison.Ordinal));
     }
 

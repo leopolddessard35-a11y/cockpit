@@ -114,11 +114,12 @@ describe("Cockpit, aperçu avec les données de démonstration", () => {
     const u = monter();
     await screen.findByText("7 à faire");
     await u.click(screen.getByRole("button", { name: "Tableau de bord" }));
-    const grille = screen.getByRole("region", { name: "7 projets, du plus urgent au plus serein" });
+    const grille = screen.getByRole("region", { name: "8 projets, du plus urgent au plus serein" });
     const noms = within(grille).getAllByRole("button", { name: /Ouvrir l'aperçu$/ }).map((b) => b.textContent);
     expect(noms[0]).toMatch(/^GARDP/);
     expect(noms[1]).toMatch(/^ACF/);
     expect(noms[6]).toMatch(/^Agronutrition/);
+    expect(noms[7]).toMatch(/^FAGI/);
     expect(within(grille).getAllByText("AMS · PIFI")).toHaveLength(1); // ACF seul : les autres clients n'ont pas de modules
 
     const budgets = screen.getByRole("table");

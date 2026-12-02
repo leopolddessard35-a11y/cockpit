@@ -1,5 +1,5 @@
 /**
- * Jeu de démonstration : les 7 clients AidPortfolio de l'utilisateur (ACF, FHW, IECD, GARDP, Windler,
+ * Jeu de démonstration : les 8 clients AidPortfolio de l'utilisateur (ACF, FHW, IECD, GARDP, Windler, FAGI,
  * Agronutrition, RSF), avec un quotidien d'éditeur plausible : tickets de support, lots d'évolutions,
  * paramétrage, reprise de données, recette, mise en production, COPIL.
  * Tout est FICTIF : chiffres, tickets, échanges. Les interlocuteurs sont désignés par leur rôle et les
@@ -82,6 +82,13 @@ const SOURCES: Source[] = [
     since: "2 échanges importés, 3 tickets traités.", blocage: "Aucun.", adecider: "Aucune question ouverte.", attente: "Aucune attente client.",
     decisions: ["Accès des partenaires en lecture seule validé (20/11)."],
     echanges: [["2026-11-30", "Reçu", "Ticket 3381 – droits de lecture des partenaires", "Responsable administratif"], ["2026-11-24", "Envoyé", "Ordre du jour du COPIL semestriel", "Moi → Responsable administratif"]] },
+  { id: "p8", nom: "FAGI", client: "FAGI", mode: "run", modules: [], sante: "vert", raison: "Aucune condition d'alerte.",
+    ech: ["2026-12-18", "MEP du lot d'évolutions 2026-2"], budgetInitial: 0,
+    lignes: [{ libelle: "Lot d'évolutions 2026", prevu: 14, consomme: 6, resteAFaire: 5, module: null }], maj: "2026-11-27", avenants: "aucun",
+    since: "2 tickets livrés en preprod.", blocage: "Aucun.", adecider: "Aucune question ouverte.",
+    attente: "Validation de 2 tickets livrés en preprod, depuis le 30/11 (2 jours ouvrés).",
+    decisions: ["Recette des deux évolutions confiée à l'équipe du client (30/11)."],
+    echanges: [["2026-11-30", "Envoyé", "Livraison en preprod : merci de valider les deux évolutions", "Moi → Référent métier"]] },
 ];
 
 function budget(s: Source): Budget {
@@ -210,7 +217,7 @@ export const BOITE: ElementDemo[] = [
     actions: [{ libelle: "Rattacher la capture au projet" }],
     estEnvoye: false, attenteProposee: false, indiceAttente: "" } },
   { adresse: null, element: { id: "i5", type: "Tableur", titre: "export-jira-30-11.csv", de: "Fichier CSV · 14 lignes", date: "2026-12-01",
-    extrait: "14 tickets repérés, dont 9 ouverts (colonnes : Clé de ticket, Résumé, Statut, Priorité, Composants).", projetPropose: null,
+    extrait: "14 tickets repérés, dont 7 à faire et 2 en attente du client (colonnes : Clé de ticket, Résumé, Statut, Priorité, Composants).", projetPropose: null,
     raison: "Aucun projet reconnu : choisir le projet dans la liste.",
     actions: [{ libelle: "Créer ou mettre à jour les tâches des tickets (les tickets fermés et inconnus sont ignorés)" }],
     estEnvoye: false, attenteProposee: false, indiceAttente: "" } },
@@ -230,4 +237,5 @@ export const CLIENTS = [
   { id: "c5", nom: "Jakob und Emma Windler-Stiftung", domaines: [], poids: 2, delaiRelance: 3 },
   { id: "c6", nom: "Agronutrition", domaines: [], poids: 3, delaiRelance: 5 },
   { id: "c7", nom: "Reporters sans frontières", domaines: [], poids: 3, delaiRelance: 3 },
+  { id: "c8", nom: "FAGI", domaines: [], poids: 3, delaiRelance: 3 },
 ];

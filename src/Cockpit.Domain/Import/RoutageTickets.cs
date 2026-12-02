@@ -5,7 +5,9 @@ namespace Cockpit.Domain.Import;
 /// <summary>Tickets d'un même projet de l'outil de tickets, et le projet Cockpit auquel ils sont rattachés (s'il y en a un).</summary>
 public sealed record GroupeTickets(string? CleExterne, string? NomExterne, Projet? Projet, string Raison, IReadOnlyList<TicketLu> Tickets)
 {
-    public int Ouverts => Tickets.Count(t => !t.Termine);
+    public int AFaire => Tickets.Count(t => !t.Termine && !t.EnAttenteClient);
+    public int EnAttente => Tickets.Count(t => t.EnAttenteClient);
+    public int Ouverts => AFaire + EnAttente;
 }
 
 /// <summary>
