@@ -66,6 +66,12 @@ public sealed record ContenuImporte
     public Reunion? Reunion { get; init; }
     public Tableau? Tableau { get; init; }
 
+    /// <summary>
+    /// Dossier d'où vient le mail, dans votre messagerie (« ACF », « ACF\JIRA INT ») : c'est le sous-dossier du dépôt où vous l'avez glissé.
+    /// Votre classement par dossier est le signal le plus fiable (décision A59).
+    /// </summary>
+    public string? Dossier { get; init; }
+
     /// <summary>Réponse automatique d'absence, à ignorer pour la clôture d'une attente (CDC §7).</summary>
     public bool ReponseAutomatique { get; init; }
 }

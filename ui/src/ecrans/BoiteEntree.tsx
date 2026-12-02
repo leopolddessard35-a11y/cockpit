@@ -116,8 +116,8 @@ export function BoiteEntree(props: {
         }}
       >
         <Icone nom="upload" className="ico-l" />
-        <p className="t2">Les mails arrivent seuls depuis Outlook</p>
-        <p className="t4">Cockpit trie chaque mail reçu ou envoyé dès que la macro Outlook le dépose. Pour les autres fichiers (export Jira, devis et PV en .docx ou .pdf, captures .png ou .jpg, tableurs .xlsx ou .csv), déposez-les ici ou collez une capture ou un texte avec Ctrl+V.</p>
+        <p className="t2">Glisser vos mails Outlook dans le dossier de dépôt</p>
+        <p className="t4">Glissez les mails d'un dossier Outlook dans le sous-dossier du dépôt qui porte le nom du projet (Réglages, Outlook) : Cockpit en déduit le projet, trie et range. Pour les autres fichiers (export Jira, devis et PV en .docx ou .pdf, captures .png ou .jpg, tableurs .xlsx ou .csv), déposez-les ici ou collez une capture ou un texte avec Ctrl+V.</p>
         <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", justifyContent: "center" }}>
           <button className="btn btn-primary" disabled={synchro} onClick={() => { setSynchro(true); void props.synchroniser().finally(() => setSynchro(false)); }}>
             {synchro ? "Synchronisation…" : "Synchroniser maintenant"}

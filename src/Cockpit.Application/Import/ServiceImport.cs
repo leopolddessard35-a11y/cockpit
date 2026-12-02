@@ -39,17 +39,17 @@ public sealed class ServiceImport(
     /// fichier est rangé dans le coffre chiffré.
     /// </summary>
     public async Task<(CompteRenduImport? Compte, IReadOnlyList<string> Illisibles)> ImporterLotAsync(
-        string nomLot, IReadOnlyList<(string Nom, byte[] Octets)> fichiers, CancellationToken annulation = default)
+        string nomLot, IReadOnlyList<(string Nom, byte[] Octets, string? Dossier)> fichiers, CancellationToken annulation = default)
     {
         var flux = new List<(ContenuImporte Contenu, IReadOnlyDictionary<string, byte[]> Pieces)>();
         var illisibles = new List<string>();
-        foreach (var (nom, octets) in fichiers)
+        foreach (var (nom, octets, dossier) in fichiers)
         {
             try
             {
                 var lecture = await lecteur.LireAsync(nom, octets, annulation).ConfigureAwait(false);
                 var pieces = new Dictionary<string, byte[]>(lecture.PiecesJointes) { [lecture.EmpreinteOriginal] = lecture.Original };
-                flux.AddRange(lecture.Contenus.Select(c => (c, (IReadOnlyDictionary<string, byte[]>)pieces)));
+                flux.AddRange(lecture.Contenus.Select(c => (dossier is null ? c : c with { Dossier = dossier }, (IReadOnlyDictionary<string, byte[]>)pieces)));
             }
             catch (LectureImpossibleException)
             {

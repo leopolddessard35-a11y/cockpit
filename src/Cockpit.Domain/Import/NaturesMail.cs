@@ -100,6 +100,12 @@ public static partial class NaturesMail
             return false;
         }
 
+        // Un mail rangé par l'utilisateur dans un dossier « JIRA » (« JIRA INT », « JIRA CLIENT ») en est une, quel que soit l'expéditeur.
+        if (contenu.Dossier is { Length: > 0 } dossier && dossier.Contains("jira", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
         var de = contenu.De?.EmailNormalise ?? "";
         var local = de.Split('@')[0];
         return de.Contains("atlassian", StringComparison.Ordinal) || local.StartsWith("jira", StringComparison.Ordinal)

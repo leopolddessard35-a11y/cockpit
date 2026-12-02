@@ -296,6 +296,13 @@ export function creerPontDemo(options: { delaiMs?: number } = {}): Pont {
     async etatOutlook() {
       return { dossier: "C:\\Users\\vous\\Cockpit\\Dépôt", enAttente: 0, illisibles: 0, dernierRecu: "2026-12-02T09:41", macroDetectee: true };
     },
+    async preparerDepot() {
+      const noms = actifs().map((p) => p.nom);
+      return { dossier: "C:\\Users\\vous\\Cockpit\\Dépôt", projets: noms, message: `${noms.length} dossiers prêts (aperçu : rien n'est créé ici).` };
+    },
+    async ouvrirDepot() {
+      return { dossier: "C:\\Users\\vous\\Cockpit\\Dépôt" };
+    },
     async macroOutlook() {
       return { texte: "' Aperçu : la macro réelle est fournie par l'application.\r\nOption Explicit\r\nPrivate Sub Application_Startup()\r\nEnd Sub" };
     },

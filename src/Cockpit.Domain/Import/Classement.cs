@@ -60,6 +60,9 @@ public enum NiveauRangement
 
 public enum OrigineProposition
 {
+    /// <summary>Le mail a été glissé dans le dossier du projet (reprend le classement de votre messagerie) : sûr.</summary>
+    Dossier,
+
     /// <summary>Le nom du projet est entre crochets dans l'objet : proposition sûre.</summary>
     Crochets,
     Fil,
@@ -103,7 +106,7 @@ public static class Classement
             return false;
         }
 
-        return proposition.Origine is OrigineProposition.Crochets or OrigineProposition.TicketJira
+        return proposition.Origine is OrigineProposition.Crochets or OrigineProposition.TicketJira or OrigineProposition.Dossier
             || (niveau == NiveauRangement.Probables
                 && proposition.Origine is OrigineProposition.Fil or OrigineProposition.Regle or OrigineProposition.DomaineClient
                     or OrigineProposition.Ticket or OrigineProposition.NomDansObjet);
@@ -123,6 +126,11 @@ public static class Classement
         ArgumentNullException.ThrowIfNull(contenu);
         ArgumentNullException.ThrowIfNull(contexte);
         string Nom(Guid id) => contexte.Projets.FirstOrDefault(p => p.Id == id)?.Nom ?? "projet inconnu";
+
+        if (ProjetDuDossier(contenu.Dossier, contexte.Projets) is { } dossier)
+        {
+            return new Proposition(dossier.Projet.Id, $"Dossier « {dossier.Segment} » : c'est le projet « {dossier.Projet.Nom} ».", OrigineProposition.Dossier);
+        }
 
         if (EtiquettesObjet.Reconnaitre(contenu.Objet, contexte.Projets) is { } etiquette)
         {
@@ -197,6 +205,32 @@ public static class Classement
         }
 
         return new Proposition(null, "Aucun projet reconnu : choisir le projet dans la liste.", OrigineProposition.Aucune);
+    }
+
+    private sealed record DossierReconnu(ProjetClassable Projet, string Segment);
+
+    /// <summary>
+    /// Le projet que désigne le dossier d'origine : chaque segment du chemin, du plus profond au plus haut, est comparé au nom du projet,
+    /// de son client ou d'un module (« ACF\AMS » → ACF). Les dossiers « JIRA », « IMPORT »… ne désignent aucun projet.
+    /// </summary>
+    private static DossierReconnu? ProjetDuDossier(string? dossier, IReadOnlyList<ProjetClassable> projets)
+    {
+        if (string.IsNullOrWhiteSpace(dossier))
+        {
+            return null;
+        }
+
+        foreach (var segment in dossier.Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Reverse())
+        {
+            var normalise = Texte.Normaliser(segment);
+            var trouves = projets.Where(p => p.Alias.Prepend(p.Nom).Any(n => Texte.Normaliser(n) == normalise)).ToList();
+            if (trouves.Count == 1)
+            {
+                return new DossierReconnu(trouves[0], segment);
+            }
+        }
+
+        return null;
     }
 
     private sealed record TicketReconnu(Guid Projet, string Cle, string Prefixe);

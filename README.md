@@ -64,16 +64,15 @@ Où sont les données (aucune ne quitte le poste) :
 
 **Si Windows ou l'antivirus bloque l'exécutable** (il n'est pas signé numériquement) : demander au support informatique d'autoriser `Cockpit.exe`, ou de le signer. **Ne perdez pas `cle.bin`** : sans elle, la base est illisible. Elle n'est lisible que par votre compte Windows ; pour changer de PC, restaurer une sauvegarde n'est donc possible qu'avec la clé de l'ancien poste (la synchronisation entre postes arrive en phase 4).
 
-### Brancher vos mails Outlook (macro)
+### Faire arriver vos mails Outlook
 
-Les mails n'ont plus à être importés à la main : une petite macro Outlook enregistre chaque mail **reçu ou envoyé** dans le dossier `%USERPROFILE%\Cockpit\Dépôt`, et Cockpit le trie.
-1. Dans Cockpit : *Réglages, Outlook*, puis *Copier la macro*.
-2. Dans **Outlook classique** : Alt+F11, développer *Microsoft Outlook Objects*, double-cliquer sur *ThisOutlookSession*, coller, enregistrer, fermer.
-3. Relancer Outlook et **accepter les macros**. Pour reprendre le mois dernier et le mois en cours : Alt+F8, *CockpitRattraper*.
-4. *Synchroniser maintenant* (boîte d'entrée ou Réglages, Outlook) force la prise des mails, le reclassement et le rangement.
+Avec le **nouvel Outlook** (pas de macros), on glisse les mails dans le dossier de dépôt, un sous-dossier par projet :
+1. Dans Cockpit : *Réglages, Outlook*, puis *Préparer les dossiers* (un dossier par projet dans `%USERPROFILE%\Cockpit\Dépôt`) et *Ouvrir le dépôt*.
+2. Dans Outlook, ouvrir un dossier client (ACF, FHW…), cliquer dans la liste, Ctrl+A.
+3. Glisser la sélection sur le dossier du même nom dans l'Explorateur. Les sous-dossiers comptent aussi (`ACF\AMS`, `FHW\JIRA CLIENT`) : Cockpit déduit le projet du dossier, ce qui rend le tri très fiable.
+4. Cockpit prend les fichiers en 15 secondes, ou tout de suite avec *Synchroniser maintenant*.
 
-La macro n'ouvre aucune connexion et ne contient aucun mot de passe. Elle demande Outlook classique et que votre DSI autorise les macros. Rien n'arrive quand Outlook est fermé ; le rattrapage comble l'écart. Le nouvel Outlook n'a pas de macros : dans ce cas, déposer les mails (.eml) dans le dossier de dépôt.
-
+Si Outlook n'enregistre pas un mail glissé : l'ouvrir, puis ⋯, *Enregistrer sous*. Avec **Outlook classique**, une macro (Réglages, Outlook, repliée) fait la même chose automatiquement, si votre DSI autorise les macros.
 ### Logo et icône
 
 Le logo (carré bleu d'action avec un cadran de tableau de bord) est dessiné dans `assets/logo/cockpit.svg`. Il sert d'icône à `Cockpit.exe`, à la fenêtre et à la barre des tâches (`src/Cockpit.Windows/Assets/cockpit.ico`, 7 tailles de 16 à 256 px) et de marque dans la barre latérale (`ui/src/composants/Logo.tsx`). Pour mettre le logo de l'entreprise : remplacer `cockpit.ico` par un fichier `.ico` multi-tailles et le dessin de `Logo.tsx`, puis relancer la construction. Windows garde les icônes en cache : après une mise à jour, l'ancienne icône peut rester affichée sur un raccourci ou dans la barre des tâches ; supprimer puis recréer le raccourci, ou redémarrer l'Explorateur, la renouvelle.
@@ -196,7 +195,7 @@ Lancer l'application Windows depuis les sources (sur Windows, après `npm run bu
 - **Design en verre façon macOS 27** (décision A36) : tuiles translucides, barre latérale flottante, onglets segmentés, thèmes clair et sombre, replis opaques (réglage « moins de transparence », contraste élevé), contraste AA vérifié par test. Vocabulaire de l'utilisateur : MEP, PV, devis, avenant ; exports Jira reconnus (A34).
 - **Modules et mode** (décision A32) : un projet par client, découpé en modules (AMS et PIFI pour ACF), mode Run ou Build ; filtre par module dans la fiche ; données de démonstration sur les 8 clients AidPortfolio (A33, A40).
 - **Projets en run** (décisions A28 à A31) : tâches en retard prises en compte dans la santé (orange, rouge si prioritaire, réglable par projet) ; export de tickets (GLPI, Jira, ServiceNow…) importé en tâches, mises à jour au réimport.
-- **Tests** : 534 tests .NET (302 domaine, 53 infrastructure, 136 application, 43 hôte) et 126 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
+- **Tests** : 541 tests .NET (308 domaine, 53 infrastructure, 136 application, 44 hôte) et 126 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
 
 - **Écrans de saisie** : fiche projet (vue d'ensemble, planning des jalons et livraisons, to-dos avec saisie rapide, budget par lot d'évolutions et avenants, échanges), création et modification de projet (méthode, statut, seuils de santé, mots-clés d'import, lien Claude), réglages (profil et adresses, calendrier et congés avec demi-journées, clients, projets terminés ou archivés, règles de classement, journal des imports annulables), recherche plein texte dans la palette Ctrl+K. Une échéance posée un jour non ouvré est signalée avec le jour ouvré précédent à proposer (CDC §16). Les erreurs s'affichent sous le champ concerné ; les suppressions sont annulables.
 
@@ -208,7 +207,7 @@ Lancer l'application Windows depuis les sources (sur Windows, après `npm run bu
 
 - **Tri intelligent des mails** (A57) : domaines des clients lus dans le fichier de suivi et appris, nom du client dans l'objet, tickets Jira rattachés par préfixe, nature des mails (demande, question, réponse…), mois en cours et mois dernier actifs, archives rangées sans action.
 
-- **Mails par une macro Outlook** (A58) : Réglages > Outlook donne la macro à coller dans Outlook classique ; chaque mail reçu ou envoyé arrive seul, est trié (A57) et rangé. « Synchroniser maintenant » force la prise, le reclassement et le rangement. L'import manuel de mails et de .pst n'est plus proposé.
+- **Mails depuis Outlook** (A58, A59) : on glisse les mails d'un dossier Outlook dans le sous-dossier du dépôt qui porte le nom du projet (nouvel Outlook) ; une macro automatique existe pour Outlook classique. Le dossier d'origine est le signal de tri le plus fiable. « Synchroniser maintenant » force la prise, le reclassement et le rangement. L'import manuel de .pst n'est plus proposé.
 
 ### Phase 1 : terminée (reste à essayer sur le PC)
 Tout ce que le cahier des charges demande pour la phase 1 est codé et testé, y compris les ajouts de l'utilisateur (rangement automatique, devis et PV).

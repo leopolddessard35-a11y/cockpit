@@ -3,77 +3,102 @@ import type { EtatOutlook, Pont } from "../pont/contrat";
 import { Info } from "./Formulaire";
 import { useNotifier } from "./Notifications";
 
-const ETAPES = [
-  "Cliquer sur « Copier la macro » ci-dessous.",
-  "Dans Outlook classique : Alt+F11 ouvre l'éditeur de macros. À gauche, développer « Project1 » puis « Microsoft Outlook Objects », double-cliquer sur « ThisOutlookSession ».",
-  "Coller la macro dans la fenêtre de droite (Ctrl+V), enregistrer (Ctrl+S) et fermer l'éditeur.",
-  "Relancer Outlook. Si Outlook demande d'activer les macros, accepter : sans cela, rien n'est envoyé à Cockpit.",
-  "Pour reprendre les mails du mois dernier et du mois en cours déjà reçus : dans Outlook, Alt+F8, choisir « CockpitRattraper », Exécuter. Ensuite, chaque mail reçu ou envoyé arrive seul.",
+const ETAPES_GLISSER = [
+  "Cliquer sur « Préparer les dossiers » : Cockpit crée un dossier par projet (ACF, FHW…) dans le dossier de dépôt, puis sur « Ouvrir le dépôt ».",
+  "Dans Outlook, ouvrir un de vos dossiers clients (par exemple ACF), cliquer dans la liste des mails et faire Ctrl+A pour tout sélectionner.",
+  "Glisser la sélection sur le dossier du même nom dans l'Explorateur (Dépôt\\ACF). Les sous-dossiers comptent aussi : Dépôt\\ACF\\AMS, Dépôt\\FHW\\JIRA CLIENT… Créer le sous-dossier à la main s'il n'existe pas.",
+  "Cockpit prend les fichiers en 15 secondes (ou tout de suite avec « Synchroniser maintenant ») et déduit le projet du dossier.",
+];
+
+const ETAPES_MACRO = [
+  "Cliquer sur « Copier la macro ».",
+  "Dans Outlook classique : Alt+F11 ouvre l'éditeur. À gauche, développer « Microsoft Outlook Objects », double-cliquer sur « ThisOutlookSession ».",
+  "Coller la macro, enregistrer (Ctrl+S) et fermer l'éditeur. Relancer Outlook et accepter les macros.",
+  "Pour reprendre le mois dernier et le mois en cours déjà reçus : Alt+F8, « CockpitRattraper », Exécuter.",
 ];
 
 /**
- * Brancher Outlook (macro) : chaque mail reçu ou envoyé est enregistré par Outlook dans le dossier de dépôt de Cockpit, qui le trie.
- * Tout reste sur le PC : la macro n'ouvre aucune connexion. Cet écran donne la macro, les étapes et l'état du branchement.
+ * Mails depuis Outlook : on glisse les mails d'un dossier Outlook dans le sous-dossier du dépôt qui porte le nom du projet ; Cockpit déduit
+ * le projet du dossier, trie, range. Tout reste sur le PC. La macro (Outlook classique seulement) fait la même chose automatiquement.
  */
 export function BrancherOutlook({ pont, synchroniser }: { pont: Pont; synchroniser: () => Promise<void> }) {
   const notifier = useNotifier();
   const [etat, setEtat] = useState<EtatOutlook | null>(null);
   const [occupe, setOccupe] = useState(false);
   const charger = useCallback(() => {
-    pont.etatOutlook().then(setEtat).catch(() => notifier("L'état d'Outlook n'a pas pu être lu. Réessayer."));
+    pont.etatOutlook().then(setEtat).catch(() => notifier("L'état du dépôt n'a pas pu être lu. Réessayer."));
   }, [pont, notifier]);
   useEffect(() => {
     charger();
     return pont.abonner((e) => { if (e.type === "depot.importe" || e.type === "boite.modifiee") charger(); });
   }, [pont, charger]);
 
-  const copier = async () => {
+  const agir = async (fn: () => Promise<string | void>) => {
     try {
-      const { texte } = await pont.macroOutlook();
-      await navigator.clipboard.writeText(texte);
-      notifier("Macro copiée : la coller dans ThisOutlookSession (étape 3).");
-    } catch {
-      notifier("Le presse-papiers n'est pas accessible. Utiliser « Enregistrer la macro en fichier », puis l'ouvrir et la copier à la main.");
-    }
-  };
-  const enregistrer = async () => {
-    try {
-      notifier((await pont.enregistrerMacro()).message);
+      const message = await fn();
+      if (message) notifier(message);
     } catch (e) {
-      notifier(e instanceof Error ? e.message : "La macro n'a pas pu être enregistrée. Réessayer.");
+      notifier(e instanceof Error ? e.message : "L'action n'a pas abouti. Réessayer.");
     }
   };
+  const copierMacro = () => agir(async () => {
+    const { texte } = await pont.macroOutlook();
+    try {
+      await navigator.clipboard.writeText(texte);
+      return "Macro copiée : la coller dans ThisOutlookSession (étape 3).";
+    } catch {
+      return "Le presse-papiers n'est pas accessible. Utiliser « Enregistrer la macro en fichier », puis l'ouvrir et la copier à la main.";
+    }
+  });
 
   const dernier = etat?.dernierRecu ? `${etat.dernierRecu.slice(8, 10)}/${etat.dernierRecu.slice(5, 7)} à ${etat.dernierRecu.slice(11, 13)} h ${etat.dernierRecu.slice(14, 16)}` : null;
   return (
     <section className="sec" aria-labelledby="h-outlook">
       <div className="sec-head">
         <h2 className="t2" id="h-outlook" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          Brancher Outlook
-          <Info texte="Une petite macro Outlook enregistre chaque mail reçu ou envoyé dans un dossier de votre PC. Cockpit le lit, le trie et le range. Rien ne passe par Internet et la macro ne contient aucun mot de passe. Elle demande Outlook classique et que les macros soient autorisées par votre DSI." />
+          Mails depuis Outlook
+          <Info texte="Le nouvel Outlook n'a pas de macros ni d'accès pour Cockpit. On glisse donc les mails d'un dossier Outlook dans le sous-dossier du dépôt qui porte le nom du projet : Cockpit s'en sert pour reconnaître le projet, puis trie et range. Tout reste sur votre PC, rien ne passe par Internet." />
         </h2>
-        <span className="t4">{etat?.macroDetectee ? "Branché" : "Pas encore branché"}</span>
+        <span className="t4">{etat?.macroDetectee ? "Des mails sont déjà arrivés" : "Aucun mail reçu pour l'instant"}</span>
       </div>
 
       <div className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
         {etat && (
           <p className="t4" role="status">
-            Dossier surveillé : <span className="mono">{etat.dossier}</span><br />
-            {dernier ? <>Dernier mail reçu d'Outlook : {dernier}.</> : <>Aucun mail reçu d'Outlook pour l'instant.</>}
+            Dossier de dépôt : <span className="mono">{etat.dossier}</span><br />
+            {dernier ? <>Dernier lot reçu : {dernier}.</> : <>Aucun lot reçu pour l'instant.</>}
             {etat.enAttente > 0 && <> {etat.enAttente} fichier{etat.enAttente > 1 ? "s" : ""} en attente.</>}
             {etat.illisibles > 0 && <> {etat.illisibles} fichier{etat.illisibles > 1 ? "s" : ""} illisible{etat.illisibles > 1 ? "s" : ""} (dossier « Illisibles »).</>}
           </p>
         )}
+        <h3 className="t3">Glisser-déposer depuis Outlook</h3>
         <ol style={{ paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6 }}>
-          {ETAPES.map((e) => <li key={e} className="t4">{e}</li>)}
+          {ETAPES_GLISSER.map((e) => <li key={e} className="t4">{e}</li>)}
         </ol>
+        <p className="t4">
+          Si Outlook n'enregistre pas un mail glissé : l'ouvrir, puis « ⋯ », « Enregistrer sous », dans le dossier du projet. Il n'y a pas d'arrivée
+          automatique avec le nouvel Outlook : glisser les nouveaux mails du jour prend une minute. Avec Outlook classique, la macro ci-dessous le fait seule.
+        </p>
         <div className="rel-actions">
-          <button className="btn btn-primary" onClick={() => void copier()}>Copier la macro</button>
-          <button className="btn" onClick={() => void enregistrer()}>Enregistrer la macro en fichier</button>
+          <button className="btn btn-primary" onClick={() => void agir(async () => (await pont.preparerDepot()).message)}>Préparer les dossiers</button>
+          <button className="btn" onClick={() => void agir(async () => { await pont.ouvrirDepot(); })}>Ouvrir le dépôt</button>
           <button className="btn" disabled={occupe} onClick={() => { setOccupe(true); void synchroniser().finally(() => { setOccupe(false); charger(); }); }}>
             {occupe ? "Synchronisation…" : "Synchroniser maintenant"}
           </button>
         </div>
+
+        <details>
+          <summary className="t4" style={{ cursor: "pointer" }}>Outlook classique : macro automatique</summary>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8 }}>
+            <ol style={{ paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6 }}>
+              {ETAPES_MACRO.map((e) => <li key={e} className="t4">{e}</li>)}
+            </ol>
+            <div className="rel-actions">
+              <button className="btn" onClick={() => void copierMacro()}>Copier la macro</button>
+              <button className="btn" onClick={() => void agir(async () => (await pont.enregistrerMacro()).message)}>Enregistrer la macro en fichier</button>
+            </div>
+          </div>
+        </details>
       </div>
     </section>
   );

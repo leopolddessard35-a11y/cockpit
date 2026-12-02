@@ -22,21 +22,44 @@ public sealed class DepotSurveille(ContexteCockpit contexte)
 {
     private static readonly TimeSpan Stabilite = TimeSpan.FromSeconds(3);
 
-    /// <summary>Fichiers à importer qui attendent dans le dossier (lisibles par Cockpit).</summary>
-    public int EnAttente()
+    private static readonly string[] SousDossiersReserves = ["Importés", "Illisibles"];
+
+    /// <summary>
+    /// Fichiers du dépôt, sous-dossiers compris (« Dépôt\ACF\JIRA INT »), hors « Importés » et « Illisibles ». Le sous-dossier est le dossier
+    /// d'origine du mail dans votre messagerie : il sert à reconnaître le projet.
+    /// </summary>
+    private IEnumerable<(string Chemin, string? Dossier)> Fichiers()
     {
-        var dossier = contexte.Emplacements.Depot;
-        return Directory.Exists(dossier) ? Directory.EnumerateFiles(dossier).Count(f => LecteurFichiers.ExtensionsAcceptees.Contains(Path.GetExtension(f))) : 0;
+        var racine = contexte.Emplacements.Depot;
+        if (!Directory.Exists(racine))
+        {
+            yield break;
+        }
+
+        foreach (var chemin in Directory.EnumerateFiles(racine, "*", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+        {
+            var relatif = Path.GetRelativePath(racine, chemin);
+            var segments = relatif.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]);
+            if (segments.Length > 1 && SousDossiersReserves.Contains(segments[0], StringComparer.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            yield return (chemin, segments.Length > 1 ? string.Join('\\', segments[..^1]) : null);
+        }
     }
+
+    /// <summary>Fichiers à importer qui attendent dans le dossier (lisibles par Cockpit).</summary>
+    public int EnAttente() => Fichiers().Count(f => LecteurFichiers.ExtensionsAcceptees.Contains(Path.GetExtension(f.Chemin)));
 
     /// <param name="forcer">Prend aussi les fichiers écrits à l'instant (synchronisation demandée par l'utilisateur).</param>
     public async Task<PassageDepot> PasserAsync(bool forcer = false)
     {
         var dossier = contexte.Emplacements.Depot;
         Directory.CreateDirectory(dossier);
-        var lot = new List<(string Nom, byte[] Octets)>();
+        var lot = new List<(string Nom, byte[] Octets, string? Dossier)>();
         var chemins = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var chemin in Directory.EnumerateFiles(dossier).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList())
+        foreach (var (chemin, dossierOrigine) in Fichiers().ToList())
         {
             if (!LecteurFichiers.ExtensionsAcceptees.Contains(Path.GetExtension(chemin))
                 || (!forcer && DateTime.UtcNow - File.GetLastWriteTimeUtc(chemin) < Stabilite))
@@ -46,8 +69,10 @@ public sealed class DepotSurveille(ContexteCockpit contexte)
 
             try
             {
-                lot.Add((Path.GetFileName(chemin), await File.ReadAllBytesAsync(chemin).ConfigureAwait(false)));
-                chemins[Path.GetFileName(chemin)] = chemin;
+                // Deux mails de même nom dans deux dossiers restent distincts : la clé est le chemin relatif.
+                var cle = Path.GetRelativePath(dossier, chemin);
+                lot.Add((cle, await File.ReadAllBytesAsync(chemin).ConfigureAwait(false), dossierOrigine));
+                chemins[cle] = chemin;
             }
             catch (IOException)
             {
@@ -61,18 +86,18 @@ public sealed class DepotSurveille(ContexteCockpit contexte)
         }
 
         var (compte, illisibles) = await contexte.Import.ImporterLotAsync($"Outlook ({lot.Count} fichiers)", lot).ConfigureAwait(false);
-        foreach (var (nom, _) in lot)
+        foreach (var (nom, _, dossierOrigine) in lot)
         {
-            Deplacer(chemins[nom], illisibles.Contains(nom) ? "Illisibles" : "Importés");
+            Deplacer(chemins[nom], illisibles.Contains(nom) ? "Illisibles" : "Importés", dossierOrigine);
         }
 
         var auto = compte is null ? (Ranges: 0, Ignores: 0) : contexte.Boite.AppliquerAuto(compte.ImportId);
         return new PassageDepot(lot.Count - illisibles.Count, illisibles.Count, auto.Ranges, auto.Ignores, EnAttente(), compte?.ImportId);
     }
 
-    private void Deplacer(string chemin, string sousDossier)
+    private void Deplacer(string chemin, string sousDossier, string? dossierOrigine)
     {
-        var cible = Path.Combine(contexte.Emplacements.Depot, sousDossier);
+        var cible = Path.Combine(contexte.Emplacements.Depot, sousDossier, (dossierOrigine ?? "").Replace('\\', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(cible);
         var destination = Path.Combine(cible, Path.GetFileName(chemin));
         for (var n = 2; File.Exists(destination); n++)

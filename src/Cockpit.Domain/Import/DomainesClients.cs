@@ -17,6 +17,7 @@ public static partial class DomainesClients
         "gmail.com", "googlemail.com", "outlook.com", "outlook.fr", "hotmail.com", "hotmail.fr", "live.com", "live.fr", "msn.com",
         "yahoo.com", "yahoo.fr", "orange.fr", "wanadoo.fr", "free.fr", "sfr.fr", "laposte.net", "icloud.com", "me.com",
         "protonmail.com", "proton.me", "gmx.com", "bluewin.ch", "sunrise.ch", "hispeed.ch", "aol.com",
+        "atlassian.net", "atlassian.com", "jira.com",   // outils partagés : jamais le domaine d'un client
     };
 
     /// <summary>Domaines (en minuscules) des adresses citées dans un texte, sans doublon.</summary>

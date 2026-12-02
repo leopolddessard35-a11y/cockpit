@@ -770,6 +770,10 @@ export interface Pont {
   /** Synchroniser maintenant : prend ce qui attend dans le dossier de dépôt, refait les propositions, range ce qui est sûr ou probable. */
   synchroniser(): Promise<ResultatSynchro>;
   etatOutlook(): Promise<EtatOutlook>;
+  /** Crée un sous-dossier par projet actif dans le dépôt, pour y glisser les mails du dossier Outlook du même nom. */
+  preparerDepot(): Promise<{ dossier: string; projets: string[]; message: string }>;
+  /** Ouvre le dossier de dépôt dans l'Explorateur Windows. */
+  ouvrirDepot(): Promise<{ dossier: string }>;
   /** Code VBA de la macro Outlook, à coller dans ThisOutlookSession. */
   macroOutlook(): Promise<{ texte: string }>;
   /** Enregistre la macro dans Documents\\Cockpit. */

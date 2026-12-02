@@ -69,6 +69,8 @@ export function creerPontWebView2(canal: CanalWebView): Pont {
     annulerInitialisationSuivi: () => appeler<ResultatTraitement>("annulerInitialisationSuivi"),
     synchroniser: () => appeler("synchroniser"),
     etatOutlook: () => appeler("etatOutlook"),
+    preparerDepot: () => appeler("preparerDepot"),
+    ouvrirDepot: () => appeler("ouvrirDepot"),
     macroOutlook: () => appeler("macroOutlook"),
     enregistrerMacro: () => appeler("enregistrerMacro"),
     sauvegardes: () => appeler("sauvegardes"),

@@ -70,8 +70,8 @@ public sealed class PhaseUnTests : IDisposable
 
     private string Deposer(string nom, byte[] octets, bool ancien = true)
     {
-        Directory.CreateDirectory(_p.Emplacements.Depot);
         var chemin = Path.Combine(_p.Emplacements.Depot, nom);
+        Directory.CreateDirectory(Path.GetDirectoryName(chemin)!);
         File.WriteAllBytes(chemin, octets);
         if (ancien)
         {
@@ -174,5 +174,34 @@ public sealed class PhaseUnTests : IDisposable
         Assert.DoesNotContain("http", macro, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("CreateObject", macro, StringComparison.OrdinalIgnoreCase);
         Assert.All(macro.Split("\r\n"), l => Assert.True(l.Length < 200));
+    }
+
+    [Fact]
+    public async Task Le_sous_dossier_du_depot_designe_le_projet_et_apprend_le_domaine_mais_pas_celui_de_jira()
+    {
+        var client = (await _p.Executer(new { type = "client.enregistrer", saisie = new { id = (string?)null, nom = "Action contre la Faim", domaines = Array.Empty<string>(), poids = 3, delaiRelance = 3 } }))["resultat"]!["id"]!.GetValue<string>();
+        await _p.Executer(new { type = "projet.enregistrer", saisie = new { id = (string?)null, nom = "ACF", clientId = client, methode = "Libre", mode = "run", modules = new[] { "AMS", "PIFI" }, statut = "actif", budgetInitial = 0, motsCles = Array.Empty<string>(), lienClaude = (string?)null, seuilAlerte = 85, seuilCritique = 100, joursEcheanceProche = 5, tachesEnRetard = true } });
+        await _p.Executer(new { type = "reglages.enregistrer", saisie = new { nom = "Léopold", adresses = new[] { "moi@aidimpact.example" }, lundiPentecoteTravaille = false, feriesAlsaceMoselle = false, nomFacturation = "", rangementAuto = "probables", ignorerReponsesAutomatiques = true } });
+        var prepare = (await _p.Appeler("preparerDepot"))["resultat"]!;
+        Assert.Equal("ACF", Assert.Single(prepare["projets"]!.AsArray())!.GetValue<string>());
+        Assert.True(Directory.Exists(Path.Combine(_p.Emplacements.Depot, "ACF")));
+
+        Deposer(Path.Combine("ACF", "client.eml"), Eml("d1", "Question sur le planning", de: "marie@actioncontrelafaim.example"));
+        Deposer(Path.Combine("ACF", "AMS", "autre.eml"), Eml("d2", "Point hebdo", de: "paul@actioncontrelafaim.example"));
+        Deposer(Path.Combine("ACF", "JIRA INT", "ticket.eml"), Eml("d3", "[JIRA] (AMS-31) Passage en test", de: "jira@aidimpact.atlassian.net"));
+        Deposer(Path.Combine("Divers", "inconnu.eml"), Eml("d4", "Sans projet", de: "x@ailleurs.example"));
+
+        var synchro = (await _p.Appeler("synchroniser"))["resultat"]!;
+
+        Assert.Equal(4, synchro["recus"]!.GetValue<int>());
+        var elements = (await _p.Appeler("boite"))["resultat"]!["elements"]!.AsArray();
+        Assert.Equal("Sans projet", Assert.Single(elements)!["titre"]!.GetValue<string>());          // « Divers » ne désigne aucun projet
+        var acf = _p.Contexte.Entrepot.Lister<Cockpit.Domain.Projets.Client>().Single();
+        Assert.Contains("actioncontrelafaim.example", acf.Domaines);
+        Assert.DoesNotContain("aidimpact.atlassian.net", acf.Domaines);
+        Assert.Contains(_p.Contexte.Entrepot.Lister<Cockpit.Domain.Import.RegleClassement>(), r => r is { Type: Cockpit.Domain.Import.TypeCondition.PrefixeTicket, Valeur: "AMS" });
+        var projet = _p.Contexte.Entrepot.Lister<Cockpit.Domain.Projets.Projet>().Single();
+        Assert.Equal(3, _p.Contexte.Entrepot.ListerParProjet<Cockpit.Domain.Projets.Echange>(projet.Id).Count);
+        Assert.True(File.Exists(Path.Combine(_p.Emplacements.Depot, "Importés", "ACF", "JIRA INT", "ticket.eml")));
     }
 }

@@ -27,7 +27,22 @@ describe("Branchement Outlook et synchronisation", () => {
     expect(await screen.findByText(/Aperçu : rien n'est synchronisé ici/)).toBeInTheDocument();
   });
 
-  it("explique les étapes, copie la macro et montre l'état du branchement", async () => {
+  it("explique le glisser-déposer par dossier, prépare les dossiers des projets et montre l'état", async () => {
+    const { u, pont } = await ouvrir();
+    const preparer = vi.spyOn(pont, "preparerDepot");
+    await u.click(screen.getByRole("button", { name: /Réglages/ }));
+    await u.click(await screen.findByRole("tab", { name: "Outlook" }));
+
+    expect(await screen.findByText(/Dossier de dépôt :/)).toBeInTheDocument();
+    expect(screen.getByText(/Dépôt\\ACF\\AMS/)).toBeInTheDocument();
+    expect(screen.getByText(/Il n'y a pas d'arrivée\s+automatique avec le nouvel Outlook/)).toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: "Préparer les dossiers" }));
+
+    await waitFor(() => expect(preparer).toHaveBeenCalled());
+    expect(await screen.findByText(/dossiers prêts/)).toBeInTheDocument();
+  });
+
+  it("garde la macro pour Outlook classique, repliée, et la copie", async () => {
     const { u, pont } = await ouvrir();
     const ecrire = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText: ecrire }, configurable: true });
@@ -35,25 +50,12 @@ describe("Branchement Outlook et synchronisation", () => {
     await u.click(screen.getByRole("button", { name: /Réglages/ }));
     await u.click(await screen.findByRole("tab", { name: "Outlook" }));
 
-    expect(await screen.findByText(/Dossier surveillé :/)).toBeInTheDocument();
-    expect(screen.getByText("Branché")).toBeInTheDocument();
+    await u.click(await screen.findByText("Outlook classique : macro automatique"));
     expect(screen.getByText(/Alt\+F11/)).toBeInTheDocument();
     await u.click(screen.getByRole("button", { name: "Copier la macro" }));
 
     await waitFor(() => expect(ecrire).toHaveBeenCalled());
     expect(ecrire.mock.calls[0]![0]).toContain("Application_Startup");
     expect(await screen.findByText(/Macro copiée/)).toBeInTheDocument();
-  });
-
-  it("propose aussi de synchroniser depuis l'écran Outlook et de tester l'enregistrement du fichier", async () => {
-    const { u, pont } = await ouvrir();
-    const enregistrer = vi.spyOn(pont, "enregistrerMacro");
-    await u.click(screen.getByRole("button", { name: /Réglages/ }));
-    await u.click(await screen.findByRole("tab", { name: "Outlook" }));
-
-    await u.click(await screen.findByRole("button", { name: "Enregistrer la macro en fichier" }));
-
-    await waitFor(() => expect(enregistrer).toHaveBeenCalled());
-    expect(await screen.findByText(/Macro enregistrée|Aperçu : macro non écrite/)).toBeInTheDocument();
   });
 });

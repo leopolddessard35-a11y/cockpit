@@ -131,13 +131,13 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
 
     private void Apprendre(ElementBoite element, Projet projet, List<Effet> effets, Apprentissage a)
     {
-        if (element.Proposition.Origine is not (OrigineProposition.Crochets or OrigineProposition.TicketJira) || element.Contenu.Source != TypeSource.Mail)
+        if (element.Proposition.Origine is not (OrigineProposition.Crochets or OrigineProposition.TicketJira or OrigineProposition.Dossier) || element.Contenu.Source != TypeSource.Mail)
         {
             return;
         }
 
         var correspondant = element.Sens == Sens.Envoye ? element.Contenu.A.FirstOrDefault() : element.Contenu.De;
-        if (correspondant?.Domaine is { Length: > 0 } domaine && a.Apprenable(domaine) && !a.DomaineConnu(domaine) && a.Client(projet.ClientId) is { } client)
+        if (!NaturesMail.EstNotificationJira(element.Contenu) && correspondant?.Domaine is { Length: > 0 } domaine && a.Apprenable(domaine) && !a.DomaineConnu(domaine) && a.Client(projet.ClientId) is { } client)
         {
             Modifier(client, client with { Domaines = [.. client.Domaines, domaine] }, effets);
             a.Retenir(client with { Domaines = [.. client.Domaines, domaine] });

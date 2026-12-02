@@ -179,6 +179,8 @@ public sealed class RepartiteurPont : IDisposable
             case "exporterFichier": return ExporterFichier(Lire<string>(p, "nom"), Lire<string>(p, "contenu"));
             case "synchroniser": return await SynchroniserAsync().ConfigureAwait(false);
             case "etatOutlook": return EtatOutlook();
+            case "preparerDepot": return PreparerDepot();
+            case "ouvrirDepot": return OuvrirDepot();
             case "macroOutlook": return new { texte = MacroOutlook.Texte.ReplaceLineEndings("\r\n") };
             case "enregistrerMacro": return EnregistrerMacro();
             case "rangerSurs": return Rangement(_ctx.Boite.RangerTout());
@@ -331,10 +333,40 @@ public sealed class RepartiteurPont : IDisposable
         {
             dossier,
             enAttente = depot.EnAttente(),
-            illisibles = Directory.Exists(illisibles) ? Directory.EnumerateFiles(illisibles).Count() : 0,
+            illisibles = Directory.Exists(illisibles) ? Directory.EnumerateFiles(illisibles, "*", SearchOption.AllDirectories).Count() : 0,
             dernierRecu = dernier is { } d ? _ctx.Horloge.EnHeureLocale(d).ToString("yyyy-MM-dd'T'HH:mm", System.Globalization.CultureInfo.InvariantCulture) : null,
             macroDetectee = dernier is not null,
         };
+    }
+
+    /// <summary>Crée un sous-dossier par projet actif dans le dépôt : on y glisse les mails du dossier Outlook du même nom.</summary>
+    private object PreparerDepot()
+    {
+        var racine = _ctx.Emplacements.Depot;
+        Directory.CreateDirectory(racine);
+        var noms = new List<string>();
+        foreach (var p in _ctx.Entrepot.Lister<Cockpit.Domain.Projets.Projet>().Where(p => p.Statut == Cockpit.Domain.Projets.StatutProjet.Actif).OrderBy(p => p.Nom, StringComparer.CurrentCultureIgnoreCase))
+        {
+            var propre = new string(p.Nom.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray()).Trim();
+            if (propre.Length > 0)
+            {
+                Directory.CreateDirectory(Path.Combine(racine, propre));
+                noms.Add(propre);
+            }
+        }
+
+        return new { dossier = racine, projets = noms, message = noms.Count == 0
+            ? "Aucun projet actif : créer d'abord vos projets, puis préparer les dossiers."
+            : $"{noms.Count} {Formats.Accorder(noms.Count, "dossier prêt", "dossiers prêts")} dans {racine}." };
+    }
+
+    /// <summary>Ouvre le dossier de dépôt dans l'Explorateur Windows.</summary>
+    private object OuvrirDepot()
+    {
+        var racine = _ctx.Emplacements.Depot;
+        Directory.CreateDirectory(racine);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{racine}\"") { UseShellExecute = true });
+        return new { dossier = racine };
     }
 
     /// <summary>Écrit la macro dans Documents\Cockpit (à ouvrir dans le Bloc-notes puis à coller dans Outlook).</summary>

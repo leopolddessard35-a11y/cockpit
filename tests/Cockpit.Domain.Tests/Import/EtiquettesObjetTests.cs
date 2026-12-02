@@ -144,4 +144,33 @@ public class EtiquettesObjetTests
         Assert.False(Classement.EstSure(client, Mail("x"), NiveauRangement.Surs));
         Assert.True(Classement.EstSure(client, Mail("x"), NiveauRangement.Probables));
     }
+
+    [Theory]
+    [InlineData("ACF", "ACF")]
+    [InlineData("ACF\\AMS", "ACF")]
+    [InlineData("FHW\\JIRA CLIENT", "FHW")]
+    [InlineData("Action contre la Faim", "ACF")]
+    [InlineData("acf/pifi", "ACF")]
+    public void Le_dossier_d_origine_designe_le_projet_et_passe_avant_le_reste(string dossier, string projet)
+    {
+        var projets = new List<ProjetClassable> { new(Acf, "ACF", [], []) { Alias = ["Action contre la Faim", "AMS", "PIFI"] }, new(Fhw, "FHW", [], []) };
+        var contexte = new ContexteClassement { Projets = projets, ProjetDuFil = Rsf };
+
+        var p = Classement.Proposer(Mail("Point") with { Dossier = dossier }, contexte);
+
+        Assert.Equal(OrigineProposition.Dossier, p.Origine);
+        Assert.Equal(projet, projets.Single(x => x.Id == p.ProjetId).Nom);
+        Assert.True(Classement.EstSure(p, Mail("x"), NiveauRangement.Surs));
+    }
+
+    [Fact]
+    public void Un_dossier_sans_projet_est_ignore_et_un_dossier_jira_fait_une_notification()
+    {
+        var contexte = new ContexteClassement { Projets = Projets };
+
+        Assert.NotEqual(OrigineProposition.Dossier, Classement.Proposer(Mail("Point") with { Dossier = "IMPORT" }, contexte).Origine);
+        var jira = Mail("Un commentaire") with { Dossier = "ACF\\JIRA INT", De = new Adresse("", "x@client.example") };
+        Assert.True(NaturesMail.EstNotificationJira(jira));
+        Assert.Equal(NatureMail.NotificationJira, NaturesMail.Analyser(jira, Sens.Recu).Nature);
+    }
 }
