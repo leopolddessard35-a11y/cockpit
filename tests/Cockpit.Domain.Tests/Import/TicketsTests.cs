@@ -113,6 +113,21 @@ public class TicketsTests
     }
 
     [Fact]
+    public void Lit_les_statuts_numerotes_du_workflow_AidImpact()
+    {
+        // Statuts relevés dans le Jira d'AidImpact : seul « 9- Terminé » est clos pour Jira,
+        // mais « 8- Livré en prod » ne demande plus rien au chef de projet ; « 6- Livré en preprod » reste à valider.
+        var statuts = new[] { "1- A faire", "2- En cours de dev", "4- In Review", "6- Livré en preprod", "7- A livrer prod", "8- Livré en prod", "9- Terminé" };
+        var tableau = T(["Clé de ticket", "Résumé", "Statut", "Priorité"],
+            statuts.Select((st, i) => new[] { $"SOL-{i}", "Ticket", st, "Medium" }).ToArray());
+
+        var tickets = InterpretationTableau.Interpreter(tableau, Reference).Tickets;
+
+        Assert.Equal([false, false, false, false, false, true, true], tickets.Select(t => t.Termine));
+        Assert.All(tickets, t => Assert.Equal(Priorite.Normale, t.Priorite));
+    }
+
+    [Fact]
     public void Reconnait_un_export_Jira_en_anglais_avec_Component_s()
     {
         var tableau = T(["Issue Type", "Issue key", "Summary", "Status", "Priority", "Component/s", "Due Date"],

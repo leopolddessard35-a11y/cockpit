@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Cockpit.Domain.Projets;
 
 namespace Cockpit.Domain.Import;
@@ -33,8 +34,11 @@ public sealed record TableauInterprete(
 /// Reconnaît le contenu d'un budget ou d'un planning importé d'après ses en-têtes de colonnes (CDC §3).
 /// Ce qui n'est pas lisible est signalé, jamais deviné.
 /// </summary>
-public static class InterpretationTableau
+public static partial class InterpretationTableau
 {
+    [GeneratedRegex(@"^\d+\s*[-–.)]\s*")]
+    private static partial Regex NumeroDeStatut();
+
     private static readonly string[] Libelles = ["ligne budgetaire", "ligne", "libelle", "poste", "lot", "designation", "intitule", "jalon", "etape"];
     private static readonly string[] Prevus = ["prevu", "budget", "budget initial", "charge prevue"];
     private static readonly string[] Consommes = ["consomme", "conso", "realise", "depense"];
@@ -49,7 +53,7 @@ public static class InterpretationTableau
     // Jira exporte « Component/s » (anglais) ou « Composants » (français).
     private static readonly string[] ModulesTicket = ["module", "composant", "composants", "composant/s", "component", "components", "component/s", "application", "perimetre"];
     private static readonly string[] Echeances = ["date d'echeance", "echeance", "date limite", "due date", "due", "date butoir", "date de resolution prevue"];
-    private static readonly string[] StatutsTermines = ["ferme", "clos", "close", "closed", "resolu", "resolved", "termine", "done", "livre", "annule", "cancelled", "canceled", "rejete", "won't"];
+    private static readonly string[] StatutsTermines = ["ferme", "clos", "close", "closed", "resolu", "resolved", "termine", "done", "livre", "mis en prod", "annule", "cancelled", "canceled", "rejete", "won't"];
 
     public static TableauInterprete Interpreter(Tableau tableau, DateOnly reference)
     {
@@ -165,7 +169,14 @@ public static class InterpretationTableau
 
     private static bool EstTermine(string statut)
     {
-        var s = Texte.Normaliser(statut);
+        // Les workflows numérotent leurs statuts (« 8- Livré en prod », « 9- Terminé ») : le numéro ne compte pas.
+        var s = NumeroDeStatut().Replace(Texte.Normaliser(statut), "");
+        // « Livré en recette » ou « en preprod » : livré, mais pas encore validé, donc toujours à suivre.
+        if (s.StartsWith("livre en recette", StringComparison.Ordinal) || s.StartsWith("livre en preprod", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
         return s.Length > 0 && StatutsTermines.Any(t => s == t || s.StartsWith(t, StringComparison.Ordinal));
     }
 
