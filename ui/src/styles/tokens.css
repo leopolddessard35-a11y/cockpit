@@ -2,32 +2,34 @@
  * Cockpit – jetons de design (tokens.css)
  *
  * SOURCE UNIQUE des variables visuelles de l'application (CDC §10).
- * Style « verre » façon macOS 27 : jetons --verre*, --wallpaper, --flou*. Le fond d'écran est le seul
- * dégradé de l'application ; pour un aplat, remplacer --wallpaper par une couleur.
- * Valeurs reprises des maquettes v1 (copie d'archive : maquettes/src/styles/tokens.css).
- * Seul ajout : --line-strong, contour des champs et des marques de graphique,
+ * Thème « Apple » : tuile #F5F5F7, encre #1D1D1F et un seul bleu d'action #0066CC (« le bleu marque l'action »),
+ * posés sur un fond en dégradé doux Ivory Taupe (#FAF6EC, #E6D8C8, #A89A8C, #3A3732), en verre translucide
+ * façon macOS 27 (jetons --verre*, --wallpaper, --flou*). Le fond d'écran est le seul dégradé de l'application ;
+ * pour un aplat, remplacer --wallpaper par une couleur. Décision A44. Les maquettes v1 d'origine (accent brun)
+ * restent en archive dans maquettes/src/styles/tokens.css.
+ * Ajout propre à l'application : --line-strong, contour des champs et des marques de graphique,
  * pour atteindre le contraste 3:1 des éléments non textuels (WCAG 1.4.11, écart M12).
  *
  * Règle non négociable : --ok / --warn / --bad (vert, orange, rouge) sont
- * réservés à l'état de santé des projets.
+ * réservés à l'état de santé des projets. Le bleu, lui, ne marque que l'action.
  */
 
 :root {
   /* Surfaces et texte */
-  --bg: #ffffff;
+  --bg: #faf6ec;          /* Ivory */
   --surface: #ffffff;
-  --surface-2: #f6f5f4;
-  --side: #faf9f8;
-  --text: #201c19;
-  --text-2: #615a54;
-  --line: #e9e6e3;
-  --line-strong: #8d857e; /* 3,6:1 sur blanc */
+  --surface-2: #f3eee3;
+  --side: #f6f1e6;
+  --text: #1d1d1f;        /* encre Apple */
+  --text-2: #5c554d;      /* taupe foncé */
+  --line: #e6d8c8;        /* sable */
+  --line-strong: #8a7f73; /* 3,5:1 sur le verre */
 
-  /* Couleur d'accent unique */
-  --accent: #8a5a43;
-  --accent-fill: #e6c9b3;
-  --accent-ink: #3a2216;
-  --accent-soft: #f4e5d9;
+  /* Couleur d'accent unique : le bleu d'action Apple */
+  --accent: #0066cc;
+  --accent-fill: #0066cc;
+  --accent-ink: #ffffff;
+  --accent-soft: #e5eefa;
 
   /* Santé des projets — usage exclusif */
   --ok: #2d6a45;
@@ -38,26 +40,27 @@
   --bad-soft: #f9e1db;
 
   /* Élévation, rayons, mouvement */
-  --shadow: 0 1px 2px rgba(58, 34, 22, .06), 0 8px 24px rgba(58, 34, 22, .08);
+  --shadow: 0 1px 2px rgba(58, 55, 50, .06), 0 8px 24px rgba(58, 55, 50, .08);
   --r1: 8px;
   --r2: 12px;
   --t-fast: .15s;
   --t-mid: .2s;
 
   /* Verre (macOS 27) : surfaces translucides, flou, reflet de bord. */
-  --wallpaper: radial-gradient(60% 50% at 8% 0%, #e2d3c8 0%, transparent 70%), radial-gradient(55% 55% at 100% 100%, #d9dfe3 0%, transparent 70%), #ebe6e1;
-  --fond-pire: #d8d0c9; /* teinte la plus défavorable du fond sous le verre, pour le contrôle du contraste */
+  /* Dégradé Ivory Taupe : une lueur ivoire en haut à gauche, du sable en bas à droite, une pointe de taupe en haut à droite. */
+  --wallpaper: radial-gradient(70% 60% at 10% 0%, #ffffff 0%, transparent 65%), radial-gradient(80% 70% at 100% 100%, #e6d8c8 0%, transparent 72%), radial-gradient(45% 40% at 100% 0%, #d6c8b8 0%, transparent 70%), #faf6ec;
+  --fond-pire: #d2c4b3; /* teinte la plus défavorable du fond sous le verre, pour le contrôle du contraste */
   --verre: rgba(255, 255, 255, .58);
   --verre-fort: rgba(255, 255, 255, .78);
   --verre-doux: rgba(255, 255, 255, .36);
-  --verre-bord: rgba(32, 28, 25, .09);
+  --verre-bord: rgba(58, 55, 50, .10);
   --verre-reflet: inset 0 1px 0 rgba(255, 255, 255, .9);
-  --verre-ombre: 0 1px 2px rgba(32, 28, 25, .04), 0 12px 32px rgba(32, 28, 25, .08);
-  --verre-ombre-fine: 0 1px 2px rgba(32, 28, 25, .12);
-  --verre-ombre-forte: 0 24px 64px rgba(32, 28, 25, .18);
-  --separateur: rgba(32, 28, 25, .10);
-  --piste: rgba(32, 28, 25, .10);
-  --voile: rgba(236, 232, 228, .45);
+  --verre-ombre: 0 1px 2px rgba(58, 55, 50, .04), 0 12px 32px rgba(58, 55, 50, .08);
+  --verre-ombre-fine: 0 1px 2px rgba(58, 55, 50, .12);
+  --verre-ombre-forte: 0 24px 64px rgba(58, 55, 50, .18);
+  --separateur: rgba(58, 55, 50, .10);
+  --piste: rgba(58, 55, 50, .10);
+  --voile: rgba(250, 246, 236, .50);
   --flou: blur(28px) saturate(170%);
   --flou-fort: blur(44px) saturate(180%);
   --flou-voile: blur(6px);
@@ -78,19 +81,18 @@
 /* Thème sombre : suit le réglage de Windows, sauf choix explicite */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #171615;
-    --surface: #1f1d1c;
-    --surface-2: #2a2827;
-    --side: #1b1a19;
-    --text: #f3efeb;
-    --text-2: #b4aca5;
-    --line: #34312f;
-  --line-strong: #7d7670;
-    --line-strong: #7d7670;
-    --accent: #e2bc9f;
-    --accent-fill: #dcb593;
-    --accent-ink: #2a1a10;
-    --accent-soft: #3b2d23;
+    --bg: #1c1a18;
+    --surface: #2a2724;
+    --surface-2: #34312d;
+    --side: #201e1b;
+    --text: #f5f5f7;
+    --text-2: #b8ada0;
+    --line: #3a3732;
+    --line-strong: #867b6f;
+    --accent: #4da3ff;
+    --accent-fill: #0a6fd8;
+    --accent-ink: #ffffff;
+    --accent-soft: #1f3047;
     --ok: #6fcf98;
     --ok-soft: #1f3023;
     --warn: #f2a64f;
@@ -98,10 +100,10 @@
     --bad: #ff8c82;
     --bad-soft: #40201c;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .4);
-    --wallpaper: radial-gradient(60% 50% at 8% 0%, #2d2420 0%, transparent 70%), radial-gradient(55% 55% at 100% 100%, #1d2327 0%, transparent 70%), #151413;
-    --fond-pire: #2d2420;
-    --verre: rgba(44, 40, 38, .55);
-    --verre-fort: rgba(44, 40, 38, .78);
+    --wallpaper: radial-gradient(60% 50% at 10% 0%, #4a443d 0%, transparent 70%), radial-gradient(60% 60% at 100% 100%, #2b2f35 0%, transparent 70%), #1c1a18;
+    --fond-pire: #4a443d;
+    --verre: rgba(42, 39, 36, .55);
+    --verre-fort: rgba(42, 39, 36, .80);
     --verre-doux: rgba(255, 255, 255, .06);
     --verre-bord: rgba(255, 255, 255, .10);
     --verre-reflet: inset 0 1px 0 rgba(255, 255, 255, .09);
@@ -119,18 +121,18 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #171615;
-  --surface: #1f1d1c;
-  --surface-2: #2a2827;
-  --side: #1b1a19;
-  --text: #f3efeb;
-  --text-2: #b4aca5;
-  --line: #34312f;
-  --line-strong: #7d7670;
-  --accent: #e2bc9f;
-  --accent-fill: #dcb593;
-  --accent-ink: #2a1a10;
-  --accent-soft: #3b2d23;
+  --bg: #1c1a18;
+  --surface: #2a2724;
+  --surface-2: #34312d;
+  --side: #201e1b;
+  --text: #f5f5f7;
+  --text-2: #b8ada0;
+  --line: #3a3732;
+  --line-strong: #867b6f;
+  --accent: #4da3ff;
+  --accent-fill: #0a6fd8;
+  --accent-ink: #ffffff;
+  --accent-soft: #1f3047;
   --ok: #6fcf98;
   --ok-soft: #1f3023;
   --warn: #f2a64f;
@@ -138,10 +140,10 @@
   --bad: #ff8c82;
   --bad-soft: #40201c;
   --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .4);
-  --wallpaper: radial-gradient(60% 50% at 8% 0%, #2d2420 0%, transparent 70%), radial-gradient(55% 55% at 100% 100%, #1d2327 0%, transparent 70%), #151413;
-  --fond-pire: #2d2420;
-  --verre: rgba(44, 40, 38, .55);
-  --verre-fort: rgba(44, 40, 38, .78);
+  --wallpaper: radial-gradient(60% 50% at 10% 0%, #4a443d 0%, transparent 70%), radial-gradient(60% 60% at 100% 100%, #2b2f35 0%, transparent 70%), #1c1a18;
+  --fond-pire: #4a443d;
+  --verre: rgba(42, 39, 36, .55);
+  --verre-fort: rgba(42, 39, 36, .80);
   --verre-doux: rgba(255, 255, 255, .06);
   --verre-bord: rgba(255, 255, 255, .10);
   --verre-reflet: inset 0 1px 0 rgba(255, 255, 255, .09);
