@@ -1,0 +1,53 @@
+name: Windows
+
+# Construit Cockpit sur un vrai Windows : tests .NET (dont la base chiffrée SQLCipher native), tests de l'interface,
+# puis paquet autonome (aucune installation de .NET requise sur le poste). Le paquet est téléchargeable dans
+# l'onglet « Actions », section « Artifacts », de l'exécution.
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  construire:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Interface — tests puis construction
+        working-directory: ui
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Tests .NET
+        run: dotnet test Cockpit.slnx -c Release
+
+      - name: Paquet Windows autonome
+        run: dotnet publish src/Cockpit.Windows -c Release -r win-x64 --self-contained true -o publish
+
+      - name: Vérifier le contenu du paquet
+        shell: pwsh
+        run: |
+          foreach ($f in 'Cockpit.exe', 'ui/index.html', 'e_sqlcipher.dll', 'WebView2Loader.dll') {
+            if (-not (Test-Path "publish/$f")) { throw "Fichier manquant dans le paquet : $f" }
+          }
+          Remove-Item publish/*.pdb, publish/*.xml -ErrorAction SilentlyContinue
+          Compress-Archive -Path publish/* -DestinationPath Cockpit-win-x64.zip
+          (Get-Item Cockpit-win-x64.zip).Length / 1MB
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cockpit-win-x64
+          path: Cockpit-win-x64.zip
+          if-no-files-found: error

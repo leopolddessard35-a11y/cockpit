@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Coque Windows : fenêtre WPF + WebView2, clé protégée par DPAPI, OCR Windows.Media.Ocr.
+    Tout le reste (services, pont, base chiffrée) est dans Cockpit.Hote, testé sans Windows.
+    La compilation depuis Linux est permise par EnableWindowsTargeting (vérification en intégration continue).
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.18362.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>Cockpit.Windows</RootNamespace>
+    <AssemblyName>Cockpit</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon></ApplicationIcon>
+    <!--
+      Windows 10 1903 (18362) et plus. Une cible 19041 ferait tirer par MsgReader (via Maui.Graphics) tout le
+      Windows App SDK, plus de 100 Mo inutiles ; WinRT (OCR) est disponible dès cette version.
+    -->
+    <SupportedOSPlatformVersion>10.0.18362.0</SupportedOSPlatformVersion>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Version>0.1.0</Version>
+    <Product>Cockpit</Product>
+    <Company>AidImpact</Company>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3485.44" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Cockpit.Hote\Cockpit.Hote.csproj" />
+  </ItemGroup>
+  <!-- Interface React construite par « npm run build » dans ui/dist : copiée à côté de l'exécutable. -->
+  <ItemGroup Condition="Exists('..\..\ui\dist\index.html')">
+    <None Include="..\..\ui\dist\**\*" Link="ui\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

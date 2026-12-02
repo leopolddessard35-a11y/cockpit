@@ -1,0 +1,105 @@
+using System.IO;
+using System.Windows;
+using Cockpit.Hote;
+using Cockpit.Hote.Pont;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+
+namespace Cockpit.Windows;
+
+/// <summary>
+/// Fenêtre unique : un WebView2 qui affiche l'interface locale (dossier <c>ui</c> à côté de l'exécutable) et relaie ses
+/// messages au répartiteur du pont. Aucun accès réseau : tout ce qui n'est pas l'interface locale est bloqué.
+/// </summary>
+public partial class MainWindow : Window
+{
+    private const string Hote = "cockpit.local";
+    private readonly WebView2 Vue = new() { DefaultBackgroundColor = System.Drawing.Color.FromArgb(0x1B, 0x1A, 0x19) };
+    private readonly RepartiteurPont _pont;
+    private readonly Emplacements _emplacements;
+    private readonly Action<string> _journaliser;
+
+    public MainWindow(ContexteCockpit contexte, Emplacements emplacements, Action<string> journaliser)
+    {
+        InitializeComponent();
+        Racine.Children.Add(Vue);
+        _emplacements = emplacements;
+        _journaliser = journaliser;
+        _pont = new RepartiteurPont(contexte, journaliser);
+        _pont.Evenement += json => Dispatcher.BeginInvoke(() => Vue.CoreWebView2?.PostWebMessageAsJson(json));
+        Loaded += async (_, _) => await InitialiserAsync();
+        Closed += (_, _) => _pont.Dispose();
+    }
+
+    private async Task InitialiserAsync()
+    {
+        var dossierUi = Path.Combine(AppContext.BaseDirectory, "ui");
+        if (!File.Exists(Path.Combine(dossierUi, "index.html")))
+        {
+            App.Afficher("L'interface de Cockpit est introuvable : le dossier « ui » manque à côté de Cockpit.exe. Réinstaller Cockpit.");
+            Close();
+            return;
+        }
+
+        try
+        {
+            var environnement = await CoreWebView2Environment.CreateAsync(null, Path.Combine(_emplacements.Racine, "WebView2"),
+                new CoreWebView2EnvironmentOptions
+                {
+                    // Pas de synchronisation, de mise à jour de composants, de traduction ni de service de réputation Microsoft :
+                    // l'application ne fait aucun appel réseau non prévu (CDC §9).
+                    AdditionalBrowserArguments = "--disable-background-networking --disable-sync --disable-component-update --no-pings --disable-domain-reliability " +
+                        "--disable-features=msSmartScreenProtection,Translate,OptimizationHints,msEdgeShoppingUI,msEdgeSidebar",
+                    Language = "fr-FR",
+                });
+            await Vue.EnsureCoreWebView2Async(environnement);
+        }
+        catch (WebView2RuntimeNotFoundException)
+        {
+            App.Afficher("Le composant Microsoft Edge WebView2 n'est pas installé sur ce PC. Le demander au support informatique (« Microsoft Edge WebView2 Runtime, Evergreen »), puis relancer Cockpit.");
+            Close();
+            return;
+        }
+
+        var web = Vue.CoreWebView2;
+        web.Settings.AreDevToolsEnabled = false;
+        web.Settings.AreDefaultContextMenusEnabled = false;
+        web.Settings.IsStatusBarEnabled = false;
+        web.Settings.IsZoomControlEnabled = false;
+        web.Settings.IsGeneralAutofillEnabled = false;
+        web.Settings.IsPasswordAutosaveEnabled = false;
+        web.Settings.AreBrowserAcceleratorKeysEnabled = false;
+        web.SetVirtualHostNameToFolderMapping(Hote, dossierUi, CoreWebView2HostResourceAccessKind.Deny);
+
+        // Seule l'interface locale peut être chargée : toute autre adresse est refusée, requête comprise.
+        web.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+        web.WebResourceRequested += (_, e) =>
+        {
+            if (!EstLocale(e.Request.Uri))
+            {
+                e.Response = web.Environment.CreateWebResourceResponse(null, 403, "Refusé", "");
+                _journaliser($"Requête réseau refusée : {e.Request.Uri}");
+            }
+        };
+        web.NavigationStarting += (_, e) =>
+        {
+            if (!EstLocale(e.Uri))
+            {
+                e.Cancel = true;
+            }
+        };
+        web.NewWindowRequested += (_, e) => e.Handled = true;
+        web.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
+        web.WebMessageReceived += async (_, e) =>
+        {
+            var requete = e.WebMessageAsJson;
+            var reponse = await Task.Run(() => _pont.TraiterAsync(requete));
+            web.PostWebMessageAsJson(reponse);
+        };
+
+        web.Navigate($"https://{Hote}/index.html");
+    }
+
+    private static bool EstLocale(string uri) =>
+        Uri.TryCreate(uri, UriKind.Absolute, out var u) && (u.Host == Hote || u.Scheme is "data" or "blob" or "about");
+}

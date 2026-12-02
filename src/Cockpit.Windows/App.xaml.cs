@@ -1,0 +1,89 @@
+using System.IO;
+using System.Windows;
+using Cockpit.Hote;
+using Cockpit.Hote.Cle;
+using Cockpit.Infrastructure.Stockage;
+
+namespace Cockpit.Windows;
+
+public partial class App : System.Windows.Application
+{
+    private Mutex? _instanceUnique;
+    private ContexteCockpit? _contexte;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        var emplacements = Emplacements.ParDefaut();
+        Directory.CreateDirectory(emplacements.Racine);
+
+        DispatcherUnhandledException += (_, ex) =>
+        {
+            Journaliser(emplacements, ex.Exception.ToString());
+            Afficher("Une erreur imprévue est survenue. Vos données sont intactes. Relancer Cockpit ; si cela se reproduit, joindre le fichier journal.log du dossier %LOCALAPPDATA%\\Cockpit à votre message.");
+            ex.Handled = true;
+        };
+
+        // Une seule fenêtre par session Windows : deux instances ouvriraient deux fois la même base.
+        _instanceUnique = new Mutex(true, $"Cockpit-{Environment.UserName}", out var premiere);
+        if (!premiere)
+        {
+            Afficher("Cockpit est déjà ouvert. Le chercher dans la barre des tâches.");
+            Shutdown();
+            return;
+        }
+
+        try
+        {
+            var cle = new GestionnaireCle(emplacements.Racine, new ProtecteurDpapi()).ObtenirOuCreer();
+            _contexte = ContexteCockpit.Ouvrir(emplacements, cle, ocr: new ReconnaissanceTexteWindows());
+            Array.Clear(cle);
+        }
+        catch (Exception ex) when (ex is CleIllisibleException or BaseIllisibleException)
+        {
+            // Message écrit pour l'utilisateur, avec l'action à faire ; rien n'est modifié sur le disque.
+            Afficher(ex.Message);
+            Shutdown();
+            return;
+        }
+
+        var fenetre = new MainWindow(_contexte, emplacements, m => Journaliser(emplacements, m));
+        MainWindow = fenetre;
+        fenetre.Show();
+
+        // Sauvegarde chiffrée quotidienne, en arrière-plan : un échec est journalisé, jamais bloquant.
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                _contexte.SauvegarderSiNecessaire();
+            }
+            catch (Exception ex)
+            {
+                Journaliser(emplacements, "Sauvegarde : " + ex);
+            }
+        });
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _contexte?.Dispose();
+        _instanceUnique?.Dispose();
+        base.OnExit(e);
+    }
+
+    internal static void Afficher(string message) =>
+        MessageBox.Show(message, "Cockpit", MessageBoxButton.OK, MessageBoxImage.Information);
+
+    private static void Journaliser(Emplacements emplacements, string message)
+    {
+        try
+        {
+            File.AppendAllText(emplacements.Journal, $"{DateTimeOffset.Now:O} {message}{Environment.NewLine}");
+        }
+        catch (IOException)
+        {
+            // Le journal ne doit jamais faire tomber l'application.
+        }
+    }
+}
