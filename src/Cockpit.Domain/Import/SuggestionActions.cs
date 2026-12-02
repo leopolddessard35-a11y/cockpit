@@ -20,6 +20,9 @@ public sealed record ContexteSuggestion
     /// <summary>Décalage horaire de l'utilisateur, pour dater les réunions et les envois dans son fuseau.</summary>
     public TimeSpan Decalage { get; init; }
     public required CalendrierTravail Calendrier { get; init; }
+
+    /// <summary>Livraisons dont le PV n'est pas encore signé, pour rattacher un PV lu (décision A50).</summary>
+    public IReadOnlyList<Livraisons.LivrableConnu> Livrables { get; init; } = [];
 }
 
 /// <summary>
@@ -40,6 +43,10 @@ public static class SuggestionActions
 
         switch (contenu.Source)
         {
+            case TypeSource.Document:
+                actions.AddRange(ActionsDocument(contenu, contexte));
+                break;
+
             case TypeSource.Calendrier when contenu.Reunion is { } reunion:
                 var date = DateOnly.FromDateTime(reunion.Debut.ToOffset(contexte.Decalage).DateTime);
                 actions.Add(new ActionSuggeree(TypeAction.AjouterJalon,
@@ -103,6 +110,49 @@ public static class SuggestionActions
         }
 
         return actions;
+    }
+
+    private static IEnumerable<ActionSuggeree> ActionsDocument(ContenuImporte contenu, ContexteSuggestion contexte)
+    {
+        var doc = Livraisons.AnalyseDocument.Analyser(contenu.Corps, contenu.NomFichier ?? "");
+        string Nombre(decimal? n) => n is null ? "" : n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        switch (doc.Genre)
+        {
+            case Livraisons.GenreDocument.Devis:
+                var numero = doc.Numero is null ? "sans numéro lu" : $"n° {doc.Numero}";
+                yield return new ActionSuggeree(TypeAction.EnregistrerDevis,
+                    $"Enregistrer le devis {numero}{(doc.Jours is { } j ? $" ({Formats.Nombre(j)} j)" : "")}{(doc.Signe ? ", signé" : "")} dans le projet",
+                    Titre: doc.Objet,
+                    Donnees: new Dictionary<string, string>
+                    {
+                        ["numero"] = doc.Numero ?? "", ["jours"] = Nombre(doc.Jours), ["montant"] = Nombre(doc.MontantEuros),
+                        ["date"] = doc.Date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "", ["signe"] = doc.Signe ? "1" : "0",
+                    });
+                break;
+
+            case Livraisons.GenreDocument.Pv:
+                var livrable = Livraisons.RapprochementPv.Trouver(doc, contenu.Corps, contexte.Livrables);
+                var pv = doc.TypePv == Livraisons.TypePv.Mep ? "PV de MEP" : "PV de recette";
+                if (livrable is null)
+                {
+                    yield return new ActionSuggeree(TypeAction.Archiver, $"{pv}{(doc.Numero is null ? "" : $" n° {doc.Numero}")} : aucune livraison reconnue. L'archiver dans le projet, puis le relier à sa livraison depuis la fiche");
+                    break;
+                }
+
+                var quand = doc.Signe ? $"signé le {Formats.JourMois(doc.DateSignature!.Value)}" : "envoyé au client (aucune signature lue : s'il est signé, le marquer signé dans la fiche)";
+                yield return new ActionSuggeree(TypeAction.AssocierPv, $"Relier le {pv} à « {livrable.Libelle} » ({livrable.Projet}) et le marquer {quand}",
+                    Titre: livrable.Libelle, CibleId: livrable.JalonId,
+                    Donnees: new Dictionary<string, string>
+                    {
+                        ["etape"] = doc.Signe ? "signe" : "envoye", ["date"] = (doc.DateSignature ?? doc.Date)?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "",
+                        ["numero"] = doc.Numero ?? "", ["devis"] = doc.NumerosDevisCites.FirstOrDefault() ?? "",
+                    });
+                break;
+
+            default:
+                yield return new ActionSuggeree(TypeAction.Archiver, "Document non reconnu comme devis ni PV : l'archiver dans le projet");
+                break;
+        }
     }
 
     private static string Raccourcir(string phrase)

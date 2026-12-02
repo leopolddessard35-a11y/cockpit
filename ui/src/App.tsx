@@ -114,7 +114,7 @@ export function App({ pont }: { pont: Pont }) {
     const lisibles = tous.filter((f) => estFormatAccepte(f.name) || f.type.startsWith("image/"));
     const ignores = tous.length - lisibles.length;
     const erreurs: string[] = [];
-    if (ignores > 0) erreurs.push(`${ignores} ${ignores > 1 ? "fichiers ignorés" : "fichier ignoré"} : format non lu (Cockpit lit .msg, .eml, .ics, .png, .jpg, .csv et .xlsx).`);
+    if (ignores > 0) erreurs.push(`${ignores} ${ignores > 1 ? "fichiers ignorés" : "fichier ignoré"} : format non lu (Cockpit lit .msg, .eml, .ics, .png, .jpg, .csv, .xlsx, .docx et .pdf).`);
     try {
       // Un dossier entier peut compter des milliers de mails : envoi par lots, avec la progression.
       const lots = lotsDeFichiers(lisibles);

@@ -33,6 +33,12 @@ public enum TypeAction
     ImporterTickets,
     CloreAttente,
     Archiver,
+
+    /// <summary>Enregistre le devis lu dans un document (numéro, jours, montant), sans doublon de numéro (décision A50).</summary>
+    EnregistrerDevis,
+
+    /// <summary>Relie un PV lu à sa livraison et le marque envoyé ou signé (décision A50).</summary>
+    AssocierPv,
 }
 
 /// <summary>Action proposée à la validation d'un élément ; l'utilisateur la garde ou la retire.</summary>
@@ -41,7 +47,9 @@ public enum TypeAction
 /// <param name="Echeance">Échéance proposée, s'il y en a une.</param>
 /// <param name="Titre">Titre de la tâche ou du jalon à créer.</param>
 /// <param name="CibleId">Entité visée (attente à clore).</param>
-public sealed record ActionSuggeree(TypeAction Type, string Libelle, DateOnly? Echeance = null, string? Titre = null, Guid? CibleId = null);
+public sealed record ActionSuggeree(
+    TypeAction Type, string Libelle, DateOnly? Echeance = null, string? Titre = null, Guid? CibleId = null,
+    IReadOnlyDictionary<string, string>? Donnees = null);
 
 public enum EtatElement
 {

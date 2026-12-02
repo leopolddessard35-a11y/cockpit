@@ -18,6 +18,8 @@
     <PackageReference Include="ExcelDataReader" Version="3.9.0" />
     <!-- Lecture locale des archives Outlook .pst et .ost, sans Office (licence MS-PL) : voir docs/decisions/0002-lecture-pst.md -->
     <PackageReference Include="XstReader.Api" Version="1.0.6" />
+    <!-- Texte des PDF des devis et PV (Apache-2.0), 100 % local -->
+    <PackageReference Include="PdfPig" Version="0.1.10" />
   </ItemGroup>
 
   <ItemGroup>

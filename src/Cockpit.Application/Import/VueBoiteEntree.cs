@@ -54,6 +54,7 @@ public static class VueBoiteEntree
             TypeSource.Calendrier => "Réunion",
             TypeSource.Capture => "Capture",
             TypeSource.Tableur => "Tableur",
+            TypeSource.Document => "Document",
             TypeSource.SyntheseClaude => "Synthèse Claude",
             _ => "Texte collé",
         };
@@ -85,6 +86,7 @@ public static class VueBoiteEntree
             TypeSource.Mail when c.De is { } de => Avec(de),
             TypeSource.Calendrier => c.De is { } org ? $"Invitation de {Nom(org)}" : "Invitation",
             TypeSource.Capture => "Image déposée ou collée",
+            TypeSource.Document => "Devis ou PV déposé",
             TypeSource.Tableur when c.Tableau is { } t =>
                 $"Fichier {(c.NomFichier?.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase) == true ? "Excel" : "CSV")} · {t.Lignes.Count} ligne{(t.Lignes.Count > 1 ? "s" : "")}",
             TypeSource.TexteColle => c.De is { } auteur ? $"{Nom(auteur)} · texte collé" : "Collage depuis le presse-papiers",

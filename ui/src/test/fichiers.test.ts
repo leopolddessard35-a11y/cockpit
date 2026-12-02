@@ -22,7 +22,7 @@ describe("Import de gros volumes", () => {
   });
 
   it("reconnaît les formats lus, sans tenir compte de la casse", () => {
-    expect(["Mail.MSG", "a.eml", "invitation.ics", "budget.xlsx", "tickets.csv", "capture.PNG"].every(estFormatAccepte)).toBe(true);
+    expect(["Mail.MSG", "a.eml", "invitation.ics", "budget.xlsx", "tickets.csv", "capture.PNG", "devis.DOCX", "PV lot 2.pdf"].every(estFormatAccepte)).toBe(true);
     expect(["archive.pst", "notes.docx", "dossier"].some(estFormatAccepte)).toBe(false);
   });
 });

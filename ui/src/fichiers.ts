@@ -1,7 +1,7 @@
 import type { FichierDepose } from "./pont/contrat";
 
 /** Formats acceptés par la boîte d'entrée (CDC §3). */
-export const FORMATS_ACCEPTES = ".msg,.eml,.ics,.png,.jpg,.jpeg,.csv,.xlsx";
+export const FORMATS_ACCEPTES = ".msg,.eml,.ics,.png,.jpg,.jpeg,.csv,.xlsx,.docx,.pdf";
 
 /** Lit des fichiers déposés en base64, pour les transmettre à l'hôte qui les analyse en local. */
 export function lireFichiers(fichiers: FileList | File[]): Promise<FichierDepose[]> {

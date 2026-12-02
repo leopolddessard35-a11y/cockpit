@@ -2,6 +2,7 @@ using Cockpit.Application.Evenements;
 using Cockpit.Application.Ports;
 using Cockpit.Domain.Calendrier;
 using Cockpit.Domain.Import;
+using Cockpit.Domain.Livraisons;
 using Cockpit.Domain.Projets;
 
 namespace Cockpit.Application.Import;
@@ -113,6 +114,12 @@ public sealed class ServiceImport(
             var domainesInternes = profil.Adresses.Select(a => new Adresse("", a).Domaine).ToHashSet();
             var vus = new HashSet<string>();
             var cal = calendrier();
+            // Livraisons dont le PV n'est pas signé, pour rattacher un PV lu à la bonne livraison (décision A50).
+            var devisParId = entrepot.Lister<Avenant>().ToDictionary(a => a.Id);
+            var livrables = projets.SelectMany(p => entrepot.ListerParProjet<Jalon>(p.Id).Select(j => (Projet: p, Jalon: j)))
+                .Where(x => Livrables.PvAttendu(x.Jalon) && x.Jalon.PvSigneLe is null)
+                .Select(x => new LivrableConnu(x.Jalon.Id, x.Projet.Id, x.Projet.Nom, x.Jalon.Libelle,
+                    x.Jalon.DevisId is { } d && devisParId.TryGetValue(d, out var dv) ? dv.Numero : null)).ToList();
 
             var traites = 0;
             foreach (var (contenu, piecesDuMessage) in flux)
@@ -152,6 +159,7 @@ public sealed class ServiceImport(
                     Aujourdhui = horloge.Aujourdhui,
                     Decalage = horloge.Maintenant.Offset,
                     Calendrier = cal,
+                    Livrables = livrables,
                 });
 
                 var element = new ElementBoite

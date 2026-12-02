@@ -2,6 +2,7 @@ using Cockpit.Application.Evenements;
 using Cockpit.Application.Ports;
 using Cockpit.Domain.Commun;
 using Cockpit.Domain.Import;
+using Cockpit.Domain.Livraisons;
 using Cockpit.Domain.Projets;
 
 namespace Cockpit.Application.Import;
@@ -262,6 +263,12 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
             case TypeAction.ImporterTickets when element.Contenu.Tableau is { } export:
                 return AppliquerTickets(InterpretationTableau.Interpreter(export, aujourdhui).Tickets, projetId, echange, aujourdhui, effets);
 
+            case TypeAction.EnregistrerDevis when action.Donnees is { } dd:
+                return EnregistrerDevisLu(dd, action.Titre ?? "Devis", projetId, element.EmpreinteOriginal, effets);
+
+            case TypeAction.AssocierPv when action.CibleId is { } jalonId && action.Donnees is { } dp && entrepot.Lire<Jalon>(jalonId) is { } jalon:
+                return AssocierPvLu(dp, jalon, element.EmpreinteOriginal, aujourdhui, effets);
+
             case TypeAction.CloreAttente when action.CibleId is { } attenteId && entrepot.Lire<Attente>(attenteId) is { Close: false } attente:
                 Modifier(attente, attente with { Close = true }, effets);
                 return 1;
@@ -373,6 +380,61 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
         return touchees;
     }
 
+    private static decimal? Decimal(IReadOnlyDictionary<string, string> d, string cle) =>
+        d.TryGetValue(cle, out var v) && decimal.TryParse(v, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : null;
+
+    /// <summary>Devis lu dans un document : créé, ou mis à jour si son numéro existe déjà dans le projet (jamais de doublon).</summary>
+    private int EnregistrerDevisLu(IReadOnlyDictionary<string, string> d, string titre, Guid projetId, string fichier, List<Effet> effets)
+    {
+        var numero = d.GetValueOrDefault("numero") is { Length: > 0 } n ? n : null;
+        var existant = numero is null ? null : entrepot.ListerParProjet<Avenant>(projetId).FirstOrDefault(a => string.Equals(a.Numero, numero, StringComparison.OrdinalIgnoreCase));
+        var date = DateOnly.TryParse(d.GetValueOrDefault("date"), out var dt) ? dt : (DateOnly?)null;
+        var jours = Decimal(d, "jours");
+        var signe = d.GetValueOrDefault("signe") == "1";
+        if (existant is not null)
+        {
+            Modifier(existant, existant with { Jours = jours is > 0 ? jours.Value : existant.Jours, MontantEuros = Decimal(d, "montant") ?? existant.MontantEuros, DateDevis = date ?? existant.DateDevis, Signe = existant.Signe || signe, Fichier = fichier }, effets);
+        }
+        else
+        {
+            Creer(new Avenant { ProjetId = projetId, Nature = NatureAvenant.Devis, Libelle = titre, Jours = jours ?? 0, Numero = numero, DateDevis = date, MontantEuros = Decimal(d, "montant"), Signe = signe, Fichier = fichier }, effets);
+        }
+
+        return 1;
+    }
+
+    /// <summary>PV lu dans un document : rattaché à sa livraison, marqué envoyé ou signé, devis cité relié ; l'attente de signature suit l'étape.</summary>
+    private int AssocierPvLu(IReadOnlyDictionary<string, string> d, Jalon jalon, string fichier, DateOnly aujourdhui, List<Effet> effets)
+    {
+        var date = DateOnly.TryParse(d.GetValueOrDefault("date"), out var dt) ? dt : aujourdhui;
+        var signe = d.GetValueOrDefault("etape") == "signe";
+        var devisNumero = d.GetValueOrDefault("devis");
+        var devis = string.IsNullOrEmpty(devisNumero) ? null
+            : entrepot.ListerParProjet<Avenant>(jalon.ProjetId).FirstOrDefault(a => string.Equals(a.Numero, devisNumero, StringComparison.OrdinalIgnoreCase));
+        var numero = d.GetValueOrDefault("numero");
+        var apres = jalon with
+        {
+            PvFichier = fichier,
+            PvNumero = string.IsNullOrEmpty(numero) ? jalon.PvNumero : numero,
+            PvEnvoyeLe = jalon.PvEnvoyeLe ?? date,
+            PvSigneLe = signe ? date : jalon.PvSigneLe,
+            DevisId = jalon.DevisId ?? devis?.Id,
+        };
+        Modifier(jalon, apres, effets);
+        foreach (var a in entrepot.ListerParProjet<Attente>(jalon.ProjetId).Where(a => a.JalonId == jalon.Id && !a.Close))
+        {
+            Modifier(a, a with { Close = true }, effets);
+        }
+
+        if (!signe)
+        {
+            var pv = Livrables.LibellePv(Livrables.TypeDePv(jalon));
+            Creer(new Attente { ProjetId = jalon.ProjetId, JalonId = jalon.Id, Attendu = $"Signature du {pv} de « {jalon.Libelle} »", EnvoyeLe = apres.PvEnvoyeLe!.Value }, effets);
+        }
+
+        return 1;
+    }
+
     private string? ApprendreRegle(ElementBoite element, Projet projet, List<Effet> effets)
     {
         if (element.Proposition.ProjetId == projet.Id)
@@ -427,6 +489,7 @@ public sealed class ServiceBoiteEntree(IEntrepot entrepot, IHorloge horloge, Bus
                 case nameof(Tache): Revenir<Tache>(effet); break;
                 case nameof(Jalon): Revenir<Jalon>(effet); break;
                 case nameof(LigneBudgetaire): Revenir<LigneBudgetaire>(effet); break;
+                case nameof(Avenant): Revenir<Avenant>(effet); break;
                 case nameof(Attente): Revenir<Attente>(effet); break;
                 case nameof(RegleClassement): Revenir<RegleClassement>(effet); break;
                 default: throw new InvalidOperationException($"Effet inconnu : {effet.TypeEntite}.");

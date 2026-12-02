@@ -5,7 +5,7 @@ import { FORMATS_ACCEPTES } from "../fichiers";
 import { Icone, type NomIcone } from "../composants/Icones";
 
 const ICONES: Record<string, NomIcone> = {
-  "Mail reçu": "mail", "Mail envoyé": "send", Capture: "image", Tableur: "table", Réunion: "meeting", "Texte collé": "copy", "Synthèse Claude": "copy",
+  "Mail reçu": "mail", "Mail envoyé": "send", Capture: "image", Tableur: "table", Document: "copy", Réunion: "meeting", "Texte collé": "copy", "Synthèse Claude": "copy",
 };
 
 /**
@@ -106,7 +106,7 @@ export function BoiteEntree(props: {
       >
         <Icone nom="upload" className="ico-l" />
         <p className="t2">Déposer des mails, captures ou fichiers ici</p>
-        <p className="t4">Formats acceptés : .msg, .eml, .ics, .png, .jpg, .csv, .xlsx. Vous pouvez aussi importer un dossier entier, ou coller une capture ou un texte avec Ctrl+V. Une archive Outlook (.pst) s'importe par le bouton dédié.</p>
+        <p className="t4">Formats acceptés : .msg, .eml, .ics, .png, .jpg, .csv, .xlsx, et .docx ou .pdf pour les devis et les PV. Vous pouvez aussi importer un dossier entier, ou coller une capture ou un texte avec Ctrl+V. Une archive Outlook (.pst) s'importe par le bouton dédié.</p>
         <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", justifyContent: "center" }}>
           <button className="btn btn-primary" onClick={() => selecteur.current?.click()}>Importer</button>
           <button className="btn" onClick={() => selecteurDossier.current?.click()}>Importer un dossier</button>

@@ -236,7 +236,7 @@ public class LecteurFichiersTests
     }
 
     [Theory]
-    [InlineData("notes.docx", "le format .docx n'est pas pris en charge")]
+    [InlineData("notes.odt", "le format .odt n'est pas pris en charge")]
     [InlineData("vide.eml", "le fichier est vide.")]
     public async Task Explique_pourquoi_un_fichier_est_refuse(string nom, string raison)
     {

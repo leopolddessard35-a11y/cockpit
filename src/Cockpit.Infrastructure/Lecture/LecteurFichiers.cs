@@ -15,7 +15,7 @@ namespace Cockpit.Infrastructure.Lecture;
 public sealed class LecteurFichiers(IReconnaissanceTexte? ocr = null) : ILecteurFichiers
 {
     public static readonly IReadOnlySet<string> ExtensionsAcceptees =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".eml", ".msg", ".ics", ".csv", ".xlsx", ".png", ".jpg", ".jpeg" };
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".eml", ".msg", ".ics", ".csv", ".xlsx", ".png", ".jpg", ".jpeg", ".docx", ".pdf" };
 
     static LecteurFichiers() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
@@ -27,7 +27,7 @@ public sealed class LecteurFichiers(IReconnaissanceTexte? ocr = null) : ILecteur
         if (!ExtensionsAcceptees.Contains(extension))
         {
             throw new LectureImpossibleException(nomFichier,
-                $"le format {extension} n'est pas pris en charge (formats acceptés : .msg, .eml, .ics, .png, .jpg, .csv, .xlsx).");
+                $"le format {extension} n'est pas pris en charge (formats acceptés : .msg, .eml, .ics, .png, .jpg, .csv, .xlsx, .docx, .pdf).");
         }
 
         if (octets.Length == 0)
@@ -45,6 +45,7 @@ public sealed class LecteurFichiers(IReconnaissanceTexte? ocr = null) : ILecteur
                 ".ics" => LireIcs(nomFichier, octets),
                 ".csv" => [LireCsv(nomFichier, octets)],
                 ".xlsx" => [LireXlsx(nomFichier, octets)],
+                ".docx" or ".pdf" => [LireDocument(nomFichier, octets, extension)],
                 _ => [await LireImageAsync(nomFichier, octets, annulation).ConfigureAwait(false)],
             };
             return new ResultatLecture(nomFichier, Empreinte.DepuisOctets(octets), octets, contenus, pieces);
@@ -178,6 +179,26 @@ public sealed class LecteurFichiers(IReconnaissanceTexte? ocr = null) : ILecteur
         }
 
         return contenus;
+    }
+
+    /// <summary>Devis ou PV : texte du Word ou du PDF, lu en local. Un PDF scanné (sans texte) est signalé, jamais deviné.</summary>
+    private static ContenuImporte LireDocument(string nom, byte[] octets, string extension)
+    {
+        var texte = extension == ".docx" ? LecteurDocuments.TexteDocx(octets) : LecteurDocuments.TextePdf(octets);
+        if (string.IsNullOrWhiteSpace(texte))
+        {
+            throw new LectureImpossibleException(nom,
+                "aucun texte n'a pu être lu (un PDF scanné est une image). L'enregistrer depuis le logiciel d'origine, ou le déposer comme capture (.png, .jpg) pour lire son texte.");
+        }
+
+        return new ContenuImporte
+        {
+            Source = TypeSource.Document,
+            NomFichier = nom,
+            Objet = Path.GetFileNameWithoutExtension(nom),
+            Corps = texte,
+            EmpreinteFichier = Empreinte.DepuisOctets(octets),
+        };
     }
 
     private static ContenuImporte LireCsv(string nom, byte[] octets)

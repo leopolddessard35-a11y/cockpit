@@ -9,6 +9,9 @@ public enum TypeSource
     Tableur,
     TexteColle,
     SyntheseClaude,
+
+    /// <summary>Devis ou PV (Word, PDF) : texte lu en local, analysé comme document contractuel (décision A50).</summary>
+    Document,
 }
 
 /// <summary>Adresse de messagerie.</summary>
