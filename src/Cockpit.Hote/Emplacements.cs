@@ -11,8 +11,19 @@ public sealed record Emplacements(string Racine, string Depot)
     public string Sauvegardes => Path.Combine(Racine, "Sauvegardes");
     public string Journal => Path.Combine(Racine, "journal.log");
 
-    /// <summary><c>%LOCALAPPDATA%\Cockpit</c> et <c>%USERPROFILE%\Cockpit\Dépôt</c>.</summary>
-    public static Emplacements ParDefaut() => new(
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cockpit"),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Cockpit", "Dépôt"));
+    /// <summary>Variable d'environnement qui remplace le dossier de données (vérifications automatiques, essais).</summary>
+    public const string VariableRacine = "COCKPIT_RACINE";
+
+    /// <summary><c>%LOCALAPPDATA%\Cockpit</c> et <c>%USERPROFILE%\Cockpit\Dépôt</c>, sauf si <c>COCKPIT_RACINE</c> est définie.</summary>
+    public static Emplacements ParDefaut()
+    {
+        if (Environment.GetEnvironmentVariable(VariableRacine) is { Length: > 0 } racine)
+        {
+            return new Emplacements(racine, Path.Combine(racine, "Dépôt"));
+        }
+
+        return new Emplacements(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cockpit"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Cockpit", "Dépôt"));
+    }
 }

@@ -47,7 +47,8 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        var fenetre = new MainWindow(_contexte, emplacements, m => Journaliser(emplacements, m));
+        var verification = e.Args.Contains("--verifier", StringComparer.OrdinalIgnoreCase);
+        var fenetre = new MainWindow(_contexte, emplacements, m => Journaliser(emplacements, m), verification);
         MainWindow = fenetre;
         fenetre.Show();
 

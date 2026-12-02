@@ -36,6 +36,18 @@ jobs:
       - name: Paquet Windows autonome
         run: dotnet publish src/Cockpit.Windows -c Release -r win-x64 --self-contained true -o publish
 
+      - name: Lancer l'application pour de vrai (fenêtre, interface, base chiffrée)
+        shell: pwsh
+        run: |
+          $racine = Join-Path $env:RUNNER_TEMP 'cockpit-verif'
+          $env:COCKPIT_RACINE = $racine
+          $p = Start-Process -FilePath publish/Cockpit.exe -ArgumentList '--verifier' -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host 'Délai dépassé.' ; $code = 1 } else { $code = $p.ExitCode }
+          if (Test-Path "$racine/verification.txt") { Get-Content "$racine/verification.txt" }
+          if (Test-Path "$racine/journal.log") { Write-Host '--- journal.log'; Get-Content "$racine/journal.log" }
+          Get-ChildItem $racine | Format-Table Name, Length
+          if ($code -ne 0) { throw "Vérification échouée (code $code)" }
+
       - name: Vérifier le contenu du paquet
         shell: pwsh
         run: |

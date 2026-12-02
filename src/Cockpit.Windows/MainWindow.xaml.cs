@@ -18,9 +18,11 @@ public partial class MainWindow : Window
     private readonly RepartiteurPont _pont;
     private readonly Emplacements _emplacements;
     private readonly Action<string> _journaliser;
+    private readonly bool _verification;
 
-    public MainWindow(ContexteCockpit contexte, Emplacements emplacements, Action<string> journaliser)
+    public MainWindow(ContexteCockpit contexte, Emplacements emplacements, Action<string> journaliser, bool verification = false)
     {
+        _verification = verification;
         InitializeComponent();
         Racine.Children.Add(Vue);
         _emplacements = emplacements;
@@ -95,9 +97,43 @@ public partial class MainWindow : Window
             var requete = e.WebMessageAsJson;
             var reponse = await Task.Run(() => _pont.TraiterAsync(requete));
             web.PostWebMessageAsJson(reponse);
+            if (_verification && requete.Contains("\"instantane\"", StringComparison.Ordinal) && !reponse.Contains("\"erreur\"", StringComparison.Ordinal))
+            {
+                Terminer(0, "OK : fenêtre ouverte, interface chargée, base chiffrée lue par le pont.");
+            }
         };
 
+        if (_verification)
+        {
+            // Mode de vérification automatique (CI) : succès dès que l'interface a interrogé la base par le pont, échec au bout de 90 s.
+            var delai = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(90) };
+            delai.Tick += (_, _) => Terminer(1, "ÉCHEC : l'interface n'a pas interrogé la base dans les 90 secondes.");
+            delai.Start();
+            web.NavigationCompleted += (_, e) =>
+            {
+                if (!e.IsSuccess)
+                {
+                    Terminer(1, $"ÉCHEC : l'interface n'a pas pu être chargée ({e.WebErrorStatus}).");
+                }
+            };
+        }
+
         web.Navigate($"https://{Hote}/index.html");
+    }
+
+    private void Terminer(int code, string message)
+    {
+        try
+        {
+            File.WriteAllText(Path.Combine(_emplacements.Racine, "verification.txt"), message);
+        }
+        catch (IOException)
+        {
+            // Sans effet sur le code de sortie.
+        }
+
+        _journaliser(message);
+        System.Windows.Application.Current.Shutdown(code);
     }
 
     private static bool EstLocale(string uri) =>
