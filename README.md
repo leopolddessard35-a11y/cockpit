@@ -18,7 +18,8 @@ cockpit/
 │   ├── Cockpit.Domain/          Règles métier pures : calendrier, santé, journal, analyse des imports, entités
 │   ├── Cockpit.Application/     Services (import, boîte d'entrée, tableau de bord, tâches), bus, ports
 │   ├── Cockpit.Infrastructure/  Base SQLCipher + FTS5, entrepôt, coffre chiffré, lecteurs de fichiers, sauvegardes
-│   └── Cockpit.Windows/         Hôte WPF + WebView2, OCR, DPAPI, notifications .. à venir
+│   ├── Cockpit.Hote/            Clé, composition des services, répartiteur du pont (sans Windows, testé)
+│   └── Cockpit.Windows/         Coque WPF + WebView2, DPAPI, OCR Windows
 ├── ui/                          Interface React + TypeScript + Vite + Tailwind .. coque et 3 écrans
 │   ├── src/styles/tokens.css    Source unique des variables visuelles
 │   ├── src/pont/                Contrat interface ↔ hôte .NET, pont WebView2
@@ -26,7 +27,8 @@ cockpit/
 ├── tests/
 │   ├── Cockpit.Domain.Tests/          Tests unitaires du domaine (xUnit)
 │   ├── Cockpit.Infrastructure.Tests/  Base chiffrée, coffre, lecteurs de fichiers, sauvegardes
-│   └── Cockpit.Application.Tests/     Import et boîte d'entrée de bout en bout, tableau de bord, contrat d'interface
+│   ├── Cockpit.Application.Tests/     Import et boîte d'entrée de bout en bout, tableau de bord, contrat d'interface
+│   └── Cockpit.Hote.Tests/            Pont complet sur base chiffrée, gestion de la clé
 ├── maquettes/                   Sources de référence visuelles
 └── docs/CADRAGE.md              Décisions et plan
 ```
@@ -35,6 +37,34 @@ cockpit/
 - Le domaine et les services d'application ne connaissent ni l'interface, ni la base, ni Windows : ils se testent sur n'importe quelle machine.
 - L'interface React ne fait que de l'affichage. Elle dialogue avec l'hôte .NET par un pont typé et s'abonne aux événements pour se rafraîchir.
 - Tout est embarqué dans le paquet, sans CDN. Le seul trafic réseau autorisé est la synchronisation de fichiers (phase 4) et la mise à jour de l'application.
+
+---
+
+## Installer Cockpit sur un PC Windows
+
+Aucun droit d'administrateur n'est nécessaire : Cockpit n'écrit que dans le profil de l'utilisateur.
+
+**Prérequis du PC** : Windows 10 (version 1903 ou plus récente) ou Windows 11, 64 bits, et le composant **Microsoft Edge WebView2 Runtime** (présent par défaut sur Windows 11 et sur la plupart des Windows 10 avec Edge ; sinon, le demander au support informatique).
+
+1. Télécharger le paquet `Cockpit-win-x64.zip`. Il est produit à chaque modification par GitHub, sur un vrai Windows : ouvrir l'onglet **Actions** du dépôt, choisir la dernière exécution verte « Windows », puis télécharger **Cockpit-win-x64** en bas de page (section *Artifacts*).
+2. Clic droit sur le zip, **Propriétés**, cocher **Débloquer** si la case existe, puis **Extraire tout** dans un dossier de votre choix, par exemple `C:\Users\<vous>\Cockpit-app`. Ne pas le placer dans un dossier synchronisé (OneDrive) : l'application écrit à côté de lui.
+3. Lancer **Cockpit.exe**.
+
+Au premier lancement, Cockpit crée sa clé de chiffrement, protégée par le compte Windows, puis la base. Il n'y a aucune donnée au départ : créer les clients (**Réglages, Clients**), puis les projets.
+
+Où sont les données (aucune ne quitte le poste) :
+
+| Contenu | Emplacement |
+|---|---|
+| Base chiffrée (SQLCipher, AES-256) | `%LOCALAPPDATA%\Cockpit\cockpit.db` |
+| Clé, protégée par le compte Windows (DPAPI) | `%LOCALAPPDATA%\Cockpit\cle.bin` |
+| Originaux et pièces jointes, chiffrés | `%LOCALAPPDATA%\Cockpit\coffre` |
+| Sauvegardes chiffrées quotidiennes (30 jours) | `%LOCALAPPDATA%\Cockpit\Sauvegardes` |
+| Journal des erreurs | `%LOCALAPPDATA%\Cockpit\journal.log` |
+
+**Si Windows ou l'antivirus bloque l'exécutable** (il n'est pas signé numériquement) : demander au support informatique d'autoriser `Cockpit.exe`, ou de le signer. **Ne perdez pas `cle.bin`** : sans elle, la base est illisible. Elle n'est lisible que par votre compte Windows ; pour changer de PC, restaurer une sauvegarde n'est donc possible qu'avec la clé de l'ancien poste (la synchronisation entre postes arrive en phase 4).
+
+Pour produire le paquet soi-même : `pwsh scripts/publier-windows.ps1` (SDK .NET 10 et Node.js 22 requis).
 
 ---
 
@@ -112,7 +142,7 @@ Produire l'aperçu en un seul fichier HTML (sortie dans `ui/dist-apercu/cockpit-
 npm run build:apercu
 ```
 
-Le lancement de l'application Windows (`dotnet run --project src/Cockpit.Windows`) sera documenté ici dès que l'hôte existera. Le paquet MSIX est prévu en phase 4.
+Lancer l'application Windows depuis les sources (sur Windows, après `npm run build` dans `ui/`) : `dotnet run --project src/Cockpit.Windows`. Le paquet MSIX est prévu en phase 4.
 
 ---
 
@@ -142,12 +172,12 @@ Le lancement de l'application Windows (`dotnet run --project src/Cockpit.Windows
 - **Design en verre façon macOS 27** (décision A36) : tuiles translucides, barre latérale flottante, onglets segmentés, thèmes clair et sombre, replis opaques (réglage « moins de transparence », contraste élevé), contraste AA vérifié par test. Vocabulaire de l'utilisateur : MEP, PV, devis, avenant ; exports Jira reconnus (A34).
 - **Modules et mode** (décision A32) : un projet par client, découpé en modules (AMS et PIFI pour ACF), mode Run ou Build ; filtre par module dans la fiche ; données de démonstration sur les 8 clients AidPortfolio (A33, A40).
 - **Projets en run** (décisions A28 à A31) : tâches en retard prises en compte dans la santé (orange, rouge si prioritaire, réglable par projet) ; export de tickets (GLPI, Jira, ServiceNow…) importé en tâches, mises à jour au réimport.
-- **Tests** : 307 tests .NET (188 domaine, 45 infrastructure, 74 application) et 60 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
+- **Tests** : 323 tests .NET (188 domaine, 45 infrastructure, 74 application, 16 hôte) et 60 tests d'interface ; un test de contrat garantit que les champs C# et TypeScript restent identiques ; les tests passent sous plusieurs fuseaux horaires.
 
 - **Écrans de saisie** : fiche projet (vue d'ensemble, planning des jalons et livraisons, to-dos avec saisie rapide, budget par lot d'évolutions et avenants, échanges), création et modification de projet (méthode, statut, seuils de santé, mots-clés d'import, lien Claude), réglages (profil et adresses, calendrier et congés avec demi-journées, clients, projets terminés ou archivés, règles de classement, journal des imports annulables), recherche plein texte dans la palette Ctrl+K. Une échéance posée un jour non ouvré est signalée avec le jour ouvré précédent à proposer (CDC §16). Les erreurs s'affichent sous le champ concerné ; les suppressions sont annulables.
 
 ### Reste à faire en phase 1
-- **Hôte Windows** (WPF + WebView2) : fenêtre, pont .NET ↔ interface, clé protégée par DPAPI, OCR `Windows.Media.Ocr`, dossier de dépôt surveillé, raccourci global Ctrl+Alt+N, verrouillage après inactivité, rappel d'import de 8 h 45, sauvegarde quotidienne planifiée. **À faire et à tester sur un PC Windows.**
+- **Hôte Windows** : fenêtre WPF + WebView2 verrouillée sur l'interface locale, pont .NET ↔ interface (testé de bout en bout sur base chiffrée), clé protégée par DPAPI, OCR `Windows.Media.Ocr`, sauvegarde chiffrée quotidienne au lancement : **écrits, mais jamais lancés sur un vrai poste**. Restent à faire : dossier de dépôt surveillé, raccourci global Ctrl+Alt+N, verrouillage après inactivité, rappel d'import de 8 h 45, Mica, relances (phase 3).
 
 ### Écarts encore ouverts
 - M6 : un clic sur le bandeau du tableau de bord ouvre la vue correspondante, comme dans la maquette. Le CDC prévoit plutôt un filtre de la vue ; à trancher.

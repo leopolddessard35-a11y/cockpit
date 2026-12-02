@@ -159,13 +159,22 @@ public sealed class EntrepotTests : IDisposable
         Assert.Null(_b.Entrepot.ElementParEmpreinte("mid:dc07@x"));
     }
 
+    /// <summary>Windows interdit de lire un fichier que SQLite garde ouvert, sauf à partager l'accès.</summary>
+    private static byte[] LireSansVerrou(string chemin)
+    {
+        using var flux = new FileStream(chemin, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var memoire = new MemoryStream();
+        flux.CopyTo(memoire);
+        return memoire.ToArray();
+    }
+
     [Fact]
     public void Stocke_les_donnees_chiffrees_sur_le_disque()
     {
         _b.Entrepot.Enregistrer(UnEchange());
         _b.Base.Checkpoint();
 
-        Assert.DoesNotContain("helene.brun", Encoding.UTF8.GetString(File.ReadAllBytes(_b.CheminBase)));
+        Assert.DoesNotContain("helene.brun", Encoding.UTF8.GetString(LireSansVerrou(_b.CheminBase)));
     }
 
     [Fact]
