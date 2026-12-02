@@ -29,6 +29,38 @@ public sealed class ServiceImport(
 
     public CompteRenduImport ImporterTexte(string texte) => Enregistrer(lecteur.LireTexteColle(texte, horloge.Aujourdhui));
 
+    /// <summary>
+    /// Résumé de l'analyse d'un tableau. Pour un export de tickets de plusieurs projets, il dit où irait chaque groupe
+    /// (« ACF → ACF »), pour que rien ne soit rangé sans que l'utilisateur le voie.
+    /// </summary>
+    private static string ResumeTableau(TableauInterprete? tableau, IReadOnlyList<Projet> projets, IReadOnlyDictionary<Guid, Client> clients)
+    {
+        if (tableau is null)
+        {
+            return "";
+        }
+
+        if (tableau.Genre != GenreTableau.Tickets)
+        {
+            return tableau.Resume;
+        }
+
+        var groupes = RoutageTickets.Router(tableau.Tickets, projets, clients, null);
+        if (groupes.Count <= 1)
+        {
+            return tableau.Resume;
+        }
+
+        var lignes = groupes.Where(g => g.Ouverts > 0 || g.Projet is not null).OrderByDescending(g => g.Ouverts).Select(g =>
+        {
+            var source = g.CleExterne ?? "?";
+            return g.Projet is { } p
+                ? $"{source} → {p.Nom} ({g.Ouverts} ouverts)"
+                : $"{source} → ignoré, {g.Raison} ({g.Ouverts} ouverts)";
+        });
+        return $"{tableau.Resume} Répartition : {string.Join(" ; ", lignes)}.";
+    }
+
     private CompteRenduImport Enregistrer(ResultatLecture lecture)
     {
         var import = new Domain.Import.Import { Date = horloge.Maintenant, NomFichier = lecture.NomFichier, EmpreinteOriginal = lecture.EmpreinteOriginal };
@@ -101,7 +133,9 @@ public sealed class ServiceImport(
                 var element = new ElementBoite
                 {
                     ImportId = import.Id,
-                    Contenu = contenu,
+                    Contenu = tableau?.Genre == GenreTableau.Tickets && contenu.Tableau is { } complet
+                        ? contenu with { Tableau = InterpretationTableau.ReduireAuxTickets(complet) }
+                        : contenu,
                     Empreinte = empreinte,
                     EmpreinteOriginal = lecture.EmpreinteOriginal,
                     Sens = sens,
@@ -109,7 +143,7 @@ public sealed class ServiceImport(
                     Proposition = proposition,
                     Actions = actions,
                     AttenteProposee = sens == Sens.Envoye && actions.Any(a => a.Type == TypeAction.OuvrirAttente),
-                    ResumeTableau = tableau?.Resume ?? "",
+                    ResumeTableau = ResumeTableau(tableau, projets, clients),
                 };
                 entrepot.Enregistrer(element);
                 entrepot.IndexerEmpreinte(empreinte, element.Id, import.Id);

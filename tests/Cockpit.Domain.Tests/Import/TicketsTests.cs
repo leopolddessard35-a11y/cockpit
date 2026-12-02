@@ -141,3 +141,185 @@ public class TicketsTests
         Assert.Equal(new DateOnly(2026, 12, 3), ticket.Echeance);
     }
 }
+
+/// <summary>
+/// Export réel du Jira d'AidImpact (anonymisé ici) : 692 colonnes, plusieurs projets Jira dans un fichier,
+/// dates « 25/sept./26 12:00 AM », statuts numérotés, module donné par les étiquettes (décisions A38 et A39).
+/// </summary>
+public class ExportJiraAidImpactTests
+{
+    private static readonly DateOnly Reference = new(2026, 12, 2);
+
+    private static Tableau T(string[] colonnes, params string[][] lignes) =>
+        new(colonnes, lignes.Select(l => (IReadOnlyList<string>)l).ToList());
+
+    private static readonly string[] EnTetes =
+        ["Résumé", "Clé de ticket", "Type de ticket", "État", "Clé de projet", "Nom du projet", "Priorité", "Date d'échéance", "Étiquettes", "Étiquettes", "Journal de travail", "Journal de travail"];
+
+    [Theory]
+    [InlineData("25/sept./26 12:00 AM", 2026, 9, 25)]
+    [InlineData("16/janv./26 12:00 AM", 2026, 1, 16)]
+    [InlineData("03/févr./26 1:27 PM", 2026, 2, 3)]
+    [InlineData("25/juin/25 12:00 AM", 2025, 6, 25)]
+    [InlineData("15/oct./24 12:00 AM", 2024, 10, 15)]
+    [InlineData("01/déc./26 1:27 PM", 2026, 12, 1)]
+    [InlineData("14/juil./26 9:00 AM", 2026, 7, 14)]
+    [InlineData("12/août/26 9:00 AM", 2026, 8, 12)]
+    [InlineData("25/Sep/26 12:00 AM", 2026, 9, 25)]
+    [InlineData("3 déc. 2026", 2026, 12, 3)]
+    public void Lit_les_dates_abregees_de_Jira(string valeur, int annee, int mois, int jour)
+    {
+        var tableau = T(["Clé de ticket", "Résumé", "État", "Date d'échéance"], ["SOL-1", "Ticket", "1- A faire", valeur]);
+
+        var ticket = Assert.Single(InterpretationTableau.Interpreter(tableau, Reference).Tickets);
+
+        Assert.Equal(new DateOnly(annee, mois, jour), ticket.Echeance);
+    }
+
+    [Fact]
+    public void Lit_le_projet_jira_les_etiquettes_et_ignore_les_colonnes_inutiles()
+    {
+        var tableau = T(EnTetes,
+            ["PIFI - Ralentissements", "ACF-12", "Bug", "1- A faire", "ACF", "ACF", "Critique (SLA)", "", "PiFi_retours", "SpecOK", "", ""]);
+
+        var resultat = InterpretationTableau.Interpreter(tableau, Reference);
+
+        var ticket = Assert.Single(resultat.Tickets);
+        Assert.Equal("ACF", ticket.CleProjet);
+        Assert.Equal(Priorite.Haute, ticket.Priorite);
+        Assert.Equal(["PiFi_retours", "SpecOK"], ticket.Etiquettes);
+        Assert.DoesNotContain("Journal de travail", resultat.Resume);
+    }
+
+    [Fact]
+    public void Reduit_un_export_aux_colonnes_utiles_sans_changer_le_resultat()
+    {
+        var tableau = T(EnTetes,
+            ["Ticket A", "ACF-1", "Bug", "9- Terminé", "ACF", "ACF", "Medium", "25/sept./26 12:00 AM", "AMS_evolution", "", "w1", "w2"],
+            ["Ticket B", "ACF-2", "Bug", "1- A faire", "ACF", "ACF", "High", "", "", "", "", ""]);
+
+        var reduit = InterpretationTableau.ReduireAuxTickets(tableau);
+
+        Assert.True(reduit.Colonnes.Count < tableau.Colonnes.Count);
+        Assert.DoesNotContain("Journal de travail", reduit.Colonnes);
+        Assert.Equal(InterpretationTableau.Interpreter(tableau, Reference).Tickets, InterpretationTableau.Interpreter(reduit, Reference).Tickets,
+            new TicketsEgaux());
+    }
+
+    private sealed class TicketsEgaux : IEqualityComparer<TicketLu>
+    {
+        public bool Equals(TicketLu? x, TicketLu? y) =>
+            x is not null && y is not null && x.Reference == y.Reference && x.Termine == y.Termine && x.Echeance == y.Echeance
+            && x.Priorite == y.Priorite && x.CleProjet == y.CleProjet && (x.Etiquettes ?? []).SequenceEqual(y.Etiquettes ?? []);
+
+        public int GetHashCode(TicketLu obj) => obj.Reference.GetHashCode(StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Ne_touche_pas_un_tableau_budgetaire()
+    {
+        var tableau = T(["Libellé", "Prévu", "Consommé"], ["Lot 1", "10", "4"]);
+
+        Assert.Same(tableau, InterpretationTableau.ReduireAuxTickets(tableau));
+    }
+
+    private static TicketLu Tk(string reference, string titre, string? module = null, params string[] etiquettes) =>
+        new(reference, titre, "1- A faire", Priorite.Normale, null, false, module, Etiquettes: etiquettes.Length == 0 ? null : etiquettes);
+
+    [Fact]
+    public void Deduit_le_module_d_un_ticket()
+    {
+        string[] modules = ["AMS", "PIFI"];
+
+        Assert.Equal("PIFI", RoutageTickets.DeduireModule(Tk("A-1", "x", etiquettes: "PiFi_retours"), modules));
+        Assert.Equal("AMS", RoutageTickets.DeduireModule(Tk("A-2", "x", etiquettes: ["SpecOK", "AMS_Sprint0"]), modules));
+        Assert.Equal("PIFI", RoutageTickets.DeduireModule(Tk("A-3", "PIFI - Ralentissements importants"), modules));
+        Assert.Equal("AMS", RoutageTickets.DeduireModule(Tk("A-4", "x", module: "ams"), modules));
+        Assert.Null(RoutageTickets.DeduireModule(Tk("A-5", "Livraison DEV - 26/11"), modules));
+        Assert.Null(RoutageTickets.DeduireModule(Tk("A-6", "x", etiquettes: ["AMS_a", "PIFI_b"]), modules)); // deux modules : rien n'est deviné
+        Assert.Null(RoutageTickets.DeduireModule(Tk("A-7", "x", etiquettes: "AMS_a"), []));
+    }
+
+    private static (List<Projet>, Dictionary<Guid, Client>) Referentiel()
+    {
+        var clients = new[]
+        {
+            new Client { Nom = "Action contre la Faim" }, new Client { Nom = "Fondation Hans Wilsdorf" },
+            new Client { Nom = "Reporters sans frontières" }, new Client { Nom = "Jakob und Emma Windler-Stiftung" },
+            new Client { Nom = "Agronutrition" }, new Client { Nom = "GARDP" },
+        };
+        var projets = new List<Projet>();
+        string[] noms = ["ACF", "FHW", "RSF", "Windler", "Agronutrition", "GARDP"];
+        for (var i = 0; i < noms.Length; i++)
+        {
+            projets.Add(new Projet { Nom = noms[i], ClientId = clients[i].Id });
+        }
+
+        return (projets, clients.ToDictionary(c => c.Id));
+    }
+
+    private static TicketLu Jira(string cle, string nom) =>
+        new($"{cle}-1", "Ticket", "1- A faire", Priorite.Normale, null, false, CleProjet: cle, NomProjet: nom);
+
+    [Fact]
+    public void Repartit_les_projets_jira_dans_les_projets_cockpit()
+    {
+        var (projets, clients) = Referentiel();
+        TicketLu[] tickets =
+        [
+            Jira("ACF", "ACF"), Jira("RSF", "Reporters Sans Frontières"), Jira("FHW", "Fondation Hans Wilsdorf"),
+            Jira("FHWW", "Fondation Hans Wilsdorf - WEB"), Jira("GAR", "GARDP"), Jira("WIN", "Fondation Windler"),
+            Jira("AGRN", "AGRO"), Jira("FAGI", "FAGI"),
+        ];
+
+        var groupes = RoutageTickets.Router(tickets, projets, clients, null).ToDictionary(g => g.CleExterne!);
+
+        Assert.Equal("ACF", groupes["ACF"].Projet?.Nom);
+        Assert.Equal("RSF", groupes["RSF"].Projet?.Nom);
+        Assert.Equal("FHW", groupes["FHW"].Projet?.Nom);
+        Assert.Equal("FHW", groupes["FHWW"].Projet?.Nom);
+        Assert.Equal("GARDP", groupes["GAR"].Projet?.Nom);
+        Assert.Equal("Windler", groupes["WIN"].Projet?.Nom);
+        Assert.Equal("Agronutrition", groupes["AGRN"].Projet?.Nom);
+        Assert.Null(groupes["FAGI"].Projet);
+        Assert.Contains("aucun projet", groupes["FAGI"].Raison, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Un_mot_cle_du_projet_cockpit_l_emporte()
+    {
+        var (projets, clients) = Referentiel();
+        var gardp = projets.Single(p => p.Nom == "GARDP");
+        projets[projets.IndexOf(gardp)] = gardp with { MotsCles = ["FAGI"] };
+
+        var groupes = RoutageTickets.Router([Jira("FAGI", "FAGI"), Jira("ACF", "ACF")], projets, clients, null);
+
+        Assert.Equal("GARDP", groupes.Single(g => g.CleExterne == "FAGI").Projet?.Nom);
+    }
+
+    [Fact]
+    public void Ne_choisit_pas_entre_deux_projets_possibles()
+    {
+        var (projets, clients) = Referentiel();
+        var doublon = projets[0] with { Id = Guid.NewGuid(), Nom = "ACF bis" };
+        projets.Add(doublon);
+        projets[0] = projets[0] with { MotsCles = ["XYZ"] };
+        projets[^1] = doublon with { MotsCles = ["XYZ"] };
+
+        var groupe = RoutageTickets.Router([Jira("XYZ", "XYZ"), Jira("RSF", "RSF")], projets, clients, null).Single(g => g.CleExterne == "XYZ");
+
+        Assert.Null(groupe.Projet);
+        Assert.Contains("plusieurs projets", groupe.Raison, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Un_seul_projet_jira_va_dans_le_projet_choisi()
+    {
+        var (projets, clients) = Referentiel();
+        var choisi = projets.Single(p => p.Nom == "RSF");
+
+        var groupes = RoutageTickets.Router([Jira("ZZZ", "Inconnu"), Jira("ZZZ", "Inconnu")], projets, clients, choisi);
+
+        Assert.Equal(choisi.Id, Assert.Single(groupes).Projet?.Id);
+    }
+}

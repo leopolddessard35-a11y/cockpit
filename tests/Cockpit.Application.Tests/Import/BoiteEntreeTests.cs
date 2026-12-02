@@ -341,4 +341,37 @@ public sealed class TicketsSupportTests : IDisposable
         Assert.Equal("PIFI", taches[0].Module);
         Assert.Null(taches[1].Module);
     }
+
+    [Fact]
+    public async Task Repartit_un_export_de_plusieurs_projets_jira_et_deduit_le_module_des_etiquettes()
+    {
+        // « Gestion des commandes » reçoit le projet Jira CMD (mot-clé) ; « Portail » reçoit PORTAIL (même nom).
+        _banc.Base.Entrepot.Enregistrer(_banc.Commandes with { Modules = ["AMS", "PIFI"], MotsCles = ["CMD"] });
+        var csv = string.Join('\n',
+            "Résumé;Clé de ticket;État;Clé de projet;Nom du projet;Priorité;Date d'échéance;Étiquettes;Étiquettes;Journal de travail",
+            "PIFI - Export en erreur;CMD-1;1- A faire;CMD;Commandes Jira;Highest;25/déc./26 12:00 AM;PIFI_retours;SpecOK;x",
+            "Filtre par client;CMD-2;8- Livré en prod;CMD;Commandes Jira;Medium;;AMS_evolution;;x",
+            "Ancien ticket;CMD-3;9- Terminé;CMD;Commandes Jira;Medium;;;;x",
+            "Page d'accueil;PORTAIL-1;4- In Review;PORTAIL;Portail;Medium;;;;x",
+            "Projet inconnu;FAGI-1;1- A faire;FAGI;FAGI;Medium;;;;x") + "\n";
+        await _banc.Import.ImporterFichierAsync("JIRA.csv", Encoding.UTF8.GetBytes(csv));
+        var element = Assert.Single(_banc.Boite.AValider());
+
+        Assert.Contains("Répartition", element.ResumeTableau, StringComparison.Ordinal);
+        Assert.Contains("FAGI → ignoré", element.ResumeTableau, StringComparison.Ordinal);
+        Assert.DoesNotContain("Journal de travail", element.ResumeTableau, StringComparison.Ordinal);
+        Assert.DoesNotContain("Journal de travail", element.Contenu.Tableau!.Colonnes);
+
+        _banc.Boite.Valider(element.Id, _banc.Commandes.Id);
+
+        var commandes = Taches();
+        var tache = Assert.Single(commandes);
+        Assert.Equal("CMD-1", tache.ReferenceExterne);
+        Assert.Equal("PIFI", tache.Module);
+        Assert.Equal(Priorite.Haute, tache.Priorite);
+        Assert.Equal(new DateOnly(2026, 12, 25), tache.Echeance);
+        var portail = Assert.Single(_banc.Base.Entrepot.ListerParProjet<Tache>(_banc.Portail.Id));
+        Assert.Equal("PORTAIL-1", portail.ReferenceExterne);
+        Assert.Null(portail.EchangeSourceId);
+    }
 }

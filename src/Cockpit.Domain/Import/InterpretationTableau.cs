@@ -18,7 +18,9 @@ public sealed record LigneBudgetaireLue(string Libelle, decimal? Prevu, decimal?
 public sealed record JalonLu(string Libelle, DateOnly Date);
 
 /// <summary>Ticket d'un outil de support, qui deviendra une tâche du projet (décision A29).</summary>
-public sealed record TicketLu(string Reference, string Titre, string? Statut, Priorite Priorite, DateOnly? Echeance, bool Termine, string? Module = null);
+public sealed record TicketLu(
+    string Reference, string Titre, string? Statut, Priorite Priorite, DateOnly? Echeance, bool Termine, string? Module = null,
+    string? CleProjet = null, string? NomProjet = null, IReadOnlyList<string>? Etiquettes = null);
 
 public sealed record TableauInterprete(
     GenreTableau Genre,
@@ -53,6 +55,10 @@ public static partial class InterpretationTableau
     // Jira exporte « Component/s » (anglais) ou « Composants » (français).
     private static readonly string[] ModulesTicket = ["module", "composant", "composants", "composant/s", "component", "components", "component/s", "application", "perimetre"];
     private static readonly string[] Echeances = ["date d'echeance", "echeance", "date limite", "due date", "due", "date butoir", "date de resolution prevue"];
+    // Un export Jira peut mêler plusieurs projets Jira : leur clé et leur nom servent à répartir les tickets.
+    private static readonly string[] ClesProjetExterne = ["cle de projet", "cle du projet", "project key"];
+    private static readonly string[] NomsProjetExterne = ["nom du projet", "project name"];
+    private static readonly string[] ColonnesEtiquettes = ["etiquettes", "etiquette", "labels", "label"];
     private static readonly string[] StatutsTermines = ["ferme", "clos", "close", "closed", "resolu", "resolved", "termine", "done", "livre", "mis en prod", "annule", "cancelled", "canceled", "rejete", "won't"];
 
     public static TableauInterprete Interpreter(Tableau tableau, DateOnly reference)
@@ -100,7 +106,9 @@ public static partial class InterpretationTableau
         var colTitre = Trouver(Titres);
         if (colReference >= 0 && colTitre >= 0)
         {
-            return InterpreterTickets(tableau, reference, colReference, colTitre, Trouver(Statuts), Trouver(Priorites), Trouver(Echeances), Trouver(ModulesTicket), liste);
+            var colonnesTickets = new ColonnesDeTickets(colReference, colTitre, Trouver(Statuts), Trouver(Priorites), Trouver(Echeances), Trouver(ModulesTicket),
+                Trouver(ClesProjetExterne), Trouver(NomsProjetExterne), [.. TrouverToutes(colonnes, ColonnesEtiquettes)]);
+            return InterpreterTickets(tableau, reference, colonnesTickets);
         }
 
         if (libelle >= 0 && date >= 0)
@@ -134,9 +142,46 @@ public static partial class InterpretationTableau
             $"Colonnes non reconnues ({liste}) : choisir à quoi correspond ce fichier.");
     }
 
-    private static TableauInterprete InterpreterTickets(
-        Tableau tableau, DateOnly dateReference, int colReference, int colTitre, int colStatut, int colPriorite, int colEcheance, int colModule, string liste)
+    private sealed record ColonnesDeTickets(
+        int Reference, int Titre, int Statut, int Priorite, int Echeance, int Module, int CleProjet, int NomProjet, IReadOnlyList<int> Etiquettes)
     {
+        public IEnumerable<int> Toutes => new[] { Reference, Titre, Statut, Priorite, Echeance, Module, CleProjet, NomProjet }.Concat(Etiquettes).Where(i => i >= 0).Distinct().Order();
+    }
+
+    private static IEnumerable<int> TrouverToutes(List<string> colonnes, string[] noms) =>
+        colonnes.Select((c, i) => (c, i)).Where(x => noms.Any(n => x.c == n || x.c.StartsWith(n + " ", StringComparison.Ordinal))).Select(x => x.i);
+
+    /// <summary>
+    /// Ne garde d'un export de tickets que les colonnes utiles : un export Jira en compte plus de 600 et
+    /// pèse des dizaines de Mo une fois mis en base. Un autre tableau est rendu tel quel.
+    /// </summary>
+    public static Tableau ReduireAuxTickets(Tableau tableau)
+    {
+        ArgumentNullException.ThrowIfNull(tableau);
+        var colonnes = tableau.Colonnes.Select(NormaliserEnTete).ToList();
+        int Trouver(string[] noms) => colonnes.FindIndex(c => noms.Any(n => c == n || c.StartsWith(n + " ", StringComparison.Ordinal)));
+        var c = new ColonnesDeTickets(Trouver(References), Trouver(Titres), Trouver(Statuts), Trouver(Priorites), Trouver(Echeances), Trouver(ModulesTicket),
+            Trouver(ClesProjetExterne), Trouver(NomsProjetExterne), [.. TrouverToutes(colonnes, ColonnesEtiquettes)]);
+        if (c.Reference < 0 || c.Titre < 0 || Trouver(Libelles) >= 0 && (Trouver(Prevus) >= 0 || Trouver(Consommes) >= 0 || Trouver(Restes) >= 0))
+        {
+            return tableau;
+        }
+
+        var gardees = c.Toutes.ToList();
+        return new Tableau(
+            [.. gardees.Select(i => tableau.Colonnes[i])],
+            [.. tableau.Lignes.Select(l => (IReadOnlyList<string>)[.. gardees.Select(i => Cellule(l, i))])]);
+    }
+
+    private static TableauInterprete InterpreterTickets(Tableau tableau, DateOnly dateReference, ColonnesDeTickets c)
+    {
+        var colReference = c.Reference;
+        var colTitre = c.Titre;
+        var colStatut = c.Statut;
+        var colPriorite = c.Priorite;
+        var colEcheance = c.Echeance;
+        var colModule = c.Module;
+        var liste = string.Join(", ", c.Toutes.Select(i => tableau.Colonnes[i]).Distinct());
         var tickets = new List<TicketLu>();
         var avertissements = new List<string>();
         for (var i = 0; i < tableau.Lignes.Count; i++)
@@ -159,7 +204,10 @@ public static partial class InterpretationTableau
             var echeance = colEcheance >= 0 && Cellule(ligne, colEcheance).Trim().Length > 0 ? LireDate(Cellule(ligne, colEcheance), dateReference) : null;
             tickets.Add(new TicketLu(reference, titre, statut.Length == 0 ? null : statut,
                 LirePriorite(colPriorite >= 0 ? Cellule(ligne, colPriorite) : ""), echeance, EstTermine(statut),
-                colModule >= 0 && Cellule(ligne, colModule).Trim().Length > 0 ? Cellule(ligne, colModule).Trim() : null));
+                colModule >= 0 && Cellule(ligne, colModule).Trim().Length > 0 ? Cellule(ligne, colModule).Trim() : null,
+                c.CleProjet >= 0 && Cellule(ligne, c.CleProjet).Trim() is { Length: > 0 } cle ? cle : null,
+                c.NomProjet >= 0 && Cellule(ligne, c.NomProjet).Trim() is { Length: > 0 } nomProjet ? nomProjet : null,
+                c.Etiquettes.Select(i => Cellule(ligne, i).Trim()).Where(e => e.Length > 0).ToList() is { Count: > 0 } etiquettes ? etiquettes : null));
         }
 
         var ouverts = tickets.Count(t => !t.Termine);
@@ -228,11 +276,50 @@ public static partial class InterpretationTableau
             return d;
         }
 
+        if (LireDateAbregee(v) is { } abregee)
+        {
+            return abregee;
+        }
+
         if (DateTime.TryParse(v, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
         {
             return DateOnly.FromDateTime(dt);
         }
 
         return ExtracteurIndices.Analyser(v, reference).Dates.FirstOrDefault()?.Date;
+    }
+
+    private static readonly Dictionary<string, int> Mois = new()
+    {
+        ["jan"] = 1, ["janv"] = 1, ["janvier"] = 1, ["january"] = 1,
+        ["fev"] = 2, ["fevr"] = 2, ["fevrier"] = 2, ["feb"] = 2, ["february"] = 2,
+        ["mar"] = 3, ["mars"] = 3, ["march"] = 3,
+        ["avr"] = 4, ["avril"] = 4, ["apr"] = 4, ["april"] = 4,
+        ["mai"] = 5, ["may"] = 5,
+        ["juin"] = 6, ["jun"] = 6, ["june"] = 6,
+        ["juil"] = 7, ["juillet"] = 7, ["jul"] = 7, ["july"] = 7,
+        ["aout"] = 8, ["aug"] = 8, ["august"] = 8,
+        ["sep"] = 9, ["sept"] = 9, ["septembre"] = 9, ["september"] = 9,
+        ["oct"] = 10, ["octobre"] = 10, ["october"] = 10,
+        ["nov"] = 11, ["novembre"] = 11, ["november"] = 11,
+        ["dec"] = 12, ["decembre"] = 12, ["december"] = 12,
+    };
+
+    [GeneratedRegex(@"^(\d{1,2})[/\- ]([\p{L}.]+)[/\- ](\d{2}|\d{4})(?:\s.*)?$")]
+    private static partial Regex DateAbregee();
+
+    /// <summary>Dates des exports Jira : « 25/sept./26 12:00 AM », « 25/Sep/26 12:00 AM », « 3 déc. 2026 ».</summary>
+    private static DateOnly? LireDateAbregee(string valeur)
+    {
+        var m = DateAbregee().Match(valeur);
+        if (!m.Success || !Mois.TryGetValue(Texte.Normaliser(m.Groups[2].Value).Trim('.', ' '), out var mois))
+        {
+            return null;
+        }
+
+        var annee = int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
+        annee = annee < 100 ? 2000 + annee : annee;
+        var jour = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+        return jour >= 1 && jour <= DateTime.DaysInMonth(annee, mois) ? new DateOnly(annee, mois, jour) : null;
     }
 }
